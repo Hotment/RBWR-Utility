@@ -5933,9 +5933,13 @@ async def _create_ticket_channel_in_guild_async(
 
     is_bug = (ticket_type == "bug_report")
     embed_color = disnake.Color.red() if is_bug else disnake.Color.blurple()
-    author_display = f"{discord_username} (ID: `{discord_id}`)" if discord_id and not is_anon else author_name
-    if is_anon and discord_id:
-        author_display += " *(Submitted anonymously to public)*"
+    if discord_id:
+        display_name = discord_username or author_name
+        author_display = f"{display_name} (<@{discord_id}>, ID: `{discord_id}`)"
+        if is_anon:
+            author_display += " *(Submitted anonymously to public)*"
+    else:
+        author_display = author_name
 
     bot_ref = disnake_bot
     guild_id = int(GUILD_ID)
