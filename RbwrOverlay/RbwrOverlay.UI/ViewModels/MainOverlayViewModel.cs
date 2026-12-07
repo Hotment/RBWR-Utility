@@ -68,6 +68,62 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     [DllImport("user32.dll")]
     private static extern bool MessageBeep(uint uType);
 
+    private static void PlayNotificationChime()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try { MessageBeep(0x00000040); } catch { }
+            return;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            _ = Task.Run(() =>
+            {
+                string[] soundCandidates =
+                {
+                    "/usr/share/sounds/freedesktop/stereo/message.oga",
+                    "/usr/share/sounds/freedesktop/stereo/bell.oga",
+                    "/usr/share/sounds/ocean/stereo/message-new-instant.oga",
+                    "/usr/share/sounds/ocean/stereo/bell.oga"
+                };
+
+                string? soundFile = soundCandidates.FirstOrDefault(File.Exists);
+                (string cmd, string args)[] players = soundFile != null
+                    ? new[]
+                    {
+                        ("paplay", $"\"{soundFile}\""),
+                        ("pw-play", $"\"{soundFile}\""),
+                        ("canberra-gtk-play", "-i message")
+                    }
+                    : new[]
+                    {
+                        ("canberra-gtk-play", "-i message")
+                    };
+
+                foreach (var (cmd, args) in players)
+                {
+                    try
+                    {
+                        using var proc = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = cmd,
+                            Arguments = args,
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true
+                        });
+                        if (proc != null) return;
+                    }
+                    catch
+                    {
+                    }
+                }
+            });
+        }
+    }
+
     [ObservableProperty]
     private HudTab _currentTab = HudTab.Monitor;
 
@@ -1615,10 +1671,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                 string nextLabel = formatDemand(nextDem, false);
                 string curLabel = formatDemand(uState?.Demand, false);
 
-                if (OperatingSystem.IsWindows())
-                {
-                    try { MessageBeep(0x00000040); } catch { }
-                }
+                PlayNotificationChime();
 
                 RequestShowMessage?.Invoke(
                     "UPCOMING DEMAND CHANGE",
@@ -1972,32 +2025,21 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         UpdateStatusText = "Downloading update package...";
         try
         {
-            string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? AppDomain.CurrentDomain.BaseDirectory;
-            string exeDir = Path.GetDirectoryName(currentExe) ?? AppDomain.CurrentDomain.BaseDirectory;
-            string newExePath = Path.Combine(exeDir, string.IsNullOrEmpty(DownloadFileName) ? $"RBWR_APRM_Calculator_v{LatestVersionText}.exe" : DownloadFileName);
+            var target = SelfUpdateHelper.ResolveUpdateTarget(DownloadFileName, LatestVersionText);
 
-            await _apiClient.DownloadUpdateAsync(DownloadUrl, newExePath);
+            await _apiClient.DownloadUpdateAsync(DownloadUrl, target.TempDownloadPath);
 
-            UpdateStatusText = "Restarting into updated version...";
+            UpdateStatusText = target.IsArchiveBundle && OperatingSystem.IsLinux()
+                ? $"Downloaded to {Path.GetDirectoryName(target.TargetPath)}. Opening folder..."
+                : "Restarting into updated version...";
             await Task.Delay(1000);
 
-            if (OperatingSystem.IsWindows())
-            {
-                string cmdScript = $"timeout /t 2 /nobreak && del \"{currentExe}\" && start \"\" \"{newExePath}\"";
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c {cmdScript}",
-                    CreateNoWindow = true,
-                    UseShellExecute = false
-                });
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo(newExePath) { UseShellExecute = true });
-            }
+            SelfUpdateHelper.InstallAndLaunch(target);
 
-            Environment.Exit(0);
+            if (!(target.IsArchiveBundle && OperatingSystem.IsLinux()))
+            {
+                Environment.Exit(0);
+            }
         }
         catch (Exception ex)
         {

@@ -245,4 +245,53 @@ public class ApiAndServiceTests
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
         }
     }
+
+    [Fact]
+    public void TestSelectBestAssetForPlatform_PrefersAppImage_WhenRunningLinuxAppImage()
+    {
+        var assets = new (string Name, string Url)[]
+        {
+            ("RBWR_APRM_Calculator_win-x64.exe", "https://example.com/win.exe"),
+            ("RBWR_APRM_Calculator_Linux_linux-x64.tar.gz", "https://example.com/linux.tar.gz"),
+            ("RBWR_APRM_Calculator_linux-x64.AppImage", "https://example.com/linux.AppImage"),
+            ("RBWR_APRM_Calculator_macOS_osx-arm64.zip", "https://example.com/mac.zip")
+        };
+
+        var appImageMatch = ApiClient.SelectBestAssetForPlatform(assets, System.Runtime.InteropServices.OSPlatform.Linux, "x64", isAppImage: true);
+        Assert.Equal("RBWR_APRM_Calculator_linux-x64.AppImage", appImageMatch.FileName);
+
+        var tarMatch = ApiClient.SelectBestAssetForPlatform(assets, System.Runtime.InteropServices.OSPlatform.Linux, "x64", isAppImage: false);
+        Assert.Equal("RBWR_APRM_Calculator_Linux_linux-x64.tar.gz", tarMatch.FileName);
+
+        var winMatch = ApiClient.SelectBestAssetForPlatform(assets, System.Runtime.InteropServices.OSPlatform.Windows, "x64", isAppImage: false);
+        Assert.Equal("RBWR_APRM_Calculator_win-x64.exe", winMatch.FileName);
+    }
+
+    [Fact]
+    public void TestSelfUpdateHelper_TargetsWritableAppImagePath_InsteadOfFuseMount()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "SelfUpdateTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string fakeAppImage = Path.Combine(tempDir, "RBWR_APRM_Calculator_linux-x64.AppImage");
+            var target = SelfUpdateHelper.ResolveUpdateTarget(
+                "RBWR_APRM_Calculator_linux-x64.AppImage",
+                "2.4.0",
+                currentExecutableOverride: "/tmp/.mount_RBWR_Test/usr/bin/RbwrOverlay",
+                appImageEnvOverride: fakeAppImage);
+
+            Assert.True(target.IsLinuxAppImage);
+            Assert.False(target.IsArchiveBundle);
+            Assert.Equal(fakeAppImage, target.TargetPath);
+            Assert.Equal(fakeAppImage + ".download.tmp", target.TempDownloadPath);
+            Assert.DoesNotContain("/tmp/.mount_", target.TempDownloadPath);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
 }

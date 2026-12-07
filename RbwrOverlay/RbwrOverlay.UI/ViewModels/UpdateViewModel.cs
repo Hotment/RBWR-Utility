@@ -85,10 +85,7 @@ public partial class UpdateViewModel : ViewModelBase
 
         try
         {
-            string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? AppDomain.CurrentDomain.BaseDirectory;
-            string exeDir = Path.GetDirectoryName(currentExe) ?? AppDomain.CurrentDomain.BaseDirectory;
-            string newExePath = Path.Combine(exeDir, string.IsNullOrEmpty(DownloadFileName) ? $"RBWR_APRM_Calculator_v{LatestVersion}.exe" : DownloadFileName);
-            string tempDownloadPath = newExePath + ".download.tmp";
+            var target = SelfUpdateHelper.ResolveUpdateTarget(DownloadFileName, LatestVersion);
 
             var progressReporter = new Progress<double>(p =>
             {
@@ -96,29 +93,23 @@ public partial class UpdateViewModel : ViewModelBase
                 DownloadStatus = $"Downloading release package... {DownloadProgress:F0}%";
             });
 
-            await _apiClient.DownloadUpdateAsync(DownloadUrl, tempDownloadPath, progressReporter);
+            await _apiClient.DownloadUpdateAsync(DownloadUrl, target.TempDownloadPath, progressReporter);
 
-            DownloadStatus = "Download complete. Restarting into new build...";
+            DownloadStatus = target.IsArchiveBundle && OperatingSystem.IsLinux()
+                ? $"Downloaded to {Path.GetDirectoryName(target.TargetPath)}. Opening folder..."
+                : "Download complete. Restarting into new build...";
             await Task.Delay(1000);
 
-            if (OperatingSystem.IsWindows())
+            SelfUpdateHelper.InstallAndLaunch(target);
+
+            if (!(target.IsArchiveBundle && OperatingSystem.IsLinux()))
             {
-                string cmdScript = $"timeout /t 2 /nobreak && del \"{currentExe}\" && move /y \"{tempDownloadPath}\" \"{newExePath}\" && start \"\" \"{newExePath}\"";
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c {cmdScript}",
-                    CreateNoWindow = true,
-                    UseShellExecute = false
-                });
+                Environment.Exit(0);
             }
             else
             {
-                File.Move(tempDownloadPath, newExePath, overwrite: true);
-                Process.Start(new ProcessStartInfo(newExePath) { UseShellExecute = true });
+                IsDownloading = false;
             }
-
-            Environment.Exit(0);
         }
         catch (Exception ex)
         {

@@ -15,17 +15,69 @@ public static class RobloxLogReader
 
     private const int MaxReadBytes = 4 * 1024 * 1024;
 
+    public static IReadOnlyList<string> GetDefaultLogDirectories()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string xdgData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return new[]
+            {
+                Path.Combine(home, ".var", "app", "org.vinegarhq.Sober", "data", "sober", "appData", "logs"),
+                Path.Combine(xdgData, "sober", "appData", "logs"),
+                Path.Combine(home, ".var", "app", "org.vinegarhq.Sober", "data", "sober", "sober_logs"),
+                Path.Combine(xdgData, "sober", "sober_logs"),
+                Path.Combine(xdgData, "Roblox", "logs")
+            };
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return new[]
+            {
+                Path.Combine(home, "Library", "Logs", "Roblox"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs")
+            };
+        }
+
+        return new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs")
+        };
+    }
+
     public static RobloxJoinInfo? GetLastJoinedGame(string? customLogsDir = null)
     {
         try
         {
-            string dir = customLogsDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs");
-            if (!Directory.Exists(dir)) return null;
+            IReadOnlyList<string> candidateDirs = customLogsDir != null
+                ? new[] { customLogsDir }
+                : GetDefaultLogDirectories();
 
-            var logFiles = new DirectoryInfo(dir).GetFiles("*.log")
-                .Where(f => !f.Name.Contains("CrashHandler", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(f => f.LastWriteTimeUtc)
-                .Take(5);
+            List<FileInfo>? logFiles = null;
+            foreach (string dir in candidateDirs)
+            {
+                if (!Directory.Exists(dir)) continue;
+                try
+                {
+                    var files = new DirectoryInfo(dir).GetFiles("*.log")
+                        .Where(f => !f.Name.Contains("CrashHandler", StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(f => f.LastWriteTimeUtc)
+                        .Take(5)
+                        .ToList();
+                    if (files.Count > 0)
+                    {
+                        logFiles = files;
+                        break;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            if (logFiles == null || logFiles.Count == 0) return null;
 
             foreach (var file in logFiles)
             {

@@ -381,15 +381,32 @@ public class ApiClient : IApiClient
             }
         }
 
-        if (candidateList.Count == 0) return (string.Empty, string.Empty);
-
         string arch = RuntimeInformation.ProcessArchitecture switch
         {
             Architecture.Arm64 => "arm64",
             _ => "x64"
         };
 
-        if (OperatingSystem.IsWindows())
+        OSPlatform platform = OperatingSystem.IsWindows() ? OSPlatform.Windows
+            : OperatingSystem.IsMacOS() ? OSPlatform.OSX
+            : OSPlatform.Linux;
+
+        bool isAppImage = OperatingSystem.IsLinux() &&
+            (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")) ||
+             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPDIR")));
+
+        return SelectBestAssetForPlatform(candidateList, platform, arch, isAppImage);
+    }
+
+    public static (string FileName, string DownloadUrl) SelectBestAssetForPlatform(
+        IReadOnlyList<(string Name, string Url)> candidateList,
+        OSPlatform platform,
+        string arch,
+        bool isAppImage = false)
+    {
+        if (candidateList.Count == 0) return (string.Empty, string.Empty);
+
+        if (platform == OSPlatform.Windows)
         {
             var match = candidateList.FirstOrDefault(c => c.Name.EndsWith($"-{arch}.exe", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(match.Name)) return match;
@@ -400,16 +417,33 @@ public class ApiClient : IApiClient
             match = candidateList.FirstOrDefault(c => c.Name.Contains("win", StringComparison.OrdinalIgnoreCase) && c.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(match.Name)) return match;
         }
-        else if (OperatingSystem.IsLinux())
+        else if (platform == OSPlatform.Linux)
         {
+            if (isAppImage)
+            {
+                var appImgMatch = candidateList.FirstOrDefault(c =>
+                    c.Name.Contains(arch, StringComparison.OrdinalIgnoreCase) &&
+                    c.Name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(appImgMatch.Name)) return appImgMatch;
+
+                appImgMatch = candidateList.FirstOrDefault(c =>
+                    c.Name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(appImgMatch.Name)) return appImgMatch;
+            }
+
             var match = candidateList.FirstOrDefault(c => c.Name.Contains(arch, StringComparison.OrdinalIgnoreCase) &&
                 (c.Name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || c.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)));
+            if (!string.IsNullOrEmpty(match.Name)) return match;
+
+            match = candidateList.FirstOrDefault(c =>
+                c.Name.Contains(arch, StringComparison.OrdinalIgnoreCase) &&
+                c.Name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(match.Name)) return match;
 
             match = candidateList.FirstOrDefault(c => c.Name.Contains("linux", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(match.Name)) return match;
         }
-        else if (OperatingSystem.IsMacOS())
+        else if (platform == OSPlatform.OSX)
         {
             var match = candidateList.FirstOrDefault(c => c.Name.Contains(arch, StringComparison.OrdinalIgnoreCase) && c.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(match.Name)) return match;

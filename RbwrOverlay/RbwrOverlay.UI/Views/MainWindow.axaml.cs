@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,12 +17,54 @@ public partial class MainWindow : Window
     private UpdateWindow? _updateWindow;
     private Tablet.Views.TabletWindow? _tabletWindow;
     private ThemeSelectorWindow? _themeSelectorWindow;
+    private PosixSignalRegistration? _sigUsr1Registration;
+    private PosixSignalRegistration? _sigUsr2Registration;
 
     public MainWindow()
     {
         InitializeComponent();
         TooltipBehaviors.AttachWindow(this, RootHostPanel);
         AddHandler(PointerPressedEvent, OnPointerPressed, handledEventsToo: false);
+        RegisterLinuxSignalHandlers();
+    }
+
+    private void RegisterLinuxSignalHandlers()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        // Linux x86_64 & ARM64 POSIX signal numbers: SIGUSR1 = 10, SIGUSR2 = 12
+        const int sigUsr1 = 10;
+        const int sigUsr2 = 12;
+
+        try
+        {
+            _sigUsr1Registration = PosixSignalRegistration.Create((PosixSignal)sigUsr1, OnPosixToggleCompactSignal);
+            _sigUsr2Registration = PosixSignalRegistration.Create((PosixSignal)sigUsr2, OnPosixToggleCompactSignal);
+        }
+        catch
+        {
+        }
+    }
+
+    private void OnPosixToggleCompactSignal(PosixSignalContext context)
+    {
+        context.Cancel = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext is MainOverlayViewModel vm)
+            {
+                vm.ToggleCompact();
+            }
+        });
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _sigUsr1Registration?.Dispose();
+        _sigUsr1Registration = null;
+        _sigUsr2Registration?.Dispose();
+        _sigUsr2Registration = null;
+        base.OnClosed(e);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

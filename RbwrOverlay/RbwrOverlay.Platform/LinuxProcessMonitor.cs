@@ -8,8 +8,16 @@ public class LinuxProcessMonitor : IProcessMonitor
     private readonly ILoggingService _logger;
     private readonly CancellationTokenSource _cts = new();
     private Task? _monitorTask;
-    private bool _isRobloxActive = true; // On Linux, default to active unless specified
+    private bool _isRobloxActive;
     private bool _isDisposed;
+    private volatile bool _isRobloxRunning;
+    private long _currentPlaceId;
+    private string? _currentJobId;
+    private int _slowPollCounter;
+
+    public bool IsRobloxRunning => _isRobloxRunning;
+    public long? CurrentPlaceId => Interlocked.Read(ref _currentPlaceId) is var id && id > 0 ? id : null;
+    public string? CurrentJobId => _currentJobId;
 
     public bool IsRobloxActive
     {
@@ -44,24 +52,41 @@ public class LinuxProcessMonitor : IProcessMonitor
 
     private async Task MonitorLoopAsync()
     {
+        int ourPid = Environment.ProcessId;
+
         while (!_cts.Token.IsCancellationRequested)
         {
             try
             {
-                bool isRobloxRunning = Process.GetProcesses().Any(p =>
+                bool isRobloxRunning = false;
+                var procs = Process.GetProcesses();
+                foreach (var p in procs)
                 {
                     try
                     {
+                        if (p.Id == ourPid) continue;
                         string name = p.ProcessName.ToLowerInvariant();
-                        return name.Contains("roblox") || name.Contains("rbwr") || name.Contains("sober") || name.Contains("vinegar");
+                        if (name.Contains("roblox") || name.Contains("sober") || name.Contains("vinegar"))
+                        {
+                            isRobloxRunning = true;
+                        }
                     }
                     catch
                     {
-                        return false;
                     }
-                });
+                    finally
+                    {
+                        p.Dispose();
+                    }
+                }
 
+                _isRobloxRunning = isRobloxRunning;
                 IsRobloxActive = isRobloxRunning;
+
+                if (_slowPollCounter++ % 4 == 0)
+                {
+                    RefreshRobloxLogState(isRobloxRunning);
+                }
             }
             catch (Exception ex)
             {
@@ -76,6 +101,24 @@ public class LinuxProcessMonitor : IProcessMonitor
             {
                 break;
             }
+        }
+    }
+
+    private void RefreshRobloxLogState(bool running)
+    {
+        if (running)
+        {
+            var joinInfo = RobloxLogReader.GetLastJoinedGame();
+            long placeId = joinInfo?.PlaceId ?? 0;
+            Interlocked.Exchange(ref _currentPlaceId, placeId);
+            _currentJobId = (placeId == RobloxLogReader.RbwrPlaceId && !string.IsNullOrEmpty(joinInfo?.JobId))
+                ? joinInfo.Value.JobId
+                : null;
+        }
+        else
+        {
+            Interlocked.Exchange(ref _currentPlaceId, 0);
+            _currentJobId = null;
         }
     }
 

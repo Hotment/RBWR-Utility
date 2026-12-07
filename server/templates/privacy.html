@@ -91,7 +91,9 @@
                             To automatically detect when you join or leave an RBWR server, the desktop overlay reads
                             your local Roblox client log files in <strong class="text-zinc-200">read-only</strong> mode
                             (specifically the tail of recent non-crash <code class="text-blue-300 font-mono">*.log</code>
-                            files in <code class="text-blue-300 font-mono">%LocalAppData%\Roblox\logs</code> or a
+                            files in <code class="text-blue-300 font-mono">%LocalAppData%\Roblox\logs</code> on Windows,
+                            Sober/Roblox log directories on Linux such as <code class="text-blue-300 font-mono">~/.var/app/org.vinegarhq.Sober/data/sober/appData/logs</code>,
+                            <code class="text-blue-300 font-mono">~/Library/Logs/Roblox</code> on macOS, or a
                             user-configured directory). It extracts <strong class="text-zinc-200">only</strong> the
                             public server <code class="text-blue-300 font-mono">JobId</code>, <code
                                 class="text-blue-300 font-mono">PlaceId</code>, and local disconnect markers. The
