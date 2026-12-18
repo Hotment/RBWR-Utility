@@ -184,6 +184,117 @@ public static class BuiltInThemes
     <Style Selector="TextBlock#MainPowerReadout">
         <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
     </Style>
+    <Style Selector="Border#SyncBadge">
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonGreen}" />
+    </Style>
+    <Style Selector="Border#ThemeCombo">
+        <Setter Property="Background" Value="{DynamicResource DarkPanelBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyberBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border#TooltipSample">
+        <Setter Property="Background" Value="{DynamicResource TooltipBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TooltipBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="TextBlock#TooltipBody">
+        <Setter Property="Foreground" Value="{DynamicResource TooltipBodyBrush}" />
+    </Style>
+    <Style Selector="TextBlock.accent-purple">
+        <Setter Property="Foreground" Value="{DynamicResource NeonPurple}" />
+    </Style>
+    <Style Selector="ProgressBar.cyber-power.accent-purple">
+        <Setter Property="Foreground" Value="{DynamicResource NeonPurple}" />
+    </Style>
+
+    <!-- Preview-only interactive state simulation classes (toggled by the Element Inspector State Preview). -->
+    <Style Selector="Button.cyber.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber.preview-pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlPressedBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="Button.cyber-nav.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-nav.preview-pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlPressedBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="Button.cyber-blue.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlActiveBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-green.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonGreen}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-gold.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonGold}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-red.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonRed}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-header-btn.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="Button.cyber-close-btn.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NeonRed}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+    </Style>
+    <Style Selector="Button.cyber-preset.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="Button.cyber-tick.preview-hover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="TextBox.cyber.preview-hover /template/ Border#PART_BorderElement, TextBox.cyber-search.preview-hover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="TextBox.cyber.preview-focus /template/ Border#PART_BorderElement, TextBox.cyber-search.preview-focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource TextBoxFocusBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="Border.cyber-data-row.preview-hover">
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
+    </Style>
+    <Style Selector="Slider.preview-hover /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="Background" Value="{DynamicResource SliderTrackFillPointerOver}" />
+    </Style>
+    <Style Selector="Slider.preview-hover /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Background" Value="{DynamicResource SliderTrackValueFillPointerOver}" />
+    </Style>
+    <Style Selector="Slider.preview-hover /template/ Thumb">
+        <Setter Property="Background" Value="{DynamicResource SliderThumbBackgroundPointerOver}" />
+    </Style>
+    <Style Selector="Slider.preview-pressed /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="Background" Value="{DynamicResource SliderTrackFillPressed}" />
+    </Style>
+    <Style Selector="Slider.preview-pressed /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Background" Value="{DynamicResource SliderTrackValueFillPressed}" />
+    </Style>
+    <Style Selector="Slider.preview-pressed /template/ Thumb">
+        <Setter Property="Background" Value="{DynamicResource SliderThumbBackgroundPressed}" />
+    </Style>
 </Styles>
 """;
 

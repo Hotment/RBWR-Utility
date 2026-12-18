@@ -111,6 +111,9 @@ public static class ShortcutCatalog
         new("view-tablet", "Preview: Tablet", GroupPreview, "Ctrl+4"),
         new("view-all", "Preview: All", GroupPreview, "Ctrl+5"),
         new("fit", "Fit preview", GroupPreview, "Ctrl+0"),
+        new("toggle-drawer", "Show / hide left drawer", GroupPreview, "Ctrl+B"),
+        new("toggle-inspector", "Show / hide Element Inspector", GroupPreview, "Ctrl+Shift+I"),
+        new("toggle-interact", "Toggle Select / Interact mode", GroupPreview, "Ctrl+T"),
         new("save-preview", "Save preview image", GroupPreview, "Ctrl+P"),
         new("copy-preview", "Copy preview image", GroupPreview, "Ctrl+Shift+C"),
 

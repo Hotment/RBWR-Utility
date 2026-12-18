@@ -147,6 +147,7 @@ public sealed class ThemeState
     public Dictionary<string, TokenValue> Tokens { get; set; } = new(StringComparer.Ordinal);
     public ShapeSettings Shape { get; set; } = new();
     public AprmBoxSettings AprmBox { get; set; } = new();
+    public Dictionary<string, ElementOverride> ElementOverrides { get; set; } = new(StringComparer.Ordinal);
     public BackgroundImageSettings? BackgroundImage { get; set; }
 
     /// <summary>Font files that end up in fonts/.</summary>
@@ -189,6 +190,9 @@ public sealed class ThemeState
             Tokens = new Dictionary<string, TokenValue>(Tokens, StringComparer.Ordinal),
             Shape = Shape.Clone(),
             AprmBox = AprmBox.Clone(),
+            ElementOverrides = ElementOverrides
+                .Where(kv => !kv.Value.IsEmpty)
+                .ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal),
             BackgroundImage = BackgroundImage?.Clone(),
             Fonts = new List<ThemeFile>(Fonts),
             Assets = new List<ThemeFile>(Assets),

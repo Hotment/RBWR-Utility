@@ -171,6 +171,24 @@ public static class ThemeImporter
             state.ImportWarnings.Add($"Background image assets/{state.BackgroundImage.FileName} is missing; background image removed.");
             state.BackgroundImage = null;
         }
+
+        var emptyOverrides = new List<string>();
+        foreach (var (elementId, ov) in state.ElementOverrides)
+        {
+            foreach (var kind in ElementOverride.AllBrushKinds)
+            {
+                if (ov.GetBrush(kind) is { IsImage: true } b
+                    && state.Assets.All(a => !a.FileName.Equals(b.ImageFile, StringComparison.OrdinalIgnoreCase)))
+                {
+                    state.ImportWarnings.Add($"Element image assets/{b.ImageFile} on {elementId} ({kind}) is missing; image override removed.");
+                    ov.SetBrush(kind, null);
+                }
+            }
+            if (ov.IsEmpty)
+                emptyOverrides.Add(elementId);
+        }
+        foreach (var id in emptyOverrides)
+            state.ElementOverrides.Remove(id);
     }
 
     /// <summary>Parses theme XAML text.</summary>
@@ -189,6 +207,8 @@ public static class ThemeImporter
         _ = ExtractRegion(ref rest, ThemeXamlGenerator.AprmBoxBegin, ThemeXamlGenerator.AprmBoxEnd);
         _ = ExtractRegion(ref rest, ThemeXamlGenerator.AnimationBegin, ThemeXamlGenerator.AnimationEnd); // old dev-build section, dropped
         string? tokenAnimationsXml = ExtractRegion(ref rest, ThemeXamlGenerator.TokenAnimationsBegin, ThemeXamlGenerator.TokenAnimationsEnd);
+        string? elementResourcesXml = ExtractRegion(ref rest, ThemeXamlGenerator.ElementResourcesBegin, ThemeXamlGenerator.ElementResourcesEnd);
+        string? elementOverridesXml = ExtractRegion(ref rest, ThemeXamlGenerator.ElementOverridesBegin, ThemeXamlGenerator.ElementOverridesEnd);
         string? customResources = ExtractRegion(ref rest, ThemeXamlGenerator.ResourcesBegin, ThemeXamlGenerator.ResourcesEnd);
         string? customStyles = ExtractRegion(ref rest, ThemeXamlGenerator.CustomBegin, ThemeXamlGenerator.CustomEnd);
 
@@ -319,6 +339,10 @@ public static class ThemeImporter
             state.Shape = ParseShape(shapeXml);
         if (!string.IsNullOrWhiteSpace(tokenAnimationsXml))
             ApplyTokenAnimations(state, tokenAnimationsXml);
+        if (!string.IsNullOrWhiteSpace(elementOverridesXml))
+            ApplyElementOverrides(state, elementOverridesXml);
+        else if (!string.IsNullOrWhiteSpace(elementResourcesXml))
+            ApplyElementResourcesFallback(state, elementResourcesXml);
 
         return state;
     }
@@ -448,6 +472,132 @@ public static class ThemeImporter
         catch
         {
             // unreadable settings: the theme opens without animated tokens
+        }
+    }
+
+    /// <summary>Restores per-element overrides from the JSON metadata comment inside the element-overrides block.</summary>
+    private static void ApplyElementOverrides(ThemeState state, string regionXml)
+    {
+        int start = regionXml.IndexOf(ThemeXamlGenerator.ElementOverridesPrefix, StringComparison.Ordinal);
+        if (start < 0) return;
+        start += ThemeXamlGenerator.ElementOverridesPrefix.Length;
+        int end = regionXml.IndexOf("-->", start, StringComparison.Ordinal);
+        if (end < 0) return;
+        try
+        {
+            var map = JsonSerializer.Deserialize<Dictionary<string, ThemeXamlGenerator.ElementOverrideJson>>(
+                regionXml[start..end].Trim(), JsonOptions);
+            if (map == null) return;
+
+            foreach (var (elementId, dto) in map)
+            {
+                if (!ElementCatalog.ById.ContainsKey(elementId)) continue;
+                var ov = new ElementOverride();
+                if (dto.Brushes != null)
+                {
+                    foreach (var (propName, b) in dto.Brushes)
+                    {
+                        if (!Enum.TryParse<ElementPropertyKind>(propName, ignoreCase: true, out var kind)) continue;
+                        double op = double.IsFinite(b.Opacity) ? Math.Clamp(b.Opacity, 0, 1) : 1.0;
+                        Color baseColor = ColorUtil.TryParse(b.Color, out var parsedColor) ? parsedColor : Color.Parse("#141f33");
+                        if (!string.IsNullOrWhiteSpace(b.ImageFile))
+                        {
+                            string stretch = string.IsNullOrWhiteSpace(b.ImageStretch) ? "UniformToFill" : b.ImageStretch;
+                            ov.SetBrush(kind, new ElementBrushValue(baseColor, op, null, b.ImageFile.Trim(), stretch));
+                            continue;
+                        }
+                        if (!ColorUtil.TryParse(b.Color, out _)) continue;
+                        GradientSpec? grad = null;
+                        if (b.Gradient is { Length: > 0 })
+                        {
+                            var extras = b.Gradient
+                                .Select(h => ColorUtil.TryParse(h, out var c) ? (Color?)c : null)
+                                .OfType<Color>()
+                                .Take(GradientSpec.MaxExtraStops)
+                                .ToList();
+                            if (extras.Count > 0)
+                            {
+                                double angle = double.IsFinite(b.Angle) ? ((b.Angle % 360) + 360) % 360 : 90;
+                                IReadOnlyList<double>? offsets = b.Offsets is { Length: > 0 } && b.Offsets.Length == extras.Count + 1
+                                    ? b.Offsets
+                                    : null;
+                                grad = new GradientSpec(extras, angle, offsets);
+                            }
+                        }
+                        ov.SetBrush(kind, new ElementBrushValue(baseColor, op, grad));
+                    }
+                }
+                if (dto.CornerRadius is { } cr && double.IsFinite(cr)) ov.CornerRadius = Math.Clamp(cr, 0, 40);
+                if (dto.BorderThickness is { } bt && double.IsFinite(bt)) ov.BorderThickness = Math.Clamp(bt, 0, 10);
+                if (dto.Opacity is { } elOp && double.IsFinite(elOp)) ov.Opacity = Math.Clamp(elOp, 0.05, 1.0);
+                if (dto.FontSize is { } fs && double.IsFinite(fs)) ov.FontSize = Math.Clamp(fs, 6, 48);
+                if (dto.GlowEnabled is { } ge)
+                {
+                    ov.GlowEnabled = ge;
+                    if (!string.IsNullOrWhiteSpace(dto.GlowColor) && ColorUtil.TryParse(dto.GlowColor, out var gc))
+                        ov.GlowColor = gc;
+                    if (dto.GlowBlur is { } gb && double.IsFinite(gb))
+                        ov.GlowBlur = Math.Clamp(gb, 1, 60);
+                }
+                if (!ov.IsEmpty)
+                    state.ElementOverrides[elementId] = ov;
+            }
+        }
+        catch
+        {
+            // unreadable metadata: open cleanly without element overrides
+        }
+    }
+
+    /// <summary>Fallback parser when El_{ElementId}_{Prop} resources exist without the JSON comment.</summary>
+    private static void ApplyElementResourcesFallback(ThemeState state, string regionXml)
+    {
+        try
+        {
+            var root = XElement.Parse($"<Resources xmlns=\"{Ns}\" xmlns:x=\"{X}\">{regionXml}</Resources>");
+            foreach (var el in root.Elements())
+            {
+                string? key = (string?)el.Attribute(X + "Key");
+                if (string.IsNullOrEmpty(key) || !key.StartsWith("El_", StringComparison.Ordinal)) continue;
+                int lastSep = key.LastIndexOf('_');
+                if (lastSep <= 3 || lastSep >= key.Length - 1) continue;
+                string elementId = key[3..lastSep];
+                string propName = key[(lastSep + 1)..];
+                if (!ElementCatalog.ById.ContainsKey(elementId) || !Enum.TryParse<ElementPropertyKind>(propName, out var kind))
+                    continue;
+
+                ElementBrushValue? parsed = null;
+                if (el.Name.LocalName == "SolidColorBrush" && ColorUtil.TryParse((string?)el.Attribute("Color"), out var c))
+                {
+                    double op = Math.Clamp(ColorUtil.ParseDouble((string?)el.Attribute("Opacity"), 1.0), 0, 1);
+                    parsed = new ElementBrushValue(c, op);
+                }
+                else if (el.Name.LocalName == "LinearGradientBrush" && TryParseGradient(el, out var tv))
+                {
+                    parsed = ElementBrushValue.FromToken(tv);
+                }
+                else if (el.Name.LocalName == "ImageBrush")
+                {
+                    string src = ((string?)el.Attribute("Source") ?? string.Empty).Trim().Replace('\\', '/');
+                    if (src.StartsWith("assets/", StringComparison.OrdinalIgnoreCase))
+                        src = src[7..];
+                    if (!string.IsNullOrWhiteSpace(src))
+                    {
+                        double op = Math.Clamp(ColorUtil.ParseDouble((string?)el.Attribute("Opacity"), 1.0), 0, 1);
+                        string stretch = ((string?)el.Attribute("Stretch") ?? "UniformToFill").Trim();
+                        parsed = ElementBrushValue.FromImage(src, op, stretch);
+                    }
+                }
+
+                if (parsed == null) continue;
+                if (!state.ElementOverrides.TryGetValue(elementId, out var ov))
+                    state.ElementOverrides[elementId] = ov = new ElementOverride();
+                ov.SetBrush(kind, parsed);
+            }
+        }
+        catch
+        {
+            // ignore malformed fallback block
         }
     }
 

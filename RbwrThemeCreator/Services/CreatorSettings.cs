@@ -7,11 +7,17 @@ public sealed class CreatorSettings
 {
     public string OverlayThemesDirectory { get; set; } = string.Empty;
     public string LastAuthor { get; set; } = string.Empty;
-    public int PreviewBackdrop { get; set; }
+    public int PreviewBackdrop { get; set; } = 3;
     public double PreviewZoom { get; set; } = 1.0;
     public bool PreviewFit { get; set; } = true;
     public int PreviewMode { get; set; }
     public string SkippedVersion { get; set; } = string.Empty;
+
+    // ---------- v2.0 Canvas-First Studio workspace ----------
+    public bool LeftDrawerOpen { get; set; }
+    public int ActiveDrawerTab { get; set; }
+    public bool InspectorOpen { get; set; } = true;
+    public double LeftDrawerWidth { get; set; } = 420;
 
     /// <summary>Theme folders opened or saved recently, newest first (THEME tab → Recent themes).</summary>
     public List<string> RecentThemes { get; set; } = new();

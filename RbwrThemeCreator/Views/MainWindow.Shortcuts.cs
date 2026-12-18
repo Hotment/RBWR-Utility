@@ -19,10 +19,14 @@ public partial class MainWindow
 
         if (e.Key == Key.Escape)
         {
-            if (InspectToggle.IsChecked == true)
-                InspectToggle.IsChecked = false;
-            else if (!string.IsNullOrEmpty(_vm.TokenSearch))
+            if (!string.IsNullOrEmpty(_vm.TokenSearch))
                 _vm.TokenSearch = string.Empty;
+            else if (!string.IsNullOrEmpty(_vm.LayerSearch))
+                _vm.LayerSearch = string.Empty;
+            else if (_vm.Inspector.HasSelection)
+                _vm.SelectElement(null);
+            else if (_vm.IsInteractMode)
+                _vm.IsInteractMode = false;
             else
                 return;
             e.Handled = true;
@@ -90,7 +94,7 @@ public partial class MainWindow
                 NewButton.Flyout?.ShowAt(NewButton);
                 return true;
             case "search":
-                NavTabs.SelectedItem = ColoursTab;
+                vm.OpenDrawer(ViewModels.MainViewModel.DrawerPalette);
                 Dispatcher.UIThread.Post(() =>
                 {
                     TokenSearchBox.Focus();
@@ -98,7 +102,17 @@ public partial class MainWindow
                 }, DispatcherPriority.Loaded);
                 return true;
             case "find-colour":
-                InspectToggle.IsChecked = InspectToggle.IsChecked != true;
+                vm.IsInteractMode = false;
+                vm.SetStatus("SELECT mode active: click any element on the canvas to inspect and style it.");
+                return true;
+            case "toggle-drawer":
+                vm.LeftDrawerOpen = !vm.LeftDrawerOpen;
+                return true;
+            case "toggle-inspector":
+                vm.InspectorOpen = !vm.InspectorOpen;
+                return true;
+            case "toggle-interact":
+                vm.IsInteractMode = !vm.IsInteractMode;
                 return true;
             case "view-monitor": vm.PreviewMode = OverlayPreview.ModeMonitor; return true;
             case "view-config": vm.PreviewMode = OverlayPreview.ModeConfig; return true;
@@ -117,7 +131,7 @@ public partial class MainWindow
                 _ = CopyPreviewImageAsync();
                 return true;
             case "guide":
-                NavTabs.SelectedItem = GuideTab;
+                vm.OpenDrawer(ViewModels.MainViewModel.DrawerGuide);
                 Dispatcher.UIThread.Post(() => GuidePage.ShowSection("14-keyboard-shortcuts"), DispatcherPriority.Loaded);
                 return true;
             default:
@@ -150,7 +164,8 @@ public partial class MainWindow
                                       + ". Then click Reload in the overlay's CONFIG tab.");
         ToolTip.SetTip(PngButton, WithHint("Save a high-DPI PNG screenshot of the current preview", "save-preview"));
         ToolTip.SetTip(CopyButton, WithHint("Copy the preview as an image, then paste with Ctrl+V", "copy-preview"));
-        ToolTip.SetTip(InspectToggle, WithHint("Click an element in the preview to jump to the colours that paint it (or Ctrl+click any time). Esc to stop", "find-colour"));
+        ToolTip.SetTip(DrawerToggleButton, WithHint("Show or hide the left drawer", "toggle-drawer"));
+        ToolTip.SetTip(InspectorToggleButton, WithHint("Show or hide the right Element Inspector", "toggle-inspector"));
         TokenSearchBox.PlaceholderText = WithHint("Search colours…", "search") + "  e.g. slider, tooltip, border, #00f0ff";
     }
 }

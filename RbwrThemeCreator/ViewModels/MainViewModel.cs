@@ -13,15 +13,16 @@ using RbwrThemeCreator.Services;
 
 namespace RbwrThemeCreator.ViewModels;
 
-public sealed class PreviewReadyEventArgs(Styles? styles, List<Bitmap> bitmaps) : EventArgs
+public sealed class PreviewReadyEventArgs(Styles? styles, List<Bitmap> bitmaps, Styles? previewHelperStyles = null) : EventArgs
 {
     public Styles? Styles { get; } = styles;
     public List<Bitmap> Bitmaps { get; } = bitmaps;
+    public Styles? PreviewHelperStyles { get; } = previewHelperStyles;
 }
 
 public partial class MainViewModel : ObservableObject
 {
-    public const string AppVersion = "1.1.1";
+    public const string AppVersion = "2.0.0";
     public string GlobalAppVersion => AppVersion;
     public string AppVersionBadge => $"v{AppVersion}";
     public string AppVersionText => $"RBWR Theme Creator v{AppVersion}";
@@ -118,7 +119,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private InstalledThemeEntry? _selectedInstalledTheme;
 
     // ---------- Preview ----------
-    [ObservableProperty] private int _previewBackdrop;
+    [ObservableProperty] private int _previewBackdrop = 3;
     [ObservableProperty] private double _previewZoom = 1.0;
     [ObservableProperty] private bool _previewFit = true;
     [ObservableProperty] private int _previewMode;
@@ -346,8 +347,9 @@ public partial class MainViewModel : ObservableObject
         ShortcutEntries = ShortcutCatalog.All.Select(d => new ShortcutEntryViewModel(d, this)).ToList();
         Shortcuts.Changed += (_, _) => RefreshShortcutEntries();
         RefreshShortcutEntries();
+        InitializeStudio();
         LoadState(BuiltInThemes.Presets[0].Create(), folder: null);
-        SetStatus("New theme from the Cyberpunk preset. Edit colours on the left — the preview updates live.");
+        SetStatus("RBWR Theme Creator v2.0 — click any element on the canvas to style it individually, or open PALETTE in the left rail.");
     }
 
     // =====================================================================
@@ -525,10 +527,14 @@ public partial class MainViewModel : ObservableObject
         s.RecentThemes.Clear();
         s.Save();
 
-        PreviewBackdrop = 0;
+        PreviewBackdrop = 3;
         PreviewZoom = 1.0;
         PreviewFit = true;
         PreviewMode = 0;
+        LeftDrawerOpen = false;
+        ActiveDrawerIndex = DrawerLayers;
+        InspectorOpen = true;
+        LeftDrawerWidth = 420;
 
         foreach (string name in new[] { nameof(OpenLastThemeAtStart), nameof(AutoCreateThumbnails), nameof(CheckUpdatesAtStart), nameof(AutosaveEnabled),
                      nameof(DefaultAuthor), nameof(DefaultAuthorHint),
@@ -772,6 +778,9 @@ public partial class MainViewModel : ObservableObject
                 TextColor = AprmBoxTextColor,
                 BarColor = AprmBoxBarColor,
             },
+            ElementOverrides = _elementOverrides
+                .Where(kv => !kv.Value.IsEmpty)
+                .ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal),
             BackgroundImage = HasBackgroundImage
                 ? new BackgroundImageSettings { FileName = BackgroundImageFile!, Opacity = BackgroundImageOpacity, Stretch = BackgroundStretch }
                 : null,
@@ -823,6 +832,8 @@ public partial class MainViewModel : ObservableObject
             AprmBoxBorderColor = aprm.BorderColor;
             AprmBoxTextColor = aprm.TextColor;
             AprmBoxBarColor = aprm.BarColor;
+
+            LoadElementOverridesFromState(state.ElementOverrides);
 
             Fonts.Clear();
             foreach (var f in state.Fonts)
@@ -933,6 +944,8 @@ public partial class MainViewModel : ObservableObject
             AprmBoxBorderColor = aprm.BorderColor;
             AprmBoxTextColor = aprm.TextColor;
             AprmBoxBarColor = aprm.BarColor;
+
+            LoadElementOverridesFromState(snapshot.ElementOverrides);
 
             Fonts.Clear();
             foreach (var f in snapshot.Fonts)
@@ -1057,6 +1070,7 @@ public partial class MainViewModel : ObservableObject
             case nameof(PreviewMode):
                 CreatorSettings.Current.PreviewMode = PreviewMode;
                 CreatorSettings.Current.Save();
+                ApplyLayerFilters();
                 break;
             case nameof(PreviewBackdrop):
                 CreatorSettings.Current.PreviewBackdrop = PreviewBackdrop;
@@ -1171,10 +1185,21 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var (styles, bitmaps) = ThemeValidator.Load(xaml, rel => ResolvePreviewFile(rel));
+            Styles? helperStyles = null;
+            try
+            {
+                string helperXaml = ThemeXamlGenerator.GeneratePreviewHelperXaml(
+                    state, Inspector?.SelectedElementId, Inspector?.ActiveVisualState ?? ElementVisualState.Normal);
+                helperStyles = Avalonia.Markup.Xaml.AvaloniaRuntimeXamlLoader.Parse<Styles>(helperXaml);
+            }
+            catch
+            {
+                // preview helper is optional; never fail theme preview over it
+            }
             PreviewError = null;
             if (PreviewReady != null)
             {
-                PreviewReady.Invoke(this, new PreviewReadyEventArgs(styles, bitmaps));
+                PreviewReady.Invoke(this, new PreviewReadyEventArgs(styles, bitmaps, helperStyles));
             }
             else
             {
@@ -1782,8 +1807,9 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
-            SetStatus($"Added {count} image(s). Reference them in custom styles as Source=\"assets/{lastName}\".");
+            SetStatus($"Added {count} image(s). Attach to any element in the Inspector or reference as Source=\"assets/{lastName}\".");
         }
+        Inspector?.NotifyAssetsChanged();
         OnEdited();
         return count;
     }
@@ -1824,6 +1850,28 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task CopyAssetPathAsync(ThemeFile? asset)
+    {
+        if (asset == null) return;
+        string path = $"assets/{asset.FileName}";
+        if (Dialogs != null)
+            await Dialogs.CopyTextAsync(path);
+        SetStatus($"Copied {path} to clipboard.");
+    }
+
+    public async Task<string?> PickAndAddSingleImageAssetAsync()
+    {
+        if (Dialogs == null) return null;
+        var files = await Dialogs.PickFilesAsync("Choose element image",
+            "Images (*.png, *.jpg, *.webp, *.bmp, *.gif)", ImagePatterns, allowMultiple: false);
+        if (files.Count == 0) return null;
+        string? file = files[0];
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file)) return null;
+        if (AddImageFiles([file], setAsBackground: false) == 0) return null;
+        return SafeFileName(file);
+    }
+
+    [RelayCommand]
     private void RemoveAsset(ThemeFile? asset)
     {
         if (asset == null) return;
@@ -1831,6 +1879,7 @@ public partial class MainViewModel : ObservableObject
         AssetNames.Remove(asset.FileName);
         if (string.Equals(BackgroundImageFile, asset.FileName, StringComparison.OrdinalIgnoreCase))
             BackgroundImageFile = null;
+        ClearRemovedAssetFromElementOverrides(asset.FileName);
         OnEdited();
     }
 
@@ -1864,6 +1913,7 @@ public partial class MainViewModel : ObservableObject
         {
             _suppressChanges = false;
         }
+        Inspector?.SyncValuesFromModel();
         Refresh();
         SetStatus($"Palette generated from {ColorUtil.ToHex(GeneratorAccent)}. Fine-tune individual colours below.");
     }
@@ -1887,6 +1937,7 @@ public partial class MainViewModel : ObservableObject
         {
             _suppressChanges = false;
         }
+        Inspector?.SyncValuesFromModel();
         Refresh();
         SetStatus("Colours reset to the overlay's default Cyberpunk palette.");
     }

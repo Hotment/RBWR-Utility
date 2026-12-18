@@ -10,7 +10,7 @@ public static class TokenLocations
     private const int Config = OverlayPreview.ModeConfig;
     private const int Compact = OverlayPreview.ModeCompact;
 
-    private static readonly string[] MetricCards = ["DemandInputCard", "CorePowerCard", "GenLoadCard", "FlowCard"];
+    private static readonly string[] MetricCards = ["DemandInputCard", "CorePowerCard", "GenLoadCard", "FlowCard", "DeaeratorValveCard", "TurbineValveCard"];
     private static readonly string[] Slider = ["DemandPresetSlider"];
 
     private static readonly Dictionary<string, (int Mode, string[] Names)> Map = new(StringComparer.Ordinal)

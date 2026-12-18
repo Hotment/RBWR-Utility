@@ -56,10 +56,19 @@ public partial class MainWindow
                 host.Padding = new Thickness(18);
             }
 
-            // Same stack as the live preview: overlay base styles, then the theme on top.
+            // Same stack as the live preview: overlay base styles, theme styles, then preview-only shell mirror.
             if (_baseStyles != null)
                 host.Styles.Add(BuiltInThemes.LoadPreviewBaseStyles());
             host.Styles.Add(styles);
+            try
+            {
+                string helperXaml = ThemeXamlGenerator.GeneratePreviewHelperXaml(state, null, ElementVisualState.Normal);
+                host.Styles.Add(Avalonia.Markup.Xaml.AvaloniaRuntimeXamlLoader.Parse<Styles>(helperXaml));
+            }
+            catch
+            {
+                // optional preview helper
+            }
             preview.ApplyAprmBoxOverride(styles);
 
             // Scale via LayoutTransformControl and render at 96 DPI: passing a non-96 DPI to

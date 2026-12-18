@@ -1,0 +1,361 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RbwrThemeCreator.ViewModels"
+             xmlns:views="using:RbwrThemeCreator.Views"
+             x:Class="RbwrThemeCreator.Views.ElementInspectorView"
+             x:DataType="vm:ElementInspectorViewModel">
+
+    <Border Classes="inspector-host" Width="356">
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- ================= Header ================= -->
+            <Border Grid.Row="0" Classes="drawer-header">
+                <Panel>
+                    <!-- Overview header (no element selected) -->
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !HasSelection}">
+                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Classes="section-title" Text="THEME OVERVIEW" />
+                            <TextBlock Classes="faint" Text="Click any element on the canvas to style it" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="guide-link" Content="×" FontSize="14" Padding="6,0"
+                                Command="{Binding Main.ToggleInspectorCommand}" ToolTip.Tip="Hide Element Inspector (Ctrl+Shift+I)" />
+                    </Grid>
+
+                    <!-- Selected element header -->
+                    <StackPanel Spacing="6" IsVisible="{Binding HasSelection}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Border Classes="cat-pill">
+                                        <TextBlock Text="{Binding SelectedCategory}" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource EdCyan}" />
+                                    </Border>
+                                    <Border Classes="custom-pill" IsVisible="{Binding IsSelectedCustomized}">
+                                        <TextBlock Text="CUSTOM" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource EdViolet}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SelectedLabel}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource EdText}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                <TextBlock Classes="faint" Text="{Binding SelectedSelector}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
+                                <Button Classes="guide-link" Content="↑" FontSize="12" Padding="6,2"
+                                        IsVisible="{Binding HasParent}" Command="{Binding SelectParentCommand}"
+                                        ToolTip.Tip="{Binding ParentLabel, StringFormat='Select parent: {0}'}" />
+                                <Button Classes="guide-link" Content="↺" FontSize="13" Padding="6,2"
+                                        IsVisible="{Binding IsSelectedCustomized}" Command="{Binding ResetSelectedElementCommand}"
+                                        Foreground="{DynamicResource EdViolet}" ToolTip.Tip="Reset all per-element overrides on this element" />
+                                <Button Classes="guide-link" Content="×" FontSize="14" Padding="6,0"
+                                        Command="{Binding DeselectCommand}" ToolTip.Tip="Deselect element (Esc)" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Breadcrumb trail -->
+                        <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ElementBreadcrumbItem">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Classes="breadcrumb-btn" Classes.current="{Binding IsCurrent}"
+                                                Content="{Binding Label}"
+                                                Command="{Binding SelectCommand}" />
+                                        <TextBlock Text="›" Classes="faint" VerticalAlignment="Center" Margin="1,0" IsVisible="{Binding !IsCurrent}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Panel>
+            </Border>
+
+            <!-- ================= Body ================= -->
+            <ScrollViewer Grid.Row="1">
+                <Panel Margin="12,12,12,18">
+
+                    <!-- ========== NO SELECTION: CANVAS & THEME OVERVIEW ========== -->
+                    <StackPanel Spacing="10" IsVisible="{Binding !HasSelection}">
+                        <Border Classes="card accent-card" Margin="0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="section-title" Text="QUICK PALETTE GENERATOR" />
+                                <TextBlock Classes="muted" Text="Pick one accent colour to derive a full harmonious palette instantly." />
+                                <Grid ColumnDefinitions="Auto,8,*">
+                                    <views:HudColorPicker Grid.Column="0" Color="{Binding Main.GeneratorAccent}" IsAlphaEnabled="False" />
+                                    <ComboBox Grid.Column="2" Classes="hud" ItemsSource="{Binding Main.MoodNames}" SelectedIndex="{Binding Main.GeneratorMood}" HorizontalAlignment="Stretch" />
+                                </Grid>
+                                <CheckBox Content="Also recolour status accents" IsChecked="{Binding Main.GeneratorStatusColours}" FontSize="11" />
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                    <Button Grid.Column="0" Classes="hud-blue" Content="GENERATE PALETTE" Command="{Binding Main.GeneratePaletteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="hud" Content="RESET" Command="{Binding Main.ResetColoursToBaseCommand}" ToolTip.Tip="Reset global colours to default Cyberpunk" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Contrast summary -->
+                        <Border Classes="ok-box" Margin="0" IsVisible="{Binding Main.ShowContrastOk}">
+                            <TextBlock Text="{Binding Main.ContrastSummary}" FontSize="10.5" Foreground="{DynamicResource EdGreen}" TextWrapping="Wrap" />
+                        </Border>
+                        <Border Classes="warn-box" Margin="0" IsVisible="{Binding Main.ShowContrastWarning}">
+                            <TextBlock Text="{Binding Main.ContrastSummary}" FontSize="10.5" Foreground="{DynamicResource EdGold}" TextWrapping="Wrap" />
+                        </Border>
+
+                        <!-- Active Per-Element Overrides -->
+                        <Border Classes="card" Margin="0">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Classes="section-title" Text="ELEMENT OVERRIDES" VerticalAlignment="Center" />
+                                        <Border Classes="custom-pill" IsVisible="{Binding Main.HasCustomizedElements}">
+                                            <TextBlock Text="{Binding Main.CustomizedCountBadge}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource EdViolet}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="guide-link" Content="RESET ALL" FontSize="9.5"
+                                            Foreground="{DynamicResource EdRed}" IsVisible="{Binding Main.HasCustomizedElements}"
+                                            Command="{Binding Main.ResetAllElementOverridesCommand}" />
+                                </Grid>
+
+                                <TextBlock Classes="muted" IsVisible="{Binding !Main.HasCustomizedElements}"
+                                           Text="No individual element overrides yet. Click any card, button, text, bar, or slider on the canvas and flip any property to ONLY THIS." />
+
+                                <ItemsControl ItemsSource="{Binding Main.CustomizedElements}" IsVisible="{Binding Main.HasCustomizedElements}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ElementLayerItemViewModel">
+                                            <Border Classes="token-row" Padding="6,5">
+                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                    <Button Grid.Column="0" Classes="guide-link" Padding="4,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                            Command="{Binding SelectCommand}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource EdText}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Classes="faint" Text="{Binding OverrideBadgeText}" Foreground="{DynamicResource EdViolet}" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Grid.Column="2" Classes="guide-link" Content="↺" FontSize="12" Padding="6,2"
+                                                            Command="{Binding ResetCommand}" ToolTip.Tip="Reset overrides on this element" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Quick drawer launchers -->
+                        <Grid ColumnDefinitions="*,8,*">
+                            <Button Grid.Column="0" Classes="hud" Content="BROWSE LAYERS" Command="{Binding OpenLayersDrawerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            <Button Grid.Column="2" Classes="hud" Content="FULL PALETTE" Command="{Binding OpenPaletteDrawerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- ========== SELECTED ELEMENT INSPECTOR ========== -->
+                    <StackPanel Spacing="10" IsVisible="{Binding HasSelection}">
+
+                        <!-- Interactive State Preview Switch -->
+                        <Border Classes="prop-card" IsVisible="{Binding SupportsStates}" Margin="0">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="label" Text="INTERACTIVE STATE PREVIEW" Margin="0" />
+                                <Border Classes="seg-host">
+                                    <TabStrip Classes="seg mini" SelectedIndex="{Binding PreviewStateIndex}">
+                                        <TabStripItem Content="NORMAL" />
+                                        <TabStripItem Content="HOVER" IsVisible="{Binding ShowHoverState}" />
+                                        <TabStripItem Content="PRESSED" IsVisible="{Binding ShowPressedState}" />
+                                        <TabStripItem Content="FOCUS" IsVisible="{Binding ShowFocusState}" />
+                                    </TabStrip>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Colours & Fills -->
+                        <StackPanel Spacing="6" IsVisible="{Binding HasBrushProperties}">
+                            <TextBlock Classes="label" Text="COLOURS &amp; FILLS" Margin="2,0,0,2" />
+
+                            <ItemsControl ItemsSource="{Binding VisibleBrushProperties}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ElementBrushPropertyViewModel">
+                                        <Border Classes="prop-card" Classes.overridden="{Binding IsOverridden}">
+                                            <StackPanel Spacing="8">
+                                                <!-- Property title + SHARED / ONLY THIS toggle -->
+                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                    <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource EdText}" VerticalAlignment="Center" />
+                                                    <Border Grid.Column="1" Classes="seg-host" VerticalAlignment="Center">
+                                                        <TabStrip Classes="seg mini" SelectedIndex="{Binding ModeIndex}">
+                                                            <TabStripItem Content="SHARED" ToolTip.Tip="Edit the shared palette token used across matching elements" />
+                                                            <TabStripItem Content="ONLY THIS" ToolTip.Tip="Decouple and style only this specific element" />
+                                                        </TabStrip>
+                                                    </Border>
+                                                    <Button Grid.Column="2" Classes="guide-link" Content="↺" FontSize="12" Padding="5,0" Margin="4,0,0,0"
+                                                            IsVisible="{Binding IsOverridden}" Command="{Binding ResetToSharedCommand}"
+                                                            ToolTip.Tip="Revert this property back to the shared token" />
+                                                </Grid>
+
+                                                <!-- Shared token link / dynamic status note -->
+                                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowSharedHint}">
+                                                    <TextBlock Classes="faint" Text="{Binding SharedHintText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Classes="token-chip" Content="{Binding SharedTokenKey}"
+                                                            IsVisible="{Binding HasSharedToken}" Command="{Binding JumpToSharedTokenCommand}"
+                                                            ToolTip.Tip="Jump to this token in the Palette drawer" Margin="6,0,0,0" />
+                                                </Grid>
+
+                                                <!-- Fill Mode (Solid / Gradient / Image) when in ONLY THIS mode -->
+                                                <Border Classes="seg-host" IsVisible="{Binding ShowFillModeSwitch}" HorizontalAlignment="Left">
+                                                    <TabStrip Classes="seg mini" SelectedIndex="{Binding FillMode}">
+                                                        <TabStripItem Content="SOLID" />
+                                                        <TabStripItem Content="GRAD" IsVisible="{Binding SupportsGradient}" />
+                                                        <TabStripItem Content="IMAGE" IsVisible="{Binding SupportsImage}" />
+                                                    </TabStrip>
+                                                </Border>
+
+                                                <!-- Swatch + Hex (Solid & Gradient modes) -->
+                                                <Grid ColumnDefinitions="Auto,8,*" IsVisible="{Binding ShowColorControls}">
+                                                    <views:HudColorPicker Grid.Column="0" Color="{Binding Color}" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="2" Classes="hud hex" Classes.invalid="{Binding HexInvalid}"
+                                                             Text="{Binding HexText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
+                                                             ToolTip.Tip="#rrggbb or #aarrggbb" />
+                                                </Grid>
+
+                                                <!-- Per-element image asset picker -->
+                                                <Border Classes="grad-panel" IsVisible="{Binding ShowImageEditor}" Margin="0,2,0,0" Padding="8">
+                                                    <StackPanel Spacing="6">
+                                                        <Grid ColumnDefinitions="46,*,6,Auto">
+                                                            <TextBlock Classes="faint" Text="ASSET" VerticalAlignment="Center" />
+                                                            <ComboBox Grid.Column="1" Classes="hud" ItemsSource="{Binding AvailableAssets}" SelectedItem="{Binding ImageFile}"
+                                                                      PlaceholderText="Select image..." HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                            <Button Grid.Column="3" Classes="hud-blue" Content="+ ADD…" Padding="8,4" FontSize="9.5"
+                                                                    Command="{Binding AddImageAssetCommand}" ToolTip.Tip="Upload a new image asset and attach it to this element" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="46,*">
+                                                            <TextBlock Classes="faint" Text="FIT" VerticalAlignment="Center" />
+                                                            <ComboBox Grid.Column="1" Classes="hud" ItemsSource="{Binding StretchModes}" SelectedItem="{Binding ImageStretch}"
+                                                                      HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                        <TextBlock Classes="faint" IsVisible="{Binding !HasAssets}" TextWrapping="Wrap"
+                                                                   Text="No images in assets/ yet. Click + ADD… to pick an image file." />
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- Opacity slider -->
+                                                <Grid ColumnDefinitions="56,*,Auto" IsVisible="{Binding ShowOpacitySlider}">
+                                                    <TextBlock Classes="faint" Text="OPACITY" VerticalAlignment="Center" />
+                                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Opacity}" VerticalAlignment="Center" Margin="4,0" />
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBox Classes="num-input" Text="{Binding OpacityInput, UpdateSourceTrigger=LostFocus}" />
+                                                        <TextBlock Classes="num-suffix" Text="%" />
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <!-- Per-element gradient editor -->
+                                                <Border Classes="grad-panel" IsVisible="{Binding ShowGradientEditor}" Margin="0,2,0,0" Padding="8">
+                                                    <StackPanel Spacing="8">
+                                                        <Border Classes="grad-strip" Height="20" Background="{Binding PreviewBrush}" />
+                                                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <ItemsControl ItemsSource="{Binding Stops}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <StackPanel Orientation="Horizontal" Spacing="5" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:ElementGradientStopViewModel">
+                                                                            <Border Classes="stop-chip">
+                                                                                <StackPanel Spacing="3">
+                                                                                    <Grid ColumnDefinitions="*,Auto" Height="15">
+                                                                                        <TextBlock Classes="label" Text="{Binding Number}" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                                                                        <Button Grid.Column="1" Classes="stop-remove" Content="×" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+                                                                                    </Grid>
+                                                                                    <views:HudColorPicker Color="{Binding Color}" HorizontalAlignment="Center" />
+                                                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                                        <TextBox Classes="num-input" Text="{Binding PositionInput, UpdateSourceTrigger=LostFocus}" />
+                                                                                        <TextBlock Classes="num-suffix" Text="%" />
+                                                                                    </StackPanel>
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <Button Classes="stop-add" Width="42" Command="{Binding AddStopCommand}" IsEnabled="{Binding CanAddStop}" VerticalAlignment="Stretch">
+                                                                    <StackPanel Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                        <TextBlock Text="+" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding StopCountText}" FontSize="8" HorizontalAlignment="Center" Opacity="0.75" />
+                                                                    </StackPanel>
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </ScrollViewer>
+                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                            <Button Grid.Column="0" Classes="hud" Content="FLIP" Padding="6,3" FontSize="9.5" Command="{Binding SwapStopsCommand}" />
+                                                            <Slider Grid.Column="1" Minimum="0" Maximum="359" Value="{Binding Angle}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="6,0" VerticalAlignment="Center" />
+                                                            <TextBox Grid.Column="2" Classes="num-input" Text="{Binding AngleInput, UpdateSourceTrigger=LostFocus}" />
+                                                            <TextBlock Grid.Column="3" Classes="num-suffix" Text="°" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Shape & Typography -->
+                        <StackPanel Spacing="6" IsVisible="{Binding HasScalarProperties}">
+                            <TextBlock Classes="label" Text="SHAPE &amp; TYPOGRAPHY" Margin="2,4,0,2" />
+
+                            <Border Classes="prop-card" Margin="0">
+                                <ItemsControl ItemsSource="{Binding ScalarProperties}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ElementScalarPropertyViewModel">
+                                            <Grid ColumnDefinitions="108,*,Auto,Auto" Margin="0,4">
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource EdText}" />
+                                                    <TextBlock Classes="faint" Text="{Binding StatusBadge}" FontSize="8.5" />
+                                                </StackPanel>
+                                                <Slider Grid.Column="1" Minimum="{Binding Min}" Maximum="{Binding Max}" Value="{Binding Value}"
+                                                        TickFrequency="{Binding Step}" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="4,0" />
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBox Classes="num-input" Text="{Binding ValueInput, UpdateSourceTrigger=LostFocus}" />
+                                                    <TextBlock Classes="num-suffix" Text="{Binding Unit}" MinWidth="16" />
+                                                </StackPanel>
+                                                <Button Grid.Column="3" Classes="guide-link" Content="↺" FontSize="12" Padding="4,0" Margin="2,0,0,0"
+                                                        IsVisible="{Binding IsOverridden}" Command="{Binding ResetCommand}" ToolTip.Tip="Revert to inherited value" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Per-element Glow -->
+                        <StackPanel Spacing="6" IsVisible="{Binding SupportsGlow}">
+                            <TextBlock Classes="label" Text="GLOW EFFECT" Margin="2,4,0,2" />
+                            <Border Classes="prop-card" DataContext="{Binding Glow}" x:DataType="vm:ElementGlowViewModel" Margin="0">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Border Classes="seg-host" HorizontalAlignment="Left">
+                                            <TabStrip Classes="seg mini" SelectedIndex="{Binding ModeIndex}">
+                                                <TabStripItem Content="INHERIT" />
+                                                <TabStripItem Content="GLOW ON" />
+                                                <TabStripItem Content="GLOW OFF" />
+                                            </TabStrip>
+                                        </Border>
+                                        <Button Grid.Column="1" Classes="guide-link" Content="↺" FontSize="12" Padding="4,0"
+                                                IsVisible="{Binding IsOverridden}" Command="{Binding ResetCommand}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,10,*,Auto" IsVisible="{Binding ShowGlowControls}">
+                                        <views:HudColorPicker Grid.Column="0" Color="{Binding GlowColor}" VerticalAlignment="Center" />
+                                        <Slider Grid.Column="2" Minimum="2" Maximum="40" Value="{Binding GlowBlur}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Classes="value" Text="{Binding BlurText}" MinWidth="42" Margin="6,0,0,0" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Shell background image shortcut -->
+                        <Button Classes="hud-blue" Content="CONFIGURE BACKGROUND IMAGE…" IsVisible="{Binding HasBackgroundImageShortcut}"
+                                Command="{Binding OpenImagesDrawerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    </StackPanel>
+
+                </Panel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

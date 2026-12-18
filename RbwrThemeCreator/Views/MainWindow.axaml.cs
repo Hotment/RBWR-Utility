@@ -54,10 +54,17 @@ public partial class MainWindow : Window, IDialogHost
         };
         Viewport.SizeChanged += (_, _) => UpdateZoom();
         PreviewHost.SizeChanged += (_, _) => UpdateZoom();
+        PreviewHost.LayoutUpdated += (_, _) => Preview.RefreshSelectionMarker();
+        LeftDrawerHost.SizeChanged += (_, _) =>
+        {
+            if (_vm != null && _vm.LeftDrawerOpen && LeftDrawerHost.Bounds.Width is >= 340 and <= 640)
+                _vm.LeftDrawerWidth = LeftDrawerHost.Bounds.Width;
+        };
         Viewport.PointerWheelChanged += OnViewportWheel;
         Viewport.AddHandler(PointerPressedEvent, OnViewportPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Viewport.PointerMoved += OnViewportPointerMoved;
         Viewport.PointerReleased += OnViewportPointerReleased;
+        Viewport.PointerCaptureLost += (_, _) => CancelPan();
         Viewport.PointerExited += (_, _) => ClearInspectHover();
         AddHandler(KeyDownEvent, OnShortcutKeyDown);
         AddHandler(KeyDownEvent, OnShortcutRecordingKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -113,6 +120,8 @@ public partial class MainWindow : Window, IDialogHost
             _vm.PreviewReady -= OnPreviewReady;
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
             _vm.RequestShowUpdate -= OnShowUpdate;
+            _vm.SelectionChanged -= OnSelectionChanged;
+            _vm.RequestJumpToTokenEvent -= OnJumpToToken;
             _vm.Dialogs = null;
         }
         _vm = vm;
@@ -122,6 +131,8 @@ public partial class MainWindow : Window, IDialogHost
         vm.PreviewReady += OnPreviewReady;
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.RequestShowUpdate += OnShowUpdate;
+        vm.SelectionChanged += OnSelectionChanged;
+        vm.RequestJumpToTokenEvent += OnJumpToToken;
         vm.RequestWarningToast += (title, message) => ShowToast(title, message, warning: true);
         vm.Shortcuts.Changed += (_, _) => UpdateShortcutHints();
         UpdateShortcutHints();
@@ -181,13 +192,16 @@ public partial class MainWindow : Window, IDialogHost
     {
         QueueThemeCardThumbnail();
 
-        // Keep the overlay base stylesheet at index 0 and swap the theme on top of it,
+        // Keep the overlay base stylesheet at index 0 and swap the theme (+ preview helper) on top of it,
         // exactly like the overlay adds a custom theme after CyberpunkTheme.axaml.
         while (PreviewHost.Styles.Count > (_baseStyles != null ? 1 : 0))
             PreviewHost.Styles.RemoveAt(PreviewHost.Styles.Count - 1);
         if (e.Styles != null)
             PreviewHost.Styles.Add(e.Styles);
+        if (e.PreviewHelperStyles != null)
+            PreviewHost.Styles.Add(e.PreviewHelperStyles);
         Preview.ApplyAprmBoxOverride(e.Styles);
+        Dispatcher.UIThread.Post(SyncSelectionVisuals, DispatcherPriority.Background);
 
         var old = _activeBitmaps;
         _activeBitmaps = e.Bitmaps;
@@ -236,6 +250,7 @@ public partial class MainWindow : Window, IDialogHost
             ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
         }
         PositionPreview();
+        Preview.RefreshSelectionMarker();
     }
 
     /// <summary>Centres the (scaled) preview in the viewport and applies the pan offset.</summary>
@@ -255,7 +270,7 @@ public partial class MainWindow : Window, IDialogHost
         Size content = PreviewHost.DesiredSize;
         Size view = Viewport.Bounds.Size;
         double oldZoom = _zoom;
-        double newZoom = Math.Clamp(oldZoom * Math.Pow(1.15, e.Delta.Y), MinZoom, MaxZoom);
+        double newZoom = Math.Round(Math.Clamp(oldZoom * Math.Pow(1.15, e.Delta.Y), MinZoom, MaxZoom), 3);
         if (Math.Abs(newZoom - oldZoom) < 0.0001) return;
 
         // Keep the point under the cursor fixed while zooming.
@@ -267,11 +282,21 @@ public partial class MainWindow : Window, IDialogHost
         _pan = new Vector(newLeft - (view.Width - content.Width * newZoom) / 2,
                           newTop - (view.Height - content.Height * newZoom) / 2);
 
+        // If zooming mid-pan, re-anchor the pan origin to the current cursor & post-zoom offset
+        // so the next pointer move continues smoothly from here instead of snapping back.
+        if (_panning)
+        {
+            _panStart = p;
+            _panAtStart = _pan;
+            _panMoved = true;
+            _deselectOnRelease = false;
+        }
+
         _wheelZooming = true;
         try
         {
             _vm.PreviewFit = false;
-            _vm.PreviewZoom = Math.Round(newZoom, 3);
+            _vm.PreviewZoom = newZoom;
         }
         finally
         {
@@ -290,35 +315,42 @@ public partial class MainWindow : Window, IDialogHost
         return false;
     }
 
+    private bool _panMoved;
+    private bool _deselectOnRelease;
+    private MouseButton _panButton;
+
     private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        var props = e.GetCurrentPoint(Viewport).Properties;
+        var point = e.GetCurrentPoint(Viewport);
+        var props = point.Properties;
+        bool selectMode = _vm == null || !_vm.IsInteractMode || e.KeyModifiers.HasFlag(KeyModifiers.Control);
 
-        // FIND COLOUR: Ctrl+click (or a click while the toggle is on) jumps to the element's colours.
-        if (props.IsLeftButtonPressed && IsInspecting(e.KeyModifiers))
+        // SELECT mode (default) or Ctrl+click in INTERACT mode: click any element to select & style it.
+        if (props.IsLeftButtonPressed && selectMode && !_panning)
         {
-            if (FindTokenElement(e.Source) is { } hit)
+            if (FindEditableElement(e.Source) is { } hit)
             {
                 e.Handled = true;
-                _ = ShowTokensForElementAsync(hit.Element, hit.Keys);
-                return;
-            }
-            if (InspectToggle.IsChecked == true)
-            {
-                _vm?.SetStatus("No editable colour is mapped to that spot. Try a card, title, button, slider or the window background.");
-                e.Handled = true;
+                _vm?.SelectElement(hit.Def.Id, switchViewIfNeeded: false);
                 return;
             }
         }
 
-        // Middle/right button always pans; left button pans unless it is on a control in the mock overlay.
-        bool pan = props.IsMiddleButtonPressed || props.IsRightButtonPressed
-                   || (props.IsLeftButtonPressed && !IsInteractive(e.Source, Viewport));
+        // Already panning with another button: ignore secondary clicks so pan state isn't disrupted.
+        if (_panning)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Middle/right button always pans; left button on empty backdrop pans (or deselects on clean click).
+        bool isBackdropClick = props.IsLeftButtonPressed && !IsInteractive(e.Source, Viewport);
+        bool pan = props.IsMiddleButtonPressed || props.IsRightButtonPressed || isBackdropClick;
         if (!pan) return;
 
         if (props.IsLeftButtonPressed && e.ClickCount == 2)
         {
-            // Double-click: back to Fit.
+            // Double-click empty canvas: back to Fit.
             if (_vm != null) _vm.PreviewFit = true;
             _pan = default;
             UpdateZoom();
@@ -327,7 +359,15 @@ public partial class MainWindow : Window, IDialogHost
         }
 
         _panning = true;
-        _panStart = e.GetPosition(Viewport);
+        _panButton = props.PointerUpdateKind switch
+        {
+            PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
+            PointerUpdateKind.RightButtonPressed => MouseButton.Right,
+            _ => MouseButton.Left,
+        };
+        _panMoved = false;
+        _deselectOnRelease = props.IsLeftButtonPressed && selectMode && FindEditableElement(e.Source) == null;
+        _panStart = point.Position;
         _panAtStart = _pan;
         e.Pointer.Capture(Viewport);
         Viewport.Cursor = new Cursor(StandardCursorType.SizeAll);
@@ -342,8 +382,10 @@ public partial class MainWindow : Window, IDialogHost
             return;
         }
         var p = e.GetPosition(Viewport);
+        if (Math.Abs(p.X - _panStart.X) + Math.Abs(p.Y - _panStart.Y) > 4)
+            _panMoved = true;
         _pan = _panAtStart + (p - _panStart);
-        if (_vm is { PreviewFit: true } && Math.Abs(p.X - _panStart.X) + Math.Abs(p.Y - _panStart.Y) > 3)
+        if (_vm is { PreviewFit: true } && _panMoved)
         {
             // Moving the preview leaves Fit mode but keeps the current scale.
             _vm.PreviewZoom = Math.Round(_zoom, 3);
@@ -355,8 +397,19 @@ public partial class MainWindow : Window, IDialogHost
     private void OnViewportPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (!_panning) return;
+        if (e.InitialPressMouseButton != _panButton) return;
+        bool shouldDeselect = _deselectOnRelease && !_panMoved;
+        CancelPan(e.Pointer);
+        if (shouldDeselect)
+            _vm?.SelectElement(null);
+    }
+
+    private void CancelPan(IPointer? pointer = null)
+    {
+        if (!_panning) return;
         _panning = false;
-        e.Pointer.Capture(null);
+        _deselectOnRelease = false;
+        pointer?.Capture(null);
         Viewport.Cursor = Cursor.Default;
     }
 
@@ -534,7 +587,7 @@ public partial class MainWindow : Window, IDialogHost
 
         try
         {
-            ClearInspectHover();
+            Preview.HideOverlaysForCapture();
             using var rtb = RenderPreview(2.0);
             using (var fs = File.Create(outPath))
             {
@@ -546,6 +599,10 @@ public partial class MainWindow : Window, IDialogHost
         {
             _vm.SetStatus($"Could not export preview PNG: {ex.Message}", isError: true);
         }
+        finally
+        {
+            SyncSelectionVisuals();
+        }
     }
 
     /// <summary>Copies the preview as an image so it can be pasted straight into Discord.</summary>
@@ -556,7 +613,7 @@ public partial class MainWindow : Window, IDialogHost
         if (_vm == null || Clipboard == null) return;
         try
         {
-            ClearInspectHover();
+            Preview.HideOverlaysForCapture();
             using var rtb = RenderPreview(2.0);
             await Clipboard.SetBitmapAsync(rtb);
             _vm.SetStatus("Preview image copied. Paste it with Ctrl+V.");
@@ -564,6 +621,10 @@ public partial class MainWindow : Window, IDialogHost
         catch (Exception ex)
         {
             _vm.SetStatus($"Could not copy the preview image: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            SyncSelectionVisuals();
         }
     }
 
@@ -585,30 +646,27 @@ public partial class MainWindow : Window, IDialogHost
             Preview.Highlight(names.Distinct(StringComparer.Ordinal));
     }
 
-    // ===================== FIND COLOUR (click an element in the preview) =====================
+    // ===================== Canvas-First Element Selection & Hover =====================
 
     private bool IsInspecting(KeyModifiers modifiers) =>
-        InspectToggle.IsChecked == true || modifiers.HasFlag(KeyModifiers.Control);
+        _vm == null || !_vm.IsInteractMode || modifiers.HasFlag(KeyModifiers.Control);
 
-    private void OnInspectToggled(object? sender, RoutedEventArgs e)
-    {
-        bool on = InspectToggle.IsChecked == true;
-        if (!on) ClearInspectHover();
-        _vm?.SetStatus(on
-            ? "FIND COLOUR: click an element in the preview to jump to its colours. Esc to stop."
-            : "Ready.");
-    }
-
-    /// <summary>The innermost preview element under the pointer that a colour token is mapped to.</summary>
-    private (Control Element, string[] Keys)? FindTokenElement(object? source)
+    /// <summary>The innermost preview element under the pointer registered in <see cref="Models.ElementCatalog"/>.</summary>
+    private (Control Element, Models.ElementDefinition Def)? FindEditableElement(object? source)
     {
         for (var v = source as Visual; v != null && v != Viewport; v = v.GetVisualParent())
         {
             if (v is not Control c) continue;
-            if (TokenLocations.TryGetTokensForElement(c.Name, out var keys))
-                return (c, keys);
-            if (c is Slider)
-                return (c, TokenLocations.SliderTokens);
+            if (Models.ElementCatalog.TryGetByPreviewControlName(c.Name, out var def))
+                return (c, def);
+            if (c.Classes.Contains("cyber-data-row") && Models.ElementCatalog.ById.TryGetValue("TabletDataRow", out var rowDef))
+                return (c, rowDef);
+            if (c.Classes.Contains("cyber-head") && Models.ElementCatalog.ById.TryGetValue("TabletSectionHeader", out var headDef))
+                return (c, headDef);
+            if (c.Classes.Contains("sub-panel") && Models.ElementCatalog.ById.TryGetValue("SubPanel", out var subDef))
+                return (c, subDef);
+            if (c.Classes.Contains("status-pill") && Models.ElementCatalog.ById.TryGetValue("TabletStatusPill", out var pillDef))
+                return (c, pillDef);
         }
         return null;
     }
@@ -620,8 +678,8 @@ public partial class MainWindow : Window, IDialogHost
             ClearInspectHover();
             return;
         }
-        var hit = FindTokenElement(e.Source);
-        Preview.SetHoverTarget(hit?.Element);
+        var hit = FindEditableElement(e.Source);
+        Preview.SetHoverTarget(hit?.Element, hit?.Def.Label);
         Viewport.Cursor = hit != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
     }
 
@@ -631,27 +689,32 @@ public partial class MainWindow : Window, IDialogHost
         if (!_panning) Viewport.Cursor = Cursor.Default;
     }
 
-    private async Task ShowTokensForElementAsync(Control element, string[] keys)
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(SyncSelectionVisuals, DispatcherPriority.Loaded);
+    }
+
+    private void SyncSelectionVisuals()
     {
         if (_vm == null) return;
-        var tokens = _vm.GetTokens(keys);
+        var def = _vm.Inspector.SelectedDefinition;
+        var ctrl = Preview.FindControlForElement(def);
+        Preview.SetSelectedTarget(ctrl, def?.Label, _vm.Inspector.IsSelectedCustomized);
+        Preview.SetSimulatedState(ctrl, _vm.Inspector.ActiveVisualState);
+    }
+
+    private async void OnJumpToToken(string tokenKey)
+    {
+        if (_vm == null) return;
+        var tokens = _vm.GetTokens([tokenKey]);
         if (tokens.Count == 0) return;
 
-        Preview.Highlight([element]);
-        NavTabs.SelectedItem = ColoursTab;
-        string name = string.IsNullOrEmpty(element.Name) ? element.GetType().Name : element.Name;
-        _vm.SetStatus($"{name} uses: {string.Join(", ", tokens.Select(t => t.Label))}");
-
-        // Starts the flash (and clears a search that would hide these rows) before the scroll.
         var flash = _vm.FlashTokensAsync(tokens);
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
 
-        string firstKey = tokens[0].Key;
-        var row = NavTabs.GetVisualDescendants().OfType<Border>()
-            .FirstOrDefault(b => b.Classes.Contains("token-row") && Equals(b.Tag, firstKey));
-        // A little extra room above and below so the neighbouring rows are visible too.
+        var row = PaletteScrollViewer.GetVisualDescendants().OfType<Border>()
+            .FirstOrDefault(b => b.Classes.Contains("token-row") && Equals(b.Tag, tokenKey));
         row?.BringIntoView(new Rect(0, -60, row.Bounds.Width, row.Bounds.Height + 120));
-
         await flash;
     }
 

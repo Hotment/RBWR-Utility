@@ -21,8 +21,23 @@
         <SolidColorBrush x:Key="EdGreen" Color="#39ff14" />
         <SolidColorBrush x:Key="EdRed" Color="#ff003c" />
         <SolidColorBrush x:Key="EdGold" Color="#ffaa00" />
+        <SolidColorBrush x:Key="EdViolet" Color="#c084fc" />
+        <SolidColorBrush x:Key="EdVioletDim" Color="#2a1945" />
         <FontFamily x:Key="EdFont">Consolas, Segoe UI, monospace</FontFamily>
         <StreamGeometry x:Key="EyedropperIcon">M13.4,2.6 C12.6,1.8 11.4,1.8 10.6,2.6 L8.9,4.3 L8.2,3.6 L7.1,4.7 L7.8,5.4 L2.5,10.7 L2,14 L5.3,13.5 L10.6,8.2 L11.3,8.9 L12.4,7.8 L11.7,7.1 L13.4,5.4 C14.2,4.6 14.2,3.4 13.4,2.6 Z M4.8,12.4 L3.4,12.6 L3.6,11.2 L8.9,5.9 L10.1,7.1 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconLayers">M12,2 L2,7 L12,12 L22,7 Z M2,12 L12,17 L22,12 M2,17 L12,22 L22,17</StreamGeometry>
+        <StreamGeometry x:Key="IconPalette">M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C13.38,22 14.5,20.88 14.5,19.5 C14.5,18.89 14.27,18.33 13.89,17.9 C13.53,17.49 13.31,16.96 13.31,16.38 C13.31,15.13 14.32,14.12 15.57,14.12 L17.25,14.12 C19.87,14.12 22,11.99 22,9.37 C22,5.3 17.52,2 12,2 Z M6.5,11.5 C5.67,11.5 5,10.83 5,10 C5,9.17 5.67,8.5 6.5,8.5 C7.33,8.5 8,9.17 8,10 C8,10.83 7.33,11.5 6.5,11.5 Z M9.5,7.5 C8.67,7.5 8,6.83 8,6 C8,5.17 8.67,4.5 9.5,4.5 C10.33,4.5 11,5.17 11,6 C11,6.83 10.33,7.5 9.5,7.5 Z M14.5,7.5 C13.67,7.5 13,6.83 13,6 C13,5.17 13.67,4.5 14.5,4.5 C15.33,4.5 16,5.17 16,6 C16,6.83 15.33,7.5 14.5,7.5 Z M17.5,11.5 C16.67,11.5 16,10.83 16,10 C16,9.17 16.67,8.5 17.5,8.5 C18.33,8.5 19,9.17 19,10 C19,10.83 18.33,11.5 17.5,11.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconFonts">M5,4 L5,7 L10.5,7 L10.5,20 L13.5,20 L13.5,7 L19,7 L19,4 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconShape">M4,4 L14,4 L14,14 L4,14 Z M10,10 L20,10 L20,20 L10,20 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconImage">M3,5 C3,3.9 3.9,3 5,3 L19,3 C20.1,3 21,3.9 21,5 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 Z M5,17 L9.5,11.5 L13,15.5 L15.5,12.5 L19,17 Z M8.5,9 C9.33,9 10,8.33 10,7.5 C10,6.67 9.33,6 8.5,6 C7.67,6 7,6.67 7,7.5 C7,8.33 7.67,9 8.5,9 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconTheme">M12,2 L15,8 L22,9 L17,14 L18,21 L12,18 L6,21 L7,14 L2,9 L9,8 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconAdvanced">M8.5,16.6 L3.9,12 L8.5,7.4 L7.1,6 L1.1,12 L7.1,18 Z M15.5,16.6 L20.1,12 L15.5,7.4 L16.9,6 L22.9,12 L16.9,18 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconCode">M6,2 L14,2 L20,8 L20,20 C20,21.1 19.1,22 18,22 L6,22 C4.9,22 4,21.1 4,20 L4,4 C4,2.9 4.9,2 6,2 Z M13,3.5 L13,9 L18.5,9 Z M8,13 L16,13 L16,15 L8,15 Z M8,17 L14,17 L14,19 L8,19 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconOverlay">M3,4 L21,4 L21,16 L3,16 Z M8,19 L16,19 L16,21 L8,21 Z M11,16 L13,16 L13,19 L11,19 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconSettings">M19.4,13 C19.44,12.67 19.47,12.34 19.47,12 C19.47,11.66 19.44,11.33 19.4,11 L21.5,9.37 C21.69,9.22 21.74,8.95 21.62,8.73 L19.62,5.27 C19.5,5.05 19.23,4.97 19.01,5.05 L16.52,6.05 C16,5.65 15.44,5.32 14.83,5.07 L14.45,2.42 C14.42,2.18 14.21,2 13.96,2 L9.96,2 C9.71,2 9.5,2.18 9.47,2.42 L9.09,5.07 C8.48,5.32 7.92,5.66 7.4,6.05 L4.91,5.05 C4.68,4.96 4.42,5.05 4.3,5.27 L2.3,8.73 C2.17,8.95 2.23,9.22 2.42,9.37 L4.53,11 C4.49,11.33 4.46,11.67 4.46,12 C4.46,12.33 4.49,12.67 4.53,13 L2.42,14.63 C2.23,14.78 2.18,15.05 2.3,15.27 L4.3,18.73 C4.42,18.95 4.69,19.03 4.91,18.95 L7.4,17.95 C7.92,18.35 8.48,18.68 9.09,18.93 L9.47,21.58 C9.5,21.82 9.71,22 9.96,22 L13.96,22 C14.21,22 14.42,21.82 14.45,21.58 L14.83,18.93 C15.44,18.68 16,18.34 16.52,17.95 L19.01,18.95 C19.24,19.04 19.5,18.95 19.62,18.73 L21.62,15.27 C21.74,15.05 21.69,14.78 21.5,14.63 Z M12,15.5 C10.07,15.5 8.5,13.93 8.5,12 C8.5,10.07 10.07,8.5 12,8.5 C13.93,8.5 15.5,10.07 15.5,12 C15.5,13.93 13.93,15.5 12,15.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconGuide">M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M13,19 L11,19 L11,17 L13,17 Z M15.07,11.25 L14.17,12.17 C13.45,12.9 13,13.5 13,15 L11,15 L11,14.5 C11,13.4 11.45,12.4 12.17,11.67 L13.41,10.41 C13.78,10.05 14,9.55 14,9 C14,7.9 13.1,7 12,7 C10.9,7 10,7.9 10,9 L8,9 C8,6.79 9.79,5 12,5 C14.21,5 16,6.79 16,9 C16,9.88 15.64,10.68 15.07,11.25 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconInspector">M3,4 L21,4 L21,20 L3,20 Z M14,6 L14,18 L19,18 L19,6 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconDrawer">M3,4 L21,4 L21,20 L3,20 Z M5,6 L5,18 L10,18 L10,6 Z</StreamGeometry>
         <FontFamily x:Key="EdIcons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
         <!-- Fluent control resources re-coloured to the HUD palette -->
@@ -495,6 +510,9 @@
     </Style>
 
     <!-- ===== Inputs ===== -->
+    <Style Selector="TextBox /template/ Border#PART_BorderElement">
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
     <Style Selector="TextBox.hud">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="CaretBrush" Value="{DynamicResource EdCyan}" />
@@ -521,15 +539,50 @@
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
+    <Style Selector="ComboBox /template/ Border#Background">
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder">
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ComboBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="MenuFlyoutPresenter">
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="MenuItem">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="MenuItem /template/ Border#PART_LayoutRoot">
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
     <Style Selector="ListBox.hud">
         <Setter Property="Background" Value="{DynamicResource EdMain}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Padding" Value="4" />
         <Setter Property="FontSize" Value="11.5" />
     </Style>
     <Style Selector="ListBox.hud ListBoxItem">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="ListBox.hud ListBoxItem /template/ ContentPresenter">
+        <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="ListBox.hud ListBoxItem:selected /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource EdActive}" />
@@ -1006,5 +1059,153 @@
         <Setter Property="Foreground" Value="{DynamicResource EdMuted}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="3,0,0,0" />
+    </Style>
+
+    <!-- ===== v2.0 Studio Activity Rail, Left Drawer, Right Element Inspector & Layers ===== -->
+    <Style Selector="Border.activity-rail">
+        <Setter Property="Background" Value="#060911" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+        <Setter Property="Padding" Value="4,8" />
+    </Style>
+    <Style Selector="Button.rail-btn">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource EdMuted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.rail-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource EdText}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+    </Style>
+    <Style Selector="Button.rail-btn.active">
+        <Setter Property="Background" Value="{DynamicResource EdActive}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+    </Style>
+    <Style Selector="Button.rail-btn.active /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdActive}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+    </Style>
+
+    <Style Selector="Border.drawer-host">
+        <Setter Property="Background" Value="{DynamicResource EdMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style Selector="Border.drawer-header">
+        <Setter Property="Background" Value="#060911" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="14,9" />
+    </Style>
+    <Style Selector="GridSplitter.studio-splitter">
+        <Setter Property="Width" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeWestEast" />
+    </Style>
+    <Style Selector="GridSplitter.studio-splitter:pointerover">
+        <Setter Property="Background" Value="#5500f0ff" />
+    </Style>
+
+    <Style Selector="Border.inspector-host">
+        <Setter Property="Background" Value="{DynamicResource EdMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+    <Style Selector="Border.prop-card">
+        <Setter Property="Background" Value="{DynamicResource EdCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="10,9" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Border.prop-card.overridden">
+        <Setter Property="BorderBrush" Value="#88c084fc" />
+        <Setter Property="Background" Value="#141028" />
+    </Style>
+    <Style Selector="Border.custom-pill">
+        <Setter Property="Background" Value="{DynamicResource EdVioletDim}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdViolet}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.cat-pill">
+        <Setter Property="Background" Value="{DynamicResource EdPanel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.breadcrumb-btn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource EdMuted}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.breadcrumb-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+    </Style>
+    <Style Selector="Button.breadcrumb-btn.current">
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.token-chip">
+        <Setter Property="Background" Value="#0b1526" />
+        <Setter Property="BorderBrush" Value="#3300f0ff" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.token-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdCyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource EdCyan}" />
+    </Style>
+    <Style Selector="Button.layer-row">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.layer-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdBorder}" />
+    </Style>
+    <Style Selector="Button.layer-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource EdActive}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EdCyan}" />
+    </Style>
+    <Style Selector="Button.layer-row.customized /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="#66c084fc" />
     </Style>
 </Styles>

@@ -86,6 +86,14 @@ public static class ThemeValidator
         @"Source\s*=\s*(?<quote>[""'])(?<rel>(?:\./)?assets/[^""'\s>]+\.(?:png|jpg|jpeg|webp|bmp|gif))\k<quote>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex StyleSelectorAttrRegex = new(
+        @"\bSelector\s*=\s*(?<quote>[""'])(?<val>[^""']*)\k<quote>",
+        RegexOptions.Compiled);
+
+    private static readonly Regex SelectorHashNameRegex = new(
+        @"(?<prefix>[A-Za-z0-9_.\]])#(?<name>[A-Za-z_][A-Za-z0-9_]*)",
+        RegexOptions.Compiled);
+
     private static readonly Regex XmlCommentRegex = new(@"<!--[\s\S]*?-->", RegexOptions.Compiled);
 
     private static readonly Regex BehaviorsUsageRegex = new(@"using:RbwrOverlay\.UI\.(?:Behaviors|Converters)", RegexOptions.Compiled);
@@ -164,7 +172,39 @@ public static class ThemeValidator
         });
 
         assetFiles = assets;
-        return withAssets;
+        return RewriteStyleNameSelectors(withAssets);
+    }
+
+    /// <summary>
+    /// Rewrites non-template <c>#ControlName</c> selectors (e.g. <c>Border#PowerBanner</c>) to
+    /// <c>[Name=ControlName]</c> so styles loaded into an outer <see cref="Styles"/> collection
+    /// match named controls inside child <c>UserControl</c> NameScopes in Avalonia 12.
+    /// Template part names after <c>/template/</c> (e.g. <c>#PART_ContentPresenter</c>) are preserved.
+    /// </summary>
+    public static string RewriteStyleNameSelectors(string xaml)
+    {
+        return StyleSelectorAttrRegex.Replace(xaml, m =>
+        {
+            string val = m.Groups["val"].Value;
+            if (!val.Contains('#')) return m.Value;
+            string quote = m.Groups["quote"].Value;
+            string[] parts = val.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                int tplIdx = part.IndexOf("/template/", StringComparison.OrdinalIgnoreCase);
+                if (tplIdx >= 0)
+                {
+                    string before = SelectorHashNameRegex.Replace(part[..tplIdx], "${prefix}[Name=${name}]");
+                    parts[i] = before + part[tplIdx..];
+                }
+                else
+                {
+                    parts[i] = SelectorHashNameRegex.Replace(part, "${prefix}[Name=${name}]");
+                }
+            }
+            return $"Selector={quote}{string.Join(",", parts)}{quote}";
+        });
     }
 
     /// <summary>
@@ -224,11 +264,11 @@ public static class ThemeValidator
         string prepared = Prepare(rawXaml, resolve, out var assetFiles);
         if (UsesOverlayOnlyNamespaces(prepared))
             throw new InvalidOperationException("This theme uses RbwrOverlay.UI behaviors/converters, which only exist inside the overlay. It can still be exported, but the creator cannot preview it.");
-        var parsed = AvaloniaRuntimeXamlLoader.Parse<Styles>(prepared);
-        ValidateFontFamilies(parsed);
+
         var bitmaps = new List<Bitmap>();
         try
         {
+            var parsed = new Styles();
             foreach (var (key, path) in assetFiles)
             {
                 // Read through a memory stream so the image file is never locked by the preview.
@@ -237,12 +277,23 @@ public static class ThemeValidator
                 bitmaps.Add(bmp);
                 parsed.Resources[key] = bmp;
             }
+
+            // ImageBrush instances inside <Style><Setter> are not part of the logical tree, so
+            // {DynamicResource __theme_asset_N} never resolves on them. With the bitmaps pre-populated
+            // on the root Styles.Resources, {StaticResource __theme_asset_N} resolves synchronously
+            // during XAML loading for both <Styles.Resources> and <Style><Setter>.
+            string hydrated = assetFiles.Count > 0
+                ? prepared.Replace("Source=\"{DynamicResource __theme_asset_", "Source=\"{StaticResource __theme_asset_", StringComparison.Ordinal)
+                : prepared;
+
+            AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(parsed, hydrated));
+            ValidateFontFamilies(parsed);
+            return (parsed, bitmaps);
         }
         catch
         {
             foreach (var b in bitmaps) b.Dispose();
             throw;
         }
-        return (parsed, bitmaps);
     }
 }

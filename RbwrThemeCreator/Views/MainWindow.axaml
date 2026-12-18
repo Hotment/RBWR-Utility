@@ -109,16 +109,122 @@
         </Border>
 
         <!-- =============== Body =============== -->
-        <Grid Grid.Row="1" ColumnDefinitions="740,1,*">
+        <Grid Grid.Row="1" ColumnDefinitions="48,Auto,Auto,*,Auto">
 
-            <TabControl x:Name="NavTabs" Grid.Column="0" Classes="nav" TabStripPlacement="Left">
+            <!-- ===== Column 0: Left Activity Rail (vector icons, click active to collapse drawer) ===== -->
+            <Border Grid.Column="0" Classes="activity-rail">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="2">
+                        <Border Classes="divider" Margin="4,6" />
+                        <Button Classes="rail-btn" Classes.active="{Binding IsSettingsActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="9" ToolTip.Tip="Settings, MCP Server &amp; Shortcuts">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconSettings}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsGuideActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="10" ToolTip.Tip="User Guide (F1)">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconGuide}" />
+                        </Button>
+                    </StackPanel>
 
-                <!-- Theme info -->
-                <TabItem x:Name="ThemeTab">
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE946;" /><TextBlock Text="THEME" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                    <StackPanel Spacing="2" VerticalAlignment="Top">
+                        <Button Classes="rail-btn" Classes.active="{Binding IsLayersActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="0" ToolTip.Tip="Layers &amp; Element Tree">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconLayers}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsPaletteActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="1" ToolTip.Tip="Full Colour Palette &amp; Generator">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconPalette}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsFontsActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="2" ToolTip.Tip="Fonts">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconFonts}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsShapeActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="3" ToolTip.Tip="Global Shape &amp; Corners">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconShape}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsImagesActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="4" ToolTip.Tip="Background Image &amp; Assets">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconImage}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsThemeActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="5" ToolTip.Tip="Theme Info, Thumbnail &amp; Recent">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconTheme}" />
+                        </Button>
+                        <Border Classes="divider" Margin="6,4" />
+                        <Button Classes="rail-btn" Classes.active="{Binding IsAdvancedActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="6" ToolTip.Tip="Advanced Custom XAML">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconAdvanced}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsCodeActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="7" ToolTip.Tip="Generated theme.axaml">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconCode}" />
+                        </Button>
+                        <Button Classes="rail-btn" Classes.active="{Binding IsOverlayActive}" Command="{Binding ToggleDrawerTabCommand}" CommandParameter="8" ToolTip.Tip="Overlay Folder &amp; Installed Themes">
+                            <Path Width="17" Height="17" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="{StaticResource IconOverlay}" />
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- ===== Column 1: Collapsible Left Side Drawer ===== -->
+            <Border x:Name="LeftDrawerHost" Grid.Column="1" Classes="drawer-host"
+                    Width="{Binding LeftDrawerWidth}" MinWidth="340" MaxWidth="640"
+                    IsVisible="{Binding LeftDrawerOpen}">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Classes="drawer-header">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section-title" Text="{Binding ActiveDrawerTitle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="guide-link" Content="×" FontSize="14" Padding="6,0"
+                                    Command="{Binding ToggleLeftDrawerCommand}" ToolTip.Tip="Collapse drawer (Ctrl+B)" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <!-- 0: LAYERS (Element Tree) -->
+                        <DockPanel IsVisible="{Binding IsLayersActive}" Margin="12,10">
+                            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox x:Name="LayerSearchBox" Classes="hud" Text="{Binding LayerSearch}" PlaceholderText="Filter elements (e.g. PowerBanner, button, card)..." />
+                                    <Button Grid.Column="1" Classes="hud" Content="CLEAR" Margin="6,0,0,0" Command="{Binding ClearLayerSearchCommand}"
+                                            IsVisible="{Binding LayerSearch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                    <ToggleButton Grid.Column="0" Classes="hud" Content="CUSTOM ONLY" IsChecked="{Binding LayerCustomizedOnly}" Padding="8,4" FontSize="10" Margin="0,0,6,0" />
+                                    <ToggleButton Grid.Column="1" Classes="hud" Content="THIS VIEW" IsChecked="{Binding LayerCurrentViewOnly}" Padding="8,4" FontSize="10" />
+                                    <Button Grid.Column="3" Classes="hud-red" Content="RESET ALL" Padding="8,4" FontSize="10"
+                                            IsVisible="{Binding HasCustomizedElements}" Command="{Binding ResetAllElementOverridesCommand}"
+                                            ToolTip.Tip="Clear all per-element overrides" />
+                                </Grid>
+                            </StackPanel>
+
+                            <ScrollViewer>
+                                <StackPanel>
+                                    <TextBlock Classes="muted" Text="No elements match the current filter." Margin="4,8" IsVisible="{Binding HasNoLayerResults}" />
+                                    <ItemsControl ItemsSource="{Binding LayerItems}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ElementLayerItemViewModel">
+                                                <Border IsVisible="{Binding IsMatch}" Margin="0,1">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <Button Grid.Column="0" Classes="layer-row" Classes.selected="{Binding IsSelected}" Classes.customized="{Binding IsCustomized}"
+                                                                Command="{Binding SelectCommand}">
+                                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                                <Border Grid.Column="0" Classes="cat-pill" Margin="0,0,8,0">
+                                                                    <TextBlock Text="{Binding Category}" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource EdMuted}" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource EdText}" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Classes="faint" Text="{Binding Id, StringFormat='#{0}'}" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                                <Border Grid.Column="2" Classes="custom-pill" IsVisible="{Binding IsCustomized}" Margin="6,0,0,0">
+                                                                    <TextBlock Text="{Binding OverrideCount}" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource EdViolet}" />
+                                                                </Border>
+                                                            </Grid>
+                                                        </Button>
+                                                        <Button Grid.Column="1" Classes="guide-link" Content="↺" FontSize="12" Padding="5,2" Margin="2,0,0,0"
+                                                                IsVisible="{Binding IsCustomized}" Command="{Binding ResetCommand}"
+                                                                ToolTip.Tip="Reset overrides on this element" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+
+                        <!-- 5: THEME -->
+                        <ScrollViewer IsVisible="{Binding IsThemeActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="THEME" />
                             <TextBlock Classes="page-sub" Text="Name and details shown in the overlay's theme list." />
@@ -269,14 +375,9 @@
 
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Colours -->
-                <TabItem x:Name="ColoursTab">
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE790;" /><TextBlock Text="COLOURS" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 1: PALETTE (Full Colours List) -->
+                        <ScrollViewer x:Name="PaletteScrollViewer" IsVisible="{Binding IsPaletteActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="COLOURS" />
                             <TextBlock Classes="page-sub" Text="Click a swatch to pick a colour or type a hex value. Double-click a row to see where that colour is used in the preview." />
@@ -589,14 +690,9 @@
                             </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Fonts -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE8D2;" /><TextBlock Text="FONTS" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 2: FONTS -->
+                        <ScrollViewer IsVisible="{Binding IsFontsActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="FONTS" />
                             <TextBlock Classes="page-sub" Text="Comma separated lists — the first font that exists wins. Add a .ttf / .otf file to ship a font with the theme." />
@@ -643,14 +739,9 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Shape -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE739;" /><TextBlock Text="SHAPE" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 3: SHAPE -->
+                        <ScrollViewer IsVisible="{Binding IsShapeActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="SHAPE" />
                             <Grid ColumnDefinitions="*,Auto">
@@ -700,14 +791,9 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Images -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xEB9F;" /><TextBlock Text="IMAGES" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 4: IMAGES -->
+                        <ScrollViewer IsVisible="{Binding IsImagesActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="IMAGES" />
                             <TextBlock Classes="page-sub" Text="A background picture for the overlay window, plus any images your custom styles use." />
@@ -749,9 +835,10 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:ThemeFile">
                                                 <Border Classes="token-row">
-                                                    <Grid ColumnDefinitions="*,Auto">
-                                                        <TextBlock Text="{Binding FileName, StringFormat=assets/{0}}" VerticalAlignment="Center" />
-                                                        <Button Grid.Column="1" Classes="hud-red" Content="X" Padding="8,4" ToolTip.Tip="Remove" Command="{ReflectionBinding $parent[Window].DataContext.RemoveAssetCommand}" CommandParameter="{Binding}" />
+                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                        <TextBlock Text="{Binding FileName, StringFormat=assets/{0}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                        <Button Grid.Column="1" Classes="hud-dim" Content="COPY" Padding="8,4" Margin="0,0,4,0" ToolTip.Tip="Copy assets/ path to clipboard" Command="{ReflectionBinding $parent[Window].DataContext.CopyAssetPathCommand}" CommandParameter="{Binding}" />
+                                                        <Button Grid.Column="2" Classes="hud-red" Content="X" Padding="8,4" ToolTip.Tip="Remove" Command="{ReflectionBinding $parent[Window].DataContext.RemoveAssetCommand}" CommandParameter="{Binding}" />
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -761,14 +848,9 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Advanced -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE943;" /><TextBlock Text="ADVANCED" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 6: ADVANCED -->
+                        <ScrollViewer IsVisible="{Binding IsAdvancedActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="ADVANCED" />
                             <TextBlock Classes="page-sub" Text="Your own Avalonia styles and resources. They override colours and fonts; SHAPE (when on) is applied last. Errors appear above the preview." />
@@ -813,14 +895,9 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Generated XAML -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE8A5;" /><TextBlock Text="CODE" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <DockPanel Margin="18,16">
+                        <!-- 7: CODE -->
+                        <DockPanel Margin="18,16" IsVisible="{Binding IsCodeActive}">
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Classes="page-title" Text="THEME.AXAML" />
@@ -830,14 +907,9 @@
                         </Grid>
                         <TextBox Classes="hud code" Text="{Binding GeneratedXaml, Mode=OneWay}" IsReadOnly="True" />
                     </DockPanel>
-                </TabItem>
 
-                <!-- Overlay -->
-                <TabItem>
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE7F4;" /><TextBlock Text="OVERLAY" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 8: OVERLAY -->
+                        <ScrollViewer IsVisible="{Binding IsOverlayActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="OVERLAY" />
                             <TextBlock Classes="page-sub" Text="Install the theme straight into the overlay, or open one that is already installed." />
@@ -874,14 +946,9 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- Settings -->
-                <TabItem x:Name="SettingsTab">
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE713;" /><TextBlock Text="SETTINGS" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <ScrollViewer>
+                        <!-- 9: SETTINGS -->
+                        <ScrollViewer IsVisible="{Binding IsSettingsActive}">
                         <StackPanel Margin="18,16">
                             <TextBlock Classes="page-title" Text="SETTINGS" />
                             <TextBlock Classes="page-sub" Text="Saved for you on this PC. Nothing here changes your themes." />
@@ -1065,44 +1132,69 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                </TabItem>
 
-                <!-- User guide (GUIDE.md rendered in the editor's style) -->
-                <TabItem x:Name="GuideTab">
-                    <TabItem.Header>
-                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE897;" /><TextBlock Text="GUIDE" VerticalAlignment="Center" /></StackPanel>
-                    </TabItem.Header>
-                    <views:GuideView x:Name="GuidePage" />
-                </TabItem>
-            </TabControl>
+                        <!-- 10: GUIDE -->
+                        <views:GuideView x:Name="GuidePage" IsVisible="{Binding IsGuideActive}" />
+                    </Panel>
+                </Grid>
+            </Border>
 
-            <Border Grid.Column="1" Background="{DynamicResource EdBorder}" />
+            <!-- ===== Column 2: Resizable Splitter for Left Drawer ===== -->
+            <GridSplitter Grid.Column="2" Classes="studio-splitter" ResizeDirection="Columns" IsVisible="{Binding LeftDrawerOpen}" />
 
-            <!-- =============== Live preview =============== -->
-            <DockPanel Grid.Column="2">
-                <Border DockPanel.Dock="Top" Classes="hud-header" Padding="14,8">
-                    <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="LIVE PREVIEW" Classes="section-title" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <Border Classes="seg-host">
-                            <TabStrip Classes="seg" SelectedIndex="{Binding PreviewMode}">
-                                <TabStripItem Content="MONITOR" />
-                                <TabStripItem Content="CONFIG" />
-                                <TabStripItem Content="COMPACT" />
-                                <TabStripItem Content="TABLET" />
-                                <TabStripItem Content="ALL" />
-                            </TabStrip>
-                        </Border>
-                        <ComboBox Classes="hud" ItemsSource="{Binding BackdropNames}" SelectedIndex="{Binding PreviewBackdrop}" Width="136" VerticalAlignment="Center" ToolTip.Tip="What is behind the overlay" />
-                        <ToggleButton Classes="hud" IsChecked="{Binding PreviewFit}" Content="FIT" VerticalAlignment="Center" ToolTip.Tip="Scale the preview to fit the panel" />
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsEnabled="{Binding !PreviewFit}">
-                            <Slider Minimum="0.25" Maximum="4" Value="{Binding PreviewZoom}" TickFrequency="0.05" IsSnapToTickEnabled="True" Width="90" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ZoomText" Width="36" VerticalAlignment="Center" Foreground="{DynamicResource EdCyan}" FontWeight="Bold" FontSize="11" />
+            <!-- ===== Column 3: Hero Live Canvas ===== -->
+            <DockPanel Grid.Column="3">
+                <Border DockPanel.Dock="Top" Classes="hud-header" Padding="12,7">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <WrapPanel Grid.Column="0" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
+                            <ToggleButton x:Name="DrawerToggleButton" Classes="hud" IsChecked="{Binding LeftDrawerOpen}" Padding="8,5" VerticalAlignment="Center"
+                                          ToolTip.Tip="Toggle Left Drawer (Ctrl+B)">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding $parent[ToggleButton].Foreground}" Data="{StaticResource IconDrawer}" />
+                                    <TextBlock Text="DRAWER" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+
+                            <Border Classes="seg-host">
+                                <TabStrip Classes="seg" SelectedIndex="{Binding PreviewMode}">
+                                    <TabStripItem Content="MONITOR" />
+                                    <TabStripItem Content="CONFIG" />
+                                    <TabStripItem Content="COMPACT" />
+                                    <TabStripItem Content="TABLET" />
+                                    <TabStripItem Content="ALL" />
+                                </TabStrip>
+                            </Border>
+
+                            <Border Classes="seg-host" ToolTip.Tip="SELECT: click elements to style them individually. INTERACT: test buttons, sliders and inputs (Ctrl+T)">
+                                <TabStrip Classes="seg" SelectedIndex="{Binding CanvasModeIndex}">
+                                    <TabStripItem Content="SELECT" />
+                                    <TabStripItem Content="INTERACT" />
+                                </TabStrip>
+                            </Border>
+
+                            <ComboBox Classes="hud" ItemsSource="{Binding BackdropNames}" SelectedIndex="{Binding PreviewBackdrop}" Width="126" VerticalAlignment="Center" ToolTip.Tip="Canvas backdrop" />
+                            <ToggleButton Classes="hud" IsChecked="{Binding PreviewFit}" Content="FIT" VerticalAlignment="Center" ToolTip.Tip="Scale preview to fit canvas (Ctrl+0)" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsEnabled="{Binding !PreviewFit}">
+                                <Slider Minimum="0.25" Maximum="4" Value="{Binding PreviewZoom}" TickFrequency="0.05" IsSnapToTickEnabled="True" Width="82" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ZoomText" Width="36" VerticalAlignment="Center" Foreground="{DynamicResource EdCyan}" FontWeight="Bold" FontSize="11" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Button x:Name="PngButton" Classes="hud" Content="PNG" Click="OnExportPreviewPngClick" Padding="8,5" VerticalAlignment="Center" />
+                            <Button x:Name="CopyButton" Classes="hud" Content="COPY" Click="OnCopyPreviewImageClick" Padding="8,5" VerticalAlignment="Center" />
+                            <ToggleButton x:Name="InspectorToggleButton" Classes="hud" IsChecked="{Binding InspectorOpen}" Padding="8,5" VerticalAlignment="Center"
+                                          ToolTip.Tip="Toggle Element Inspector (Ctrl+Shift+I)">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding $parent[ToggleButton].Foreground}" Data="{StaticResource IconInspector}" />
+                                    <TextBlock Text="INSPECTOR" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <Border Classes="custom-pill" IsVisible="{Binding HasCustomizedElements}" Padding="5,0">
+                                        <TextBlock Text="{Binding CustomizedCountBadge}" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource EdViolet}" />
+                                    </Border>
+                                </StackPanel>
+                            </ToggleButton>
                         </StackPanel>
-                        <ToggleButton x:Name="InspectToggle" Classes="hud" Content="FIND COLOUR" VerticalAlignment="Center"
-                                      IsCheckedChanged="OnInspectToggled" />
-                        <Button x:Name="PngButton" Classes="hud" Content="PNG" Click="OnExportPreviewPngClick" Padding="9,5" VerticalAlignment="Center" />
-                        <Button x:Name="CopyButton" Classes="hud" Content="COPY" Click="OnCopyPreviewImageClick" Padding="9,5" VerticalAlignment="Center" />
-                    </WrapPanel>
+                    </Grid>
                 </Border>
 
                 <Border DockPanel.Dock="Top" Background="#2a0a12" BorderBrush="{DynamicResource EdRed}" BorderThickness="0,0,0,1" Padding="14,8" IsVisible="{Binding HasPreviewError}">
@@ -1111,7 +1203,7 @@
 
                 <Border x:Name="Backdrop" ClipToBounds="True">
                     <Panel>
-                        <!-- Free zoom/pan canvas: wheel zooms at the cursor, drag moves, double-click fits. -->
+                        <!-- Free zoom/pan canvas: click any element to select & style, wheel zooms, drag backdrop or right-drag pans, double-click fits. -->
                         <Canvas x:Name="Viewport" Background="Transparent" ClipToBounds="True">
                             <LayoutTransformControl x:Name="ZoomHost">
                                 <Border x:Name="PreviewHost">
@@ -1119,12 +1211,41 @@
                                 </Border>
                             </LayoutTransformControl>
                         </Canvas>
+
+                        <!-- Floating bottom-left element breadcrumb bar -->
+                        <Border Classes="canvas-hint" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12"
+                                IsVisible="{Binding Inspector.HasSelection}">
+                            <ItemsControl ItemsSource="{Binding Inspector.Breadcrumbs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ElementBreadcrumbItem">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Classes="breadcrumb-btn" Classes.current="{Binding IsCurrent}"
+                                                    Content="{Binding Label}"
+                                                    Command="{Binding SelectCommand}" />
+                                            <TextBlock Text="›" Classes="faint" VerticalAlignment="Center" Margin="2,0" IsVisible="{Binding !IsCurrent}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+
+                        <!-- Floating bottom-right canvas hint -->
                         <Border Classes="canvas-hint" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12" IsHitTestVisible="False">
-                            <TextBlock Text="SCROLL: ZOOM  ·  DRAG: MOVE  ·  DOUBLE-CLICK: FIT  ·  CTRL+CLICK: FIND COLOUR" />
+                            <TextBlock Text="CLICK: SELECT ELEMENT  ·  SCROLL: ZOOM  ·  RIGHT-DRAG: PAN  ·  DBL-CLICK BG: FIT  ·  ESC: DESELECT" />
                         </Border>
                     </Panel>
                 </Border>
             </DockPanel>
+
+            <!-- ===== Column 4: Collapsible Right Element Inspector ===== -->
+            <Border Grid.Column="4" IsVisible="{Binding InspectorOpen}">
+                <views:ElementInspectorView DataContext="{Binding Inspector}" />
+            </Border>
         </Grid>
 
         <!-- =============== Status bar (like the overlay's footer) =============== -->

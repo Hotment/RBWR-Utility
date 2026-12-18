@@ -141,6 +141,51 @@ public partial class MainViewModel
             Obj(),
             _ => OnUi(() => { ResetColoursToBase(); return StatusResult("Colours reset to base Cyberpunk palette."); })),
 
+        // ---------- Per-Element Styling (v2.0) ----------
+        new("list_elements",
+            "Lists individually styleable overlay elements from ElementCatalog with id, label, group, category, view, selector, supported properties, and customized status.",
+            Obj(
+                ("view", Enum("Optional view filter", "monitor", "config", "compact", "tablet"), false),
+                ("search", Str("Optional substring filter across id, label, group, category, or selector"), false),
+                ("customized_only", Bool("Return only elements that currently have per-element overrides"), false)),
+            a => OnUi(() => McpToolResult.Ok(ListElementsJson(GetStr(a, "view"), GetStr(a, "search"), GetBool(a, "customized_only") == true)))),
+
+        new("set_element_override",
+            "Applies per-element style overrides to a single overlay element (by id from list_elements). Brush fields accept a hex string (#RRGGBB / #AARRGGBB), a colour/gradient object {color, opacity, gradient, angle, offsets}, or for background fields an image object {image_file, stretch, opacity}.",
+            Obj(
+                ("element_id", Str("Element ID from list_elements (e.g. PowerBanner, DemandInputCard, OverlayTitle)"), true),
+                ("background", new JsonObject { ["description"] = "Hex string, {color, opacity, gradient, angle, offsets}, or {image_file, stretch, opacity}" }, false),
+                ("border_brush", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("foreground", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("hover_background", new JsonObject { ["description"] = "Hex string, {color, opacity, gradient, angle, offsets}, or {image_file, stretch, opacity}" }, false),
+                ("hover_border_brush", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("hover_foreground", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("pressed_background", new JsonObject { ["description"] = "Hex string, {color, opacity, gradient, angle, offsets}, or {image_file, stretch, opacity}" }, false),
+                ("pressed_border_brush", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("pressed_foreground", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("focus_background", new JsonObject { ["description"] = "Hex string, {color, opacity, gradient, angle, offsets}, or {image_file, stretch, opacity}" }, false),
+                ("focus_border_brush", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("slider_track", new JsonObject { ["description"] = "Hex string or {color, opacity}" }, false),
+                ("slider_value_fill", new JsonObject { ["description"] = "Hex string or {color, opacity, gradient, angle, offsets}" }, false),
+                ("slider_thumb", new JsonObject { ["description"] = "Hex string or {color, opacity}" }, false),
+                ("corner_radius", Num("Corner radius in px (0..30)"), false),
+                ("border_thickness", Num("Border thickness in px (0..6)"), false),
+                ("opacity", Num("Element opacity (0.05..1.0)"), false),
+                ("font_size", Num("Font size in pt (6..48)"), false),
+                ("glow_enabled", Bool("Enable or disable per-element BoxShadow glow"), false),
+                ("glow_color", Str("Hex colour for per-element glow"), false),
+                ("glow_blur", Num("Blur radius for per-element glow (1..60)"), false),
+                ("clear_properties", Arr(Str("Property name to clear back to shared/inherited"), "Optional list of property names to clear"), false),
+                ("reset_element", Bool("Clear all overrides on this element before applying any new fields"), false)),
+            a => OnUi(() => SetElementOverrideTool(a))),
+
+        new("clear_element_overrides",
+            "Clears per-element overrides for a specific element_id or all elements (all=true).",
+            Obj(
+                ("element_id", Str("Element ID to reset"), false),
+                ("all", Bool("Reset all per-element overrides"), false)),
+            a => OnUi(() => ClearElementOverridesTool(a))),
+
         // ---------- Presets, Manifest, Shape & Custom XAML ----------
         new("list_presets",
             "Lists all built-in starter theme presets available in Theme Creator.",
@@ -315,12 +360,19 @@ public partial class MainViewModel
     // UI thread marshaling helpers
     // =====================================================================
 
-    private static Task<McpToolResult> OnUi(Func<McpToolResult> action) =>
-        Dispatcher.UIThread.InvokeAsync(() =>
+    private static Task<McpToolResult> OnUi(Func<McpToolResult> action)
+    {
+        if (Dispatcher.UIThread.CheckAccess() || Avalonia.Application.Current == null)
+        {
+            try { return Task.FromResult(action()); }
+            catch (Exception ex) { return Task.FromResult(McpToolResult.Error($"Error: {ex.Message}")); }
+        }
+        return Dispatcher.UIThread.InvokeAsync(() =>
         {
             try { return action(); }
             catch (Exception ex) { return McpToolResult.Error($"Error: {ex.Message}"); }
         }).GetTask();
+    }
 
     private static Task<McpResourceContent> OnUiResourceAsync(string uri, string mimeType, Func<string> read) =>
         Dispatcher.UIThread.InvokeAsync(() => new McpResourceContent
@@ -523,8 +575,239 @@ public partial class MainViewModel
             ["can_redo"] = CanRedo,
             ["preview_mode"] = PreviewModeName(PreviewMode),
             ["preview_backdrop"] = BackdropName(PreviewBackdrop),
+            ["selected_element_id"] = Inspector?.SelectedElementId,
+            ["element_overrides"] = BuildElementOverridesJson(),
             ["tokens"] = tokensObj,
         }.ToJsonString();
+    }
+
+    private JsonObject BuildElementOverridesJson()
+    {
+        var obj = new JsonObject();
+        foreach (var def in ElementCatalog.All)
+        {
+            if (!_elementOverrides.TryGetValue(def.Id, out var ov) || ov.IsEmpty) continue;
+            var eObj = new JsonObject();
+            foreach (var kind in ElementOverride.AllBrushKinds)
+            {
+                if (ov.GetBrush(kind) is not { } b) continue;
+                var bObj = new JsonObject
+                {
+                    ["color"] = ColorUtil.ToHex(b.Color),
+                    ["opacity"] = Math.Round(b.Opacity, 3),
+                };
+                if (b.IsImage)
+                {
+                    bObj["image_file"] = b.ImageFile;
+                    bObj["stretch"] = b.ImageStretch;
+                }
+                else if (b.Gradient is { } g)
+                {
+                    bObj["gradient"] = new JsonArray(g.Colors.Select(c => (JsonNode)JsonValue.Create(ColorUtil.ToHex(c))!).ToArray());
+                    bObj["angle"] = Math.Round(g.SafeAngle, 1);
+                    if (g.Offsets is { Count: > 0 })
+                        bObj["offsets"] = new JsonArray(g.Offsets.Select(o => (JsonNode)JsonValue.Create(Math.Round(o, 3))!).ToArray());
+                }
+                eObj[kind.ToString()] = bObj;
+            }
+            if (ov.CornerRadius is { } cr) eObj["corner_radius"] = cr;
+            if (ov.BorderThickness is { } bt) eObj["border_thickness"] = bt;
+            if (ov.Opacity is { } op) eObj["opacity"] = op;
+            if (ov.FontSize is { } fs) eObj["font_size"] = fs;
+            if (ov.GlowEnabled is { } ge)
+            {
+                eObj["glow_enabled"] = ge;
+                if (ov.GlowColor is { } gc) eObj["glow_color"] = ColorUtil.ToHex(gc);
+                if (ov.GlowBlur is { } gb) eObj["glow_blur"] = gb;
+            }
+            obj[def.Id] = eObj;
+        }
+        return obj;
+    }
+
+    private string ListElementsJson(string? view, string? search, bool customizedOnly)
+    {
+        int? viewFilter = string.IsNullOrWhiteSpace(view) ? null : ParsePreviewMode(view, -1);
+        if (viewFilter == -1) viewFilter = null;
+        string q = (search ?? string.Empty).Trim();
+
+        var arr = new JsonArray();
+        foreach (var def in ElementCatalog.All)
+        {
+            bool customized = _elementOverrides.TryGetValue(def.Id, out var ov) && !ov.IsEmpty;
+            if (customizedOnly && !customized) continue;
+            if (viewFilter.HasValue && def.ViewMode != viewFilter.Value) continue;
+            if (q.Length > 0 && !def.Id.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !def.Label.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !def.Group.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !def.Category.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !def.Selector.Contains(q, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            arr.Add(new JsonObject
+            {
+                ["id"] = def.Id,
+                ["label"] = def.Label,
+                ["group"] = def.Group,
+                ["category"] = def.Category,
+                ["view"] = PreviewModeName(def.ViewMode),
+                ["selector"] = def.Selector,
+                ["is_customized"] = customized,
+                ["properties"] = new JsonArray(def.Properties.Select(p => (JsonNode)JsonValue.Create(p.Kind.ToString())!).ToArray()),
+            });
+        }
+        return new JsonObject { ["count"] = arr.Count, ["elements"] = arr }.ToJsonString();
+    }
+
+    private McpToolResult SetElementOverrideTool(JsonObject args)
+    {
+        string? elementId = GetStr(args, "element_id");
+        if (string.IsNullOrWhiteSpace(elementId) || !ElementCatalog.ById.ContainsKey(elementId))
+            return McpToolResult.Error($"Unknown element_id '{elementId}'. Call list_elements to see valid IDs.");
+
+        if (GetBool(args, "reset_element") == true)
+            _elementOverrides.Remove(elementId);
+
+        if (args["clear_properties"] is JsonArray clearArr)
+        {
+            foreach (var node in clearArr)
+            {
+                string? prop = node?.GetValue<string>();
+                if (string.IsNullOrWhiteSpace(prop)) continue;
+                if (System.Enum.TryParse<ElementPropertyKind>(prop.Replace("_", string.Empty), ignoreCase: true, out var kind))
+                {
+                    if (kind == ElementPropertyKind.Glow)
+                        SetElementGlowOverride(elementId, null, null, null);
+                    else if (kind is ElementPropertyKind.CornerRadius or ElementPropertyKind.BorderThickness or ElementPropertyKind.Opacity or ElementPropertyKind.FontSize)
+                        SetElementScalarOverride(elementId, kind, null);
+                    else
+                        ClearElementBrushOverride(elementId, kind);
+                }
+            }
+        }
+
+        (string ArgName, ElementPropertyKind Kind)[] brushFields =
+        [
+            ("background", ElementPropertyKind.Background),
+            ("border_brush", ElementPropertyKind.BorderBrush),
+            ("foreground", ElementPropertyKind.Foreground),
+            ("hover_background", ElementPropertyKind.HoverBackground),
+            ("hover_border_brush", ElementPropertyKind.HoverBorderBrush),
+            ("hover_foreground", ElementPropertyKind.HoverForeground),
+            ("pressed_background", ElementPropertyKind.PressedBackground),
+            ("pressed_border_brush", ElementPropertyKind.PressedBorderBrush),
+            ("pressed_foreground", ElementPropertyKind.PressedForeground),
+            ("focus_background", ElementPropertyKind.FocusBackground),
+            ("focus_border_brush", ElementPropertyKind.FocusBorderBrush),
+            ("slider_track", ElementPropertyKind.SliderTrack),
+            ("slider_value_fill", ElementPropertyKind.SliderValueFill),
+            ("slider_thumb", ElementPropertyKind.SliderThumb),
+        ];
+
+        foreach (var (argName, kind) in brushFields)
+        {
+            if (args[argName] is not { } node) continue;
+            if (!TryParseMcpElementBrush(node, out var parsed, out string? err))
+                return McpToolResult.Error($"{argName}: {err}");
+            SetElementBrushOverride(elementId, kind, parsed);
+        }
+
+        if (GetNum(args, "corner_radius") is { } cr) SetElementScalarOverride(elementId, ElementPropertyKind.CornerRadius, Math.Clamp(cr, 0, 40));
+        if (GetNum(args, "border_thickness") is { } bt) SetElementScalarOverride(elementId, ElementPropertyKind.BorderThickness, Math.Clamp(bt, 0, 10));
+        if (GetNum(args, "opacity") is { } op) SetElementScalarOverride(elementId, ElementPropertyKind.Opacity, Math.Clamp(op, 0.05, 1.0));
+        if (GetNum(args, "font_size") is { } fs) SetElementScalarOverride(elementId, ElementPropertyKind.FontSize, Math.Clamp(fs, 6, 48));
+
+        if (GetBool(args, "glow_enabled") is { } ge)
+        {
+            Color? gc = null;
+            if (GetStr(args, "glow_color") is { Length: > 0 } gcHex)
+            {
+                if (!ColorUtil.TryParse(gcHex, out var parsedGc))
+                    return McpToolResult.Error($"Invalid glow_color '{gcHex}'.");
+                gc = parsedGc;
+            }
+            double? gb = GetNum(args, "glow_blur");
+            SetElementGlowOverride(elementId, ge, gc, gb.HasValue ? Math.Clamp(gb.Value, 1, 60) : null);
+        }
+
+        Inspector.SyncValuesFromModel();
+        Refresh();
+        return StatusResult($"Updated element override for {elementId}.");
+    }
+
+    private static bool TryParseMcpElementBrush(JsonNode node, out ElementBrushValue? value, out string? error)
+    {
+        value = null;
+        error = null;
+        if (node is JsonValue jv && jv.TryGetValue<string>(out var hex))
+        {
+            if (!ColorUtil.TryParse(hex, out var c))
+            {
+                error = $"Invalid hex colour '{hex}'.";
+                return false;
+            }
+            value = new ElementBrushValue(c);
+            return true;
+        }
+        if (node is JsonObject obj)
+        {
+            double op = Math.Clamp(GetNum(obj, "opacity") ?? 1.0, 0, 1);
+            if (GetStr(obj, "image_file") is { } imgFile && !string.IsNullOrWhiteSpace(imgFile))
+            {
+                string clean = imgFile.Trim();
+                if (clean.StartsWith("assets/", StringComparison.OrdinalIgnoreCase)) clean = clean[7..];
+                string stretch = GetStr(obj, "stretch") ?? "UniformToFill";
+                Color fallback = ColorUtil.TryParse(GetStr(obj, "color"), out var fc) ? fc : Color.Parse("#141f33");
+                value = new ElementBrushValue(fallback, op, null, clean, stretch);
+                return true;
+            }
+            string? cHex = GetStr(obj, "color");
+            if (string.IsNullOrWhiteSpace(cHex) || !ColorUtil.TryParse(cHex, out var c))
+            {
+                error = "Brush object requires a valid 'color' hex string or 'image_file'.";
+                return false;
+            }
+            GradientSpec? grad = null;
+            if (obj["gradient"] is JsonArray gArr && gArr.Count > 0)
+            {
+                var extras = new List<Color>();
+                foreach (var item in gArr)
+                {
+                    string? s = item?.GetValue<string>();
+                    if (!ColorUtil.TryParse(s, out var gc))
+                    {
+                        error = $"Invalid gradient colour '{s}'.";
+                        return false;
+                    }
+                    extras.Add(gc);
+                }
+                double angle = GetNum(obj, "angle") ?? 90;
+                IReadOnlyList<double>? offsets = null;
+                if (obj["offsets"] is JsonArray oArr && oArr.Count == extras.Count + 1)
+                    offsets = oArr.Select(x => Math.Clamp(x?.GetValue<double>() ?? 0, 0, 1)).ToList();
+                grad = new GradientSpec(extras, angle, offsets);
+            }
+            value = new ElementBrushValue(c, op, grad);
+            return true;
+        }
+        error = "Expected hex string or brush object.";
+        return false;
+    }
+
+    private McpToolResult ClearElementOverridesTool(JsonObject args)
+    {
+        if (GetBool(args, "all") == true)
+        {
+            ResetAllElementOverrides();
+            Refresh();
+            return StatusResult("Cleared all per-element overrides.");
+        }
+        string? elementId = GetStr(args, "element_id");
+        if (string.IsNullOrWhiteSpace(elementId) || !ElementCatalog.ById.ContainsKey(elementId))
+            return McpToolResult.Error("Provide a valid element_id or set all=true.");
+        ClearElementOverride(elementId);
+        Refresh();
+        return StatusResult($"Cleared overrides for {elementId}.");
     }
 
     private string DescribeTokensText(string? group, string? search)
@@ -1241,26 +1524,22 @@ public partial class MainViewModel
     private static string GetSelectorReferenceJson() => new JsonObject
     {
         ["surface_classes"] = new JsonArray(
-            "overlay-shell", "popup-shell", "compact-shell", "overlay-title",
-            "status-pill", "sync-pill", "hud-card", "sub-panel", "hud-header",
+            "overlay-shell", "popup-shell", "compact-shell", "tablet-shell", "overlay-title",
+            "status-pill", "sync-pill", "hud-card", "sub-panel", "hud-header", "tablet-header",
             "nav-bar", "power-banner", "power-readout", "power-subtext",
             "preset-card", "metric-card", "hud-footer", "config-card",
-            "sync-card", "feedback-card"),
+            "sync-card", "feedback-card", "cyber-data-row"),
         ["button_classes"] = new JsonArray(
             "cyber", "cyber-nav", "cyber-blue", "cyber-green", "cyber-gold",
             "cyber-red", "cyber-header-btn", "cyber-close", "cyber-close-btn",
             "cyber-preset", "cyber-tick"),
         ["pseudo_and_state_classes"] = new JsonArray(
-            ":pointerover", ":pressed", ".active", ".error"),
+            ":pointerover", ":pressed", ":focus", ".active", ".error"),
         ["input_and_control_selectors"] = new JsonArray(
-            "TextBox.cyber", "ComboBox.cyber", "ProgressBar.cyber-power", "Slider", "ToolTip"),
+            "TextBox.cyber", "TextBox.cyber-search", "ComboBox.cyber", "ProgressBar.cyber-power", "Slider", "ToolTip"),
         ["named_elements"] = new JsonArray(
-            "#DetailedShell", "#HeaderBar", "#OverlayTitle", "#SyncBadge", "#NavBar",
-            "#PowerBanner", "#MainPowerReadout", "#MainPowerBar", "#MainPowerSubtext",
-            "#DemandPresetCard", "#DemandPresetSlider", "#MonitorMetricsGrid",
-            "#DemandInputCard", "#CorePowerCard", "#GenLoadCard", "#FlowCard",
-            "#StatusFooterBar", "#ThemeConfigCard", "#UiScaleSlider",
-            "#CompactShell", "#CompactDemandInput", "#CompactCounterButton"),
+            ElementCatalog.All.Select(e => (JsonNode)JsonValue.Create(e.Selector)!).ToArray()),
+        ["element_override_resource_pattern"] = "El_<ElementId>_<PropertyKind> (managed automatically by set_element_override and resolved by RbwrOverlay)",
         ["built_in_snippets"] = new JsonObject
         {
             ["title"] = "TextBlock#OverlayTitle (FontSize=13, LetterSpacing=2)",
