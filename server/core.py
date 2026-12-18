@@ -465,6 +465,8 @@ def format_demand_value(val: Any) -> str:
     except (ValueError, TypeError):
         return "N/A"
 
+    if v == -5:
+        return "Fire Drill"
     if v == -4:
         return "Evac"
     if v == -3:

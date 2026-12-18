@@ -97,6 +97,7 @@ public static class TabletFields
 
                 if (def.Label.Contains("Demand") || def.Key.Contains("Demand"))
                 {
+                    if (num == -5) return "Fire Drill";
                     if (num == -4) return "Evacuation";
                     if (num == -3) return "RST";
                     if (num == -2) return "LOOP";

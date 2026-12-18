@@ -699,6 +699,7 @@
     }
 
     function formatDemandLabel(dem) {
+        if (dem === -5) return "Fire Drill";
         if (dem === -4) return "Evac";
         if (dem === -3) return "RST";
         if (dem === -2) return "LOOP";

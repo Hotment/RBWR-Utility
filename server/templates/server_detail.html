@@ -767,6 +767,7 @@
     }
 
     function formatDemandCode(val) {
+        if (val === -5) return 'Fire Drill';
         if (val === -4) return 'Evac';
         if (val === -3) return 'RST';
         if (val === -2) return 'LOOP';
@@ -1886,6 +1887,7 @@
     }
 
     function formatSdDemandLabel(dem) {
+        if (dem === -5) return "Fire Drill";
         if (dem === -4) return "Evac";
         if (dem === -3) return "RST";
         if (dem === -2) return "LOOP";

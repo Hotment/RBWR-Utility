@@ -1404,7 +1404,7 @@ def server_fuel_by_id(
     },
     tags=["Server Analytics"],
     summary="Server incident & grid event timeline",
-    description="Scans stored snapshots to detect SCRAMs, turbine trips, Loss of Offsite Power (LOOP), and special demand events (Maintenance/Reset/Evacuation).",
+    description="Scans stored snapshots to detect SCRAMs, turbine trips, Loss of Offsite Power (LOOP), and special demand events (Maintenance/Reset/Evacuation/Fire Drill).",
 )
 def server_incidents(
     job_id: str = Path(..., description="Full Job ID or short ID."),
@@ -1426,7 +1426,7 @@ def server_incidents(
             if core.convert_ISO_to_secs(ts, now=now_utc) <= max_age_seconds
         ]
 
-    special_codes = {-1: "Maintenance", -2: "LOOP", -3: "Reset", -4: "Evacuation"}
+    special_codes = {-1: "Maintenance", -2: "LOOP", -3: "Reset", -4: "Evacuation", -5: "Fire Drill"}
     prev_state: dict[str, tuple[bool, bool, bool, Optional[int]]] = {}
     events: list[dict[str, Any]] = []
     counts = {"scram": 0, "turbine_trip": 0, "loop": 0, "special_demand": 0}
