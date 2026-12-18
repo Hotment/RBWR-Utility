@@ -32,14 +32,13 @@ This guide is also built into the creator: open the **GUIDE** tab, or press **F1
 
 ## 1. Quick start
 
-Five steps from nothing to a working theme:
+Five steps from nothing to a working theme in v2.0:
 
 1. **NEW** (top bar) → pick a preset, for example *Cyberpunk*, *Synthwave* or *Aurora Drift*.
-2. **THEME** tab → give it a **Name**. The **ID** fills in by itself.
-3. **COLOURS** tab → pick one accent colour under *Generate from one colour* and click **GENERATE**.
-   Then fine-tune any colour you like.
-4. Click **INSTALL TO OVERLAY** (green button, top right).
-5. In the overlay: **CONFIG → Reload**, then choose your theme.
+2. Use **Quick Palette Generator** in the right-hand **Theme Overview** (or open **PALETTE** in the left rail) to derive a base palette from one accent colour.
+3. Click any card, button, text readout, progress bar, slider, or shell directly on the **live canvas** to open it in the **Element Inspector** — edit shared tokens or switch any property to **ONLY THIS** to style that element independently.
+4. Open **THEME** in the left rail to give your theme a **Name** (the **ID** fills in automatically).
+5. Click **INSTALL TO OVERLAY** (green button, top right), then in the overlay choose **CONFIG → Reload**.
 
 That's it. Everything below explains each feature in more detail.
 
@@ -50,9 +49,10 @@ That's it. Everything below explains each feature in more detail.
 | Area | What it does |
 |---|---|
 | **Top bar** | Undo/redo, NEW, OPEN, SAVE, EXPORT, INSTALL TO OVERLAY. The green version badge checks for updates. |
-| **Left tabs** | THEME, COLOURS, FONTS, SHAPE, IMAGES, ADVANCED, CODE, OVERLAY, SETTINGS and GUIDE (this guide). |
-| **Right side** | The live preview of the overlay with your theme. |
-| **Status bar** (bottom) | What just happened, errors, and where the theme is saved. |
+| **Left activity rail & collapsible drawer** | One-click access to **LAYERS**, **PALETTE**, **FONTS**, **SHAPE**, **IMAGES**, **THEME**, **ADVANCED**, **CODE**, **OVERLAY**, **SETTINGS**, and **GUIDE**. Click the active rail icon (or press **Ctrl+B**) to collapse the drawer and maximize canvas space. |
+| **Center live canvas** | The primary interactive preview of the overlay. Click any element directly to select and style it. |
+| **Right Element Inspector** | Shows **Theme Overview** when nothing is selected, or focused per-element controls (**SHARED** vs. **ONLY THIS**, interactive state preview, corners, borders, opacity, font size, glow) for the selected element (**Ctrl+Shift+I** to toggle). |
+| **Status bar** (bottom) | What just happened, active selection/override status, errors, and where the theme is saved. |
 
 The header shows **UNSAVED** when you have changes that are not saved yet. If you close the window with
 unsaved changes, the creator asks first.
@@ -61,29 +61,34 @@ unsaved changes, the creator asks first.
 
 ## 3. Live preview
 
-The preview on the right is a copy of the real overlay. It updates as you edit.
+The center canvas is a live copy of the real overlay. It updates as you edit.
 
 - **View**: MONITOR, CONFIG, COMPACT, TABLET or ALL (all views at once). Shortcut: **Ctrl+1 … Ctrl+5**.
+- **SELECT / INTERACT mode** (**Ctrl+T**):
+  - **SELECT** (default): hovering outlines any element with its name; clicking selects it and opens its properties in the **Element Inspector**. Use the bottom-left **breadcrumb bar** (or the `↑` parent button in the inspector) to step up to parent cards or shells.
+  - **INTERACT**: test hover, pressed, slider drag, and text input states natively on the mock overlay. Hold **Ctrl+click** at any time in INTERACT mode to select an element.
 - **Backdrop**: what is behind the overlay (*Dark desktop*, *Game scene*, *Light desktop*,
   *Checkerboard*). Use *Game scene* and *Light desktop* to check that semi-transparent colours still
   look good over a bright game.
-- **Zoom**: mouse wheel zooms at the cursor. **FIT** (or **Ctrl+0**, or double-click on an empty spot)
-  fits the preview to the panel.
-- **Move**: drag with the mouse (left button on an empty spot, or the middle/right button anywhere).
-- The mock overlay is interactive: hover and click its buttons to see the hover and pressed colours.
+- **Zoom**: mouse wheel zooms at the cursor. **FIT** (or **Ctrl+0**, or double-click on empty canvas background)
+  fits the preview to the viewport.
+- **Move**: drag with the right or middle mouse button anywhere, or left-drag on the empty canvas background.
 
-### Find which colour paints something (FIND COLOUR)
+### Per-element styling (SHARED vs. ONLY THIS)
 
-Not sure which colour controls a border or a text? Ask the preview:
+Every visible element across MONITOR, CONFIG, COMPACT (including tooltips), and TABLET can be styled individually:
 
-- **Ctrl+click** any element in the preview, or
-- turn on **FIND COLOUR** in the preview bar and click elements. Elements light up under the
-  mouse; press **Esc** to stop.
+1. Click the element on the canvas (or pick it from the **LAYERS** drawer).
+2. For any colour or fill property in the **Element Inspector**, choose:
+   - **SHARED** (default): edits the global palette token shared across all matching elements. Click the token chip (for example `CyberCardBg`) to jump straight to that token in the **PALETTE** drawer.
+   - **ONLY THIS**: decouples just this element from the shared token so you can give it a unique solid colour, opacity, or multi-stop gradient without affecting any other element.
+3. Adjust per-element **Corner Radius**, **Border Thickness**, **Font Size**, **Opacity**, or **Glow Effect** under **SHAPE & TYPOGRAPHY** and **GLOW EFFECT**.
+4. For interactive elements (buttons, text inputs, sliders, tablet rows), use the **INTERACTIVE STATE PREVIEW** switch (**NORMAL** / **HOVER** / **PRESSED** / **FOCUS**) to preview and style each interactive state live on the canvas.
+5. Click `↺` on any property to revert it back to shared/inherited, or reset the whole element from the inspector header or the **LAYERS** drawer.
 
-The creator jumps to the **COLOURS** tab, scrolls to the colours used by that element and makes their
-rows flash. The status bar lists them, for example *"GenLoadCard uses: Card background, Border"*.
+Per-element overrides are written cleanly into `@creator:element-resources` and `@creator:element-overrides` blocks in `theme.axaml`, round-trip losslessly when reopened, and apply directly in `RbwrOverlay`.
 
-It works the other way round too: **double-click a row in COLOURS** to see where that colour is used
+It works the other way round too: **double-click a row in PALETTE** to see where that shared colour is used
 in the preview.
 
 ---
@@ -373,11 +378,14 @@ These are the defaults. You can change every one of them in **SETTINGS → Keybo
 | **Ctrl+F** | Search colours |
 | **Ctrl+1 … Ctrl+5** | Preview view: Monitor, Config, Compact, Tablet, All |
 | **Ctrl+0** | Fit preview |
+| **Ctrl+B** | Show / hide left drawer |
+| **Ctrl+Shift+I** | Show / hide right Element Inspector |
+| **Ctrl+T** | Toggle Select / Interact canvas mode |
 | **Ctrl+P** | Save preview image |
 | **Ctrl+Shift+C** | Copy preview image |
-| **Ctrl+click** (preview) | Find the colours of an element |
-| **Esc** | Clear the search / stop FIND COLOUR |
-| **F1** | Open this guide at the shortcuts (GUIDE tab) |
+| **Click** / **Ctrl+click** (canvas) | Select an element in the Element Inspector |
+| **Esc** | Clear search / deselect element / exit Interact mode |
+| **F1** | Open this guide at the shortcuts (GUIDE drawer) |
 
 **Eyedropper:** left click or Enter picks, right click or Esc cancels, arrows move 1 px, Shift+arrows 10 px.
 

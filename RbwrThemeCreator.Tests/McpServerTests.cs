@@ -329,5 +329,45 @@ public sealed class McpServerTests
         var defaults = new CreatorSettings();
         Assert.False(defaults.McpServerEnabled);
         Assert.Equal(3917, defaults.McpServerPort);
+        Assert.False(defaults.LeftDrawerOpen);
+        Assert.True(defaults.InspectorOpen);
+    }
+
+    [Fact]
+    public async Task Mcp_ElementOverrideTools_ListSetGetAndClear()
+    {
+        var vm = new ViewModels.MainViewModel();
+        var tools = vm.McpTools.ToDictionary(t => t.Name, StringComparer.Ordinal);
+        Assert.True(tools.ContainsKey("list_elements"));
+        Assert.True(tools.ContainsKey("set_element_override"));
+        Assert.True(tools.ContainsKey("clear_element_overrides"));
+
+        // list_elements
+        var listRes = await tools["list_elements"].RunAsync(new JsonObject { ["view"] = "monitor" });
+        Assert.False(listRes.IsError);
+        var listJson = JsonNode.Parse(listRes.Content[0].Text!)!.AsObject();
+        Assert.True(listJson["count"]!.GetValue<int>() > 20);
+
+        // set_element_override
+        var setRes = await tools["set_element_override"].RunAsync(new JsonObject
+        {
+            ["element_id"] = "FlowCard",
+            ["background"] = "#221133",
+            ["border_brush"] = "#ffaa00",
+            ["corner_radius"] = 12,
+        });
+        Assert.False(setRes.IsError);
+        Assert.Equal(1, vm.CustomizedElementCount);
+
+        // get_theme includes element_overrides
+        var themeRes = await tools["get_theme"].RunAsync(new JsonObject());
+        var themeJson = JsonNode.Parse(themeRes.Content[0].Text!)!.AsObject();
+        Assert.Equal("#221133", themeJson["element_overrides"]!["FlowCard"]!["Background"]!["color"]!.GetValue<string>());
+        Assert.Equal(12, themeJson["element_overrides"]!["FlowCard"]!["corner_radius"]!.GetValue<double>());
+
+        // clear_element_overrides
+        var clearRes = await tools["clear_element_overrides"].RunAsync(new JsonObject { ["element_id"] = "FlowCard" });
+        Assert.False(clearRes.IsError);
+        Assert.Equal(0, vm.CustomizedElementCount);
     }
 }

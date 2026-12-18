@@ -1101,4 +1101,312 @@ public class ThemeCreatorTests : IDisposable
         Assert.Equal(defaultAprm.TextColor, vm.AprmBoxTextColor);
         Assert.Equal(defaultAprm.BarColor, vm.AprmBoxBarColor);
     }
+
+    [Fact]
+    public void ElementCatalog_AllIdsUnique_ValidTokens_AndMatchOverlayPreview()
+    {
+        // Every element ID must be unique and every referenced shared token must exist in TokenCatalog.
+        Assert.Equal(ElementCatalog.All.Count, ElementCatalog.All.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
+        foreach (var def in ElementCatalog.All)
+        {
+            Assert.NotEmpty(def.PreviewControlNames);
+            if (def.ParentId != null)
+                Assert.True(ElementCatalog.ById.ContainsKey(def.ParentId), $"{def.Id} references unknown ParentId '{def.ParentId}'");
+            foreach (var prop in def.Properties)
+            {
+                if (prop.SharedTokenKey != null)
+                    Assert.True(TokenCatalog.ByKey.ContainsKey(prop.SharedTokenKey), $"{def.Id}.{prop.Kind} references unknown token '{prop.SharedTokenKey}'");
+            }
+        }
+
+        // Verify every PreviewControlName in ElementCatalog exists in OverlayPreview.axaml.
+        string previewXamlPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "RbwrThemeCreator", "Views", "OverlayPreview.axaml"));
+        Assert.True(File.Exists(previewXamlPath), $"Could not locate OverlayPreview.axaml at {previewXamlPath}");
+        string previewXaml = File.ReadAllText(previewXamlPath);
+        foreach (var def in ElementCatalog.All)
+        {
+            foreach (string name in def.PreviewControlNames)
+                Assert.Contains($"x:Name=\"{name}\"", previewXaml);
+        }
+    }
+
+    [Fact]
+    public void ElementOverrides_GenerateValidateAndRoundTrip_AllPropertyTypes()
+    {
+        var state = BuiltInThemes.Presets[0].Create();
+        state.Manifest.Id = "v2-per-element-test";
+        state.Manifest.Name = "v2 Per Element Test";
+
+        // Card with gradient background, solid border, corner radius, border thickness, opacity, and glow
+        state.ElementOverrides["FlowCard"] = new ElementOverride
+        {
+            Background = new ElementBrushValue(
+                Color.Parse("#1a1026"),
+                0.92,
+                new GradientSpec([Color.Parse("#2e1848"), Color.Parse("#0d2238")], 135, [0.0, 0.55, 1.0])),
+            BorderBrush = new ElementBrushValue(Color.Parse("#ffaa00")),
+            CornerRadius = 10,
+            BorderThickness = 2,
+            Opacity = 0.95,
+            GlowEnabled = true,
+            GlowColor = Color.Parse("#ffaa00"),
+            GlowBlur = 18,
+        };
+
+        // Button with normal, hover, pressed overrides and font size
+        state.ElementOverrides["Unit1Button"] = new ElementOverride
+        {
+            Background = new ElementBrushValue(Color.Parse("#102030")),
+            Foreground = new ElementBrushValue(Color.Parse("#00ffcc")),
+            HoverBackground = new ElementBrushValue(Color.Parse("#183850")),
+            HoverBorderBrush = new ElementBrushValue(Color.Parse("#39ff14")),
+            HoverForeground = new ElementBrushValue(Color.Parse("#ffffff")),
+            PressedBackground = new ElementBrushValue(Color.Parse("#0a1520")),
+            CornerRadius = 8,
+            FontSize = 11,
+        };
+
+        // TextBox with focus overrides
+        state.ElementOverrides["DemandTextBox"] = new ElementOverride
+        {
+            Background = new ElementBrushValue(Color.Parse("#0c1220")),
+            FocusBackground = new ElementBrushValue(Color.Parse("#18243c")),
+            FocusBorderBrush = new ElementBrushValue(Color.Parse("#ff4fd8")),
+        };
+
+        // Slider with track, value fill, and thumb overrides
+        state.ElementOverrides["DemandPresetSlider"] = new ElementOverride
+        {
+            SliderTrack = new ElementBrushValue(Color.Parse("#1f293d")),
+            SliderValueFill = new ElementBrushValue(Color.Parse("#ff00aa")),
+            SliderThumb = new ElementBrushValue(Color.Parse("#00ffff")),
+        };
+
+        // Generate and validate with Avalonia XAML parser
+        string xaml = ThemeXamlGenerator.Generate(state);
+        Assert.Contains(ThemeXamlGenerator.ElementResourcesBegin, xaml);
+        Assert.Contains(ThemeXamlGenerator.ElementOverridesBegin, xaml);
+        Assert.Contains("El_FlowCard_Background", xaml);
+        Assert.Contains("Border[Name=FlowCard]", xaml);
+        Assert.Contains("Button[Name=Unit1Button]:pointerover /template/ ContentPresenter#PART_ContentPresenter", xaml);
+        Assert.Contains("TextBox[Name=DemandTextBox]:focus /template/ Border#PART_BorderElement", xaml);
+        Assert.Contains("Slider[Name=DemandPresetSlider] /template/ Thumb", xaml);
+
+        var (styles, bitmaps) = ThemeValidator.Load(xaml, _ => null);
+        Assert.NotNull(styles);
+        foreach (var b in bitmaps) b.Dispose();
+
+        // Preview helper XAML also parses cleanly
+        string helperXaml = ThemeXamlGenerator.GeneratePreviewHelperXaml(state, "Unit1Button", ElementVisualState.Hover);
+        var helperStyles = Avalonia.Markup.Xaml.AvaloniaRuntimeXamlLoader.Parse<Avalonia.Styling.Styles>(helperXaml);
+        Assert.NotNull(helperStyles);
+
+        // Round-trip through ThemeImporter.FromXaml with zero leakage into CustomResources/CustomStyles
+        var reopened = ThemeImporter.FromXaml(xaml, state.Manifest, BuiltInThemes.Cyberpunk, includeStyles: true);
+        Assert.Equal(string.Empty, reopened.CustomResources.Trim());
+        Assert.Equal(string.Empty, reopened.CustomStyles.Trim());
+        Assert.Equal(4, reopened.ElementOverrides.Count);
+
+        var flow = reopened.ElementOverrides["FlowCard"];
+        Assert.NotNull(flow.Background?.Gradient);
+        Assert.Equal(135, flow.Background!.Gradient!.SafeAngle);
+        Assert.Equal(10, flow.CornerRadius);
+        Assert.Equal(2, flow.BorderThickness);
+        Assert.Equal(0.95, flow.Opacity);
+        Assert.True(flow.GlowEnabled);
+        Assert.Equal(Color.Parse("#ffaa00"), flow.GlowColor);
+        Assert.Equal(18, flow.GlowBlur);
+
+        var btn = reopened.ElementOverrides["Unit1Button"];
+        Assert.Equal(Color.Parse("#183850"), btn.HoverBackground?.Color);
+        Assert.Equal(Color.Parse("#0a1520"), btn.PressedBackground?.Color);
+        Assert.Equal(11, btn.FontSize);
+
+        var slider = reopened.ElementOverrides["DemandPresetSlider"];
+        Assert.Equal(Color.Parse("#ff00aa"), slider.SliderValueFill?.Color);
+        Assert.Equal(Color.Parse("#00ffff"), slider.SliderThumb?.Color);
+
+        // Exact deterministic re-generation after round-trip
+        Assert.Equal(xaml, ThemeXamlGenerator.Generate(reopened));
+
+        // Folder + ZIP round-trip
+        string dir = Path.Combine(_tempDir, "v2-folder");
+        string zip = Path.Combine(_tempDir, "v2-pack.zip");
+        ThemeExporter.WriteFolder(state, xaml, dir);
+        ThemeExporter.WriteZip(state, xaml, zip);
+        var fromFolder = ThemeImporter.Load(dir, BuiltInThemes.Cyberpunk);
+        var fromZip = ThemeImporter.Load(zip, BuiltInThemes.Cyberpunk);
+        Assert.Equal(4, fromFolder.ElementOverrides.Count);
+        Assert.Equal(4, fromZip.ElementOverrides.Count);
+    }
+
+    [Fact]
+    public void ElementOverrides_StaticOverrideExcludesElementFromTokenAnimation()
+    {
+        var state = BuiltInThemes.Presets[0].Create();
+        state.Manifest.MinAppVersion = MainViewModel.AnimatedColoursMinOverlay;
+        state.Tokens["CyberCardBg"] = state.Tokens["CyberCardBg"] with
+        {
+            Animation = new TokenAnimation([Color.Parse("#112233"), Color.Parse("#332211")], false, 4),
+        };
+        state.ElementOverrides["GenLoadCard"] = new ElementOverride
+        {
+            Background = new ElementBrushValue(Color.Parse("#1a0a24")),
+        };
+
+        string xaml = ThemeXamlGenerator.Generate(state);
+        Assert.Contains(":not(#GenLoadCard)", xaml);
+        var (styles, bitmaps) = ThemeValidator.Load(xaml, _ => null);
+        Assert.NotNull(styles);
+        foreach (var b in bitmaps) b.Dispose();
+    }
+
+    [Fact]
+    public void ElementInspector_SharedVsCustomMode_UndoRedo_AndReset()
+    {
+        var vm = new MainViewModel();
+        vm.SelectElement("GenLoadCard");
+        Assert.True(vm.Inspector.HasSelection);
+        Assert.Equal("GenLoadCard", vm.Inspector.SelectedElementId);
+        Assert.False(vm.Inspector.IsSelectedCustomized);
+
+        var bgProp = vm.Inspector.VisibleBrushProperties.First(p => p.Kind == ElementPropertyKind.Background);
+        Assert.Equal(0, bgProp.ModeIndex); // SHARED
+
+        // Editing in SHARED mode updates global CyberCardBg token
+        var sharedColor = Color.Parse("#142238");
+        bgProp.Color = sharedColor;
+        Assert.Equal(sharedColor, vm.TryGetToken("CyberCardBg")!.Color);
+        Assert.Equal(0, vm.CustomizedElementCount);
+
+        // Switching to ONLY THIS decouples GenLoadCard from CyberCardBg
+        bgProp.ModeIndex = 1;
+        bgProp.Color = Color.Parse("#331144");
+        vm.Refresh();
+        Assert.True(bgProp.IsOverridden);
+        Assert.Equal(sharedColor, vm.TryGetToken("CyberCardBg")!.Color); // global token untouched
+        Assert.Equal(Color.Parse("#331144"), vm.GetElementOverride("GenLoadCard")?.Background?.Color);
+        Assert.Equal(1, vm.CustomizedElementCount);
+
+        // Undo reverts the per-element override cleanly
+        Assert.True(vm.CanUndo);
+        vm.Undo();
+        Assert.Equal(0, vm.CustomizedElementCount);
+        Assert.Null(vm.GetElementOverride("GenLoadCard"));
+
+        // Redo brings it back
+        Assert.True(vm.CanRedo);
+        vm.Redo();
+        Assert.Equal(1, vm.CustomizedElementCount);
+        Assert.Equal(Color.Parse("#331144"), vm.GetElementOverride("GenLoadCard")?.Background?.Color);
+
+        // Reset clears it
+        vm.Inspector.ResetSelectedElementCommand.Execute(null);
+        Assert.Equal(0, vm.CustomizedElementCount);
+        Assert.False(vm.Inspector.IsSelectedCustomized);
+    }
+
+    private static readonly byte[] OneByOnePng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    [Fact]
+    public void CustomStyleImageBrush_InSetterAndResources_GeneratesAndPreparesCleanly()
+    {
+        string assetPath = Path.Combine(_tempDir, "0317.png");
+        File.WriteAllBytes(assetPath, OneByOnePng);
+
+        const string xaml = """
+            <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Styles.Resources>
+                    <ImageBrush x:Key="El_PowerBanner_Background" Source="assets/0317.png" Stretch="UniformToFill" Opacity="0.4" />
+                </Styles.Resources>
+                <Style Selector="Border#PowerBanner">
+                    <Setter Property="Background">
+                        <ImageBrush Source="assets/0317.png" Stretch="UniformToFill" Opacity="0.4" />
+                    </Setter>
+                </Style>
+            </Styles>
+            """;
+
+        string prepared = ThemeValidator.Prepare(xaml, rel => rel == "assets/0317.png" ? assetPath : null, out var assetFiles);
+        Assert.Single(assetFiles);
+        Assert.Equal("__theme_asset_0", assetFiles[0].Key);
+        Assert.Contains("Source=\"{DynamicResource __theme_asset_0}\"", prepared);
+        Assert.Contains("Selector=\"Border[Name=PowerBanner]\"", prepared);
+
+        Avalonia.Skia.SkiaPlatform.Initialize();
+
+        var (styles, bitmaps) = ThemeValidator.Load(xaml, rel => rel == "assets/0317.png" ? assetPath : null);
+        try
+        {
+            Assert.Single(bitmaps);
+
+            // 1. ImageBrush inside <Styles.Resources> (used by Element Inspector overrides)
+            Assert.True(styles.Resources.TryGetResource("El_PowerBanner_Background", null, out var resObj));
+            var resBrush = Assert.IsType<Avalonia.Media.ImageBrush>(resObj);
+            Assert.NotNull(resBrush.Source);
+            Assert.Equal(0.4, resBrush.Opacity, precision: 2);
+
+            // 2. ImageBrush inside <Style><Setter Property="Background"> (user custom style)
+            var style = Assert.IsType<Avalonia.Styling.Style>(Assert.Single(styles));
+            var setter = Assert.IsType<Avalonia.Styling.Setter>(Assert.Single(style.Setters));
+            var setterBrush = Assert.IsType<Avalonia.Media.ImageBrush>(setter.Value);
+            Assert.NotNull(setterBrush.Source);
+            Assert.Equal(0.4, setterBrush.Opacity, precision: 2);
+        }
+        finally
+        {
+            foreach (var b in bitmaps) b.Dispose();
+        }
+    }
+
+    [Fact]
+    public void PerElementImageOverride_RoundTripsThroughXamlAndInspector()
+    {
+        string assetPath = Path.Combine(_tempDir, "banner.png");
+        File.WriteAllBytes(assetPath, OneByOnePng);
+
+        var state = BuiltInThemes.Cyberpunk.Clone();
+        state.Manifest.Id = "element-img-test";
+        state.Manifest.Name = "Element Image Test";
+        state.Assets.Add(new ThemeFile("banner.png", assetPath));
+        state.ElementOverrides["PowerBanner"] = new ElementOverride
+        {
+            Background = ElementBrushValue.FromImage("banner.png", opacity: 0.4, stretch: "UniformToFill"),
+        };
+
+        string xaml = ThemeXamlGenerator.Generate(state);
+        Assert.Contains("<ImageBrush x:Key=\"El_PowerBanner_Background\" Source=\"assets/banner.png\" Stretch=\"UniformToFill\" Opacity=\"0.4\" />", xaml);
+        Assert.Contains("<Setter Property=\"Background\" Value=\"{DynamicResource El_PowerBanner_Background}\" />", xaml);
+
+        var imported = ThemeImporter.FromXaml(xaml, state.Manifest, BuiltInThemes.Cyberpunk, includeStyles: true);
+        Assert.True(imported.ElementOverrides.TryGetValue("PowerBanner", out var ov));
+        Assert.NotNull(ov.Background);
+        Assert.True(ov.Background!.IsImage);
+        Assert.Equal("banner.png", ov.Background.ImageFile);
+        Assert.Equal("UniformToFill", ov.Background.ImageStretch);
+        Assert.Equal(0.4, ov.Background.Opacity, precision: 2);
+
+        // Inspector FillMode=2 (IMAGE) attaches asset cleanly and removing asset clears it
+        var vm = new MainViewModel();
+        vm.AddImageFiles([assetPath], setAsBackground: false);
+        vm.SelectElement("PowerBanner");
+        var bgProp = vm.Inspector.VisibleBrushProperties.First(p => p.Kind == ElementPropertyKind.Background);
+        Assert.True(bgProp.SupportsImage);
+        bgProp.ModeIndex = 1; // ONLY THIS
+        bgProp.FillMode = 2;  // IMAGE
+        bgProp.Opacity = 0.4;
+        bgProp.ImageStretch = "Fill";
+
+        var savedBrush = vm.GetElementOverride("PowerBanner")?.Background;
+        Assert.NotNull(savedBrush);
+        Assert.True(savedBrush!.IsImage);
+        Assert.Equal("banner.png", savedBrush.ImageFile);
+        Assert.Equal("Fill", savedBrush.ImageStretch);
+        Assert.Equal(0.4, savedBrush.Opacity, precision: 2);
+
+        // Removing the asset removes the broken per-element image override cleanly
+        vm.RemoveAssetCommand.Execute(vm.Assets.First());
+        Assert.Null(vm.GetElementOverride("PowerBanner"));
+    }
 }
