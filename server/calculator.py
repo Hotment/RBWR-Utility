@@ -131,7 +131,8 @@ def estimate_next_recirc_for_unit(
 # REGRESSION MODEL EQUATIONS
 # Unit 1: Quadratic (y = a*x^2 + b*x + c)
 # Unit 2: Cubic (y = a*x^3 + b*x^2 + c*x + d)
-# Parameter x = Core RTP / APRM (%)
+# Parameter x = Core RTP / APRM (%) for all models except OCV & MCV,
+# which use x = individual FWP pump speed (%) in 0..100%.
 # =========================================================================
 
 UNIT_1_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
@@ -206,51 +207,51 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
         "name": "Turbine Control Valve",
         "unit": "%",
         "type": "cubic",
-        "a": 2.797844284e-05,
-        "b": -0.005614723082,
-        "c": 1.142296755,
-        "d": 4.254317165,
-        "equation": "y = 0.0000x^3 - 0.0056x^2 + 1.1423x + 4.2543",
+        "a": 2.430913886e-05,
+        "b": -0.004585483316,
+        "c": 1.061906891,
+        "d": 5.638046096,
+        "equation": "y = 0.0000x^3 - 0.0046x^2 + 1.0619x + 5.6380",
     },
     "CRP": {
         "name": "Condenser Recirculation Pump",
         "unit": "%",
         "type": "cubic",
-        "a": 1.414975347e-05,
-        "b": -0.001052287582,
-        "c": 0.7989324619,
-        "d": 8.249466804,
-        "equation": "y = 0.0000x^3 - 0.0011x^2 + 0.7989x + 8.2495",
+        "a": 2.346061232e-05,
+        "b": -0.002704334365,
+        "c": 0.8839516684,
+        "d": 6.755985552,
+        "equation": "y = 0.0000x^3 - 0.0027x^2 + 0.8840x + 6.7560",
     },
     "SJAE": {
         "name": "Steam Jet Air Ejector",
         "unit": "%",
         "type": "cubic",
-        "a": 9.104460498e-05,
-        "b": -0.01512108703,
-        "c": 1.279841188,
-        "d": 8.240626075,
-        "equation": "y = 0.0001x^3 - 0.0151x^2 + 1.2798x + 8.2406",
+        "a": 0.0001049535604,
+        "b": -0.01745717234,
+        "c": 1.393526832,
+        "d": 6.779514964,
+        "equation": "y = 0.0001x^3 - 0.0175x^2 + 1.3935x + 6.7795",
     },
     "DIO Intake": {
         "name": "Deaerator Intake",
         "unit": "%",
         "type": "cubic",
-        "a": -8.852195849e-05,
-        "b": 0.02103887169,
-        "c": -2.055509689,
-        "d": 99.02339181,
-        "equation": "y = -0.0001x^3 + 0.0210x^2 - 2.0555x + 99.0234",
+        "a": -0.0001064098154,
+        "b": 0.02439800482,
+        "c": -2.229598097,
+        "d": 100.9217406,
+        "equation": "y = -0.0001x^3 + 0.0244x^2 - 2.2296x + 100.9217",
     },
     "DIO Output": {
         "name": "Deaerator Output",
         "unit": "%",
         "type": "cubic",
-        "a": 1.364522417e-05,
-        "b": -0.003620571035,
-        "c": -0.01696479761,
-        "d": 78.64877881,
-        "equation": "y = 0.0000x^3 - 0.0036x^2 - 0.0170x + 78.6488",
+        "a": -2.006650613e-05,
+        "b": 0.002555899553,
+        "c": -0.3398320147,
+        "d": 82.51410389,
+        "equation": "y = 0.0000x^3 + 0.0026x^2 - 0.3398x + 82.5141",
     },
     "TGL": {
         "name": "Turbine Generator Load",
@@ -266,41 +267,41 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
         "name": "Main Steam Sealing",
         "unit": "%",
         "type": "cubic",
-        "a": 1.373695677e-05,
-        "b": -0.004640522876,
-        "c": 1.609876734,
-        "d": -41.59191606,
-        "equation": "y = 0.0000x^3 - 0.0046x^2 + 1.6099x - 41.5919",
+        "a": 3.8791423e-05,
+        "b": -0.008498280014,
+        "c": 1.302672285,
+        "d": -0.2261437908,
+        "equation": "y = 0.0000x^3 - 0.0085x^2 + 1.3027x - 0.2261",
     },
     "OCL": {
         "name": "Oil Cooling",
         "unit": "%",
         "type": "cubic",
-        "a": 7.570232771e-05,
-        "b": -0.01113140695,
-        "c": 1.529275312,
-        "d": -29.78538012,
-        "equation": "y = 0.0001x^3 - 0.0111x^2 + 1.5293x - 29.7854",
+        "a": 9.618163055e-05,
+        "b": -0.01448090815,
+        "c": 1.675139319,
+        "d": -31.64262126,
+        "equation": "y = 0.0001x^3 - 0.0145x^2 + 1.6751x - 31.6426",
     },
     "OCV": {
         "name": "Oil Cooler Valve",
         "unit": "%",
         "type": "cubic",
-        "a": -1.688034188e-05,
-        "b": 0.001993589744,
-        "c": 0.8435936286,
-        "d": -14.32666667,
-        "equation": "y = 0.0000x^3 + 0.0020x^2 + 0.8436x - 14.3267",
+        "a": -1.01010101e-05,
+        "b": 0.001333333333,
+        "c": 0.8385858586,
+        "d": -13.44,
+        "equation": "y = 0.0000x^3 + 0.0013x^2 + 0.8386x - 13.4400",
     },
     "MCV": {
         "name": "Motor Coolant Valve",
         "unit": "%",
         "type": "cubic",
-        "a": -9.712509713e-07,
-        "b": -0.000460955711,
-        "c": 0.8748815074,
-        "d": -3.63,
-        "equation": "y = 0.0000x^3 - 0.0005x^2 + 0.8749x - 3.6300",
+        "a": -2.136752137e-06,
+        "b": 0.0002162004662,
+        "c": 0.8029817405,
+        "d": -2.17,
+        "equation": "y = 0.0000x^3 + 0.0002x^2 + 0.8030x - 2.1700",
     },
 }
 
@@ -320,12 +321,50 @@ def evaluate_regression_model(model: dict[str, Any], x: float) -> float:
         return (a * (x ** 2)) + (b * x) + c
 
 
-def calculate_regression_parameters(unit: int, rtp: float) -> dict[str, Any]:
+def calculate_fwp_valves(fwp_speed_percent: float) -> dict[str, dict[str, Any]]:
+    speed = max(0.0, min(100.0, float(fwp_speed_percent)))
+    results: dict[str, dict[str, Any]] = {}
+    for param_key in ("OCV", "MCV"):
+        model_info = UNIT_2_REGRESSION_MODELS.get(param_key)
+        if not model_info:
+            continue
+        val = 0.0 if speed <= 0.1 else max(0.0, min(100.0, evaluate_regression_model(model_info, speed)))
+        results[param_key] = {
+            "name": model_info.get("name", param_key),
+            "unit": model_info.get("unit", ""),
+            "value": round(val, 4),
+            "display": f"{val:.2f}",
+            "equation": model_info.get("equation", ""),
+            "model_type": model_info.get("type", "cubic"),
+        }
+    return results
+
+
+def calculate_regression_parameters(
+    unit: int,
+    rtp: float,
+    fwp_speed: float | None = None,
+) -> dict[str, Any]:
     selected_unit = 2 if int(unit) == 2 else 1
     models = UNIT_2_REGRESSION_MODELS if selected_unit == 2 else UNIT_1_REGRESSION_MODELS
+
+    resolved_fwp_speed = fwp_speed
+    if selected_unit == 2 and resolved_fwp_speed is None:
+        fwf_model = models.get("FWF")
+        if fwf_model:
+            total_pct = max(0.0, evaluate_regression_model(fwf_model, rtp)) / 10.0
+            resolved_fwp_speed = total_pct if total_pct <= 100.0 else total_pct / 2.0
+            resolved_fwp_speed = max(0.0, min(100.0, resolved_fwp_speed))
+        else:
+            resolved_fwp_speed = max(0.0, min(100.0, float(rtp)))
+
     results: dict[str, Any] = {}
     for param_key, model_info in models.items():
-        val = evaluate_regression_model(model_info, rtp)
+        if selected_unit == 2 and param_key in ("OCV", "MCV"):
+            spd = max(0.0, min(100.0, float(resolved_fwp_speed or 0.0)))
+            val = 0.0 if spd <= 0.1 else max(0.0, min(100.0, evaluate_regression_model(model_info, spd)))
+        else:
+            val = evaluate_regression_model(model_info, rtp)
         results[param_key] = {
             "name": model_info.get("name", param_key),
             "unit": model_info.get("unit", ""),
