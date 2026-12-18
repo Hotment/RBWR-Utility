@@ -64,6 +64,37 @@
         <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
         <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
     </Style>
+    <Style Selector="TextBlock.overlay-title">
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="TextBlock.power-subtext">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+    </Style>
+    <Style Selector="TextBlock.card-label">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+    </Style>
+    <Style Selector="TextBlock.accent-cyan">
+        <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="TextBlock.accent-gold">
+        <Setter Property="Foreground" Value="{DynamicResource NeonGold}" />
+    </Style>
+    <Style Selector="TextBlock.accent-green">
+        <Setter Property="Foreground" Value="{DynamicResource NeonGreen}" />
+    </Style>
+    <Style Selector="TextBlock.accent-red">
+        <Setter Property="Foreground" Value="{DynamicResource NeonRed}" />
+    </Style>
+    <Style Selector="TextBlock.accent-muted">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+    </Style>
+    <Style Selector="TextBlock.cyber-head">
+        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="LetterSpacing" Value="0.8" />
+    </Style>
 
     <Style Selector="Border.overlay-shell">
         <Setter Property="Background" Value="{DynamicResource CyberMainBg}" />
@@ -103,6 +134,14 @@
 
     <Style Selector="Border.hud-header">
         <Setter Property="Background" Value="{DynamicResource CyberHeaderBg}" />
+    </Style>
+    <Style Selector="Border.hud-header.tablet-header">
+        <Setter Property="BorderBrush" Value="{DynamicResource CyberBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.cyber-data-row:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="Background" Value="{DynamicResource ControlHoverBg}" />
     </Style>
 
     <Style Selector="Border.hud-footer">
@@ -367,6 +406,27 @@
         <Setter Property="Background" Value="{DynamicResource TextBoxFocusBg}" />
     </Style>
 
+    <Style Selector="TextBox.cyber-search">
+        <Setter Property="Background" Value="{DynamicResource CyberCardBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource NeonCyan}" />
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMuted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyberBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.cyber-search:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource TextBoxFocusBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+    </Style>
+    <Style Selector="TextBox.cyber-search:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
+    </Style>
+
     <Style Selector="ComboBox.cyber">
         <Setter Property="Background" Value="{DynamicResource DarkPanelBg}" />
         <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
@@ -433,6 +493,12 @@
         <Setter Property="Foreground" Value="{DynamicResource NeonCyan}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CyberBorder}" />
         <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ProgressBar.cyber-power.accent-green">
+        <Setter Property="Foreground" Value="{DynamicResource NeonGreen}" />
+    </Style>
+    <Style Selector="ProgressBar.cyber-power.accent-gold">
+        <Setter Property="Foreground" Value="{DynamicResource NeonGold}" />
     </Style>
 
     <Style Selector="ToolTip">

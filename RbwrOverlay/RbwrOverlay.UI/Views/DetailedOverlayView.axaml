@@ -26,7 +26,6 @@
                     <TextBlock x:Name="OverlayTitle"
                                Classes="overlay-title"
                                Text="RBWR OVERLAY"
-                               Foreground="{DynamicResource NeonCyan}"
                                FontWeight="Bold"
                                FontSize="12"
                                LetterSpacing="1"
@@ -36,12 +35,13 @@
 
                     <Border x:Name="SyncBadge"
                             Classes="status-pill sync-pill"
-                            BorderBrush="{Binding ConnectionStatusBrush}"
+                            BorderBrush="{Binding SyncBadgeBorderBrush}"
                             Padding="6,2"
                             behaviors:TooltipBehaviors.Key="SyncBadge">
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Text="{Binding ConnectionStatusText}"
-                                       Foreground="{Binding ConnectionStatusBrush}"
+                            <TextBlock x:Name="SyncBadgeText"
+                                       Text="{Binding ConnectionStatusText}"
+                                       Foreground="{Binding SyncBadgeTextBrush}"
                                        FontSize="9"
                                        FontWeight="Bold" />
                         </StackPanel>
@@ -64,17 +64,20 @@
                                    FontWeight="Bold" />
                     </Border>
 
-                    <Button Classes="cyber-header-btn"
+                    <Button x:Name="PinButton"
+                            Classes="cyber-header-btn"
                             Content="{Binding PinSymbol}"
                             Command="{Binding ToggleTopmostCommand}"
                             behaviors:TooltipBehaviors.Key="PinButton" />
 
-                    <Button Classes="cyber-header-btn"
+                    <Button x:Name="CompactToggleButton"
+                            Classes="cyber-header-btn"
                             Content="—"
                             Command="{Binding ToggleCompactCommand}"
                             behaviors:TooltipBehaviors.Key="CompactButton" />
 
-                    <Button Classes="cyber-close-btn"
+                    <Button x:Name="CloseButton"
+                            Classes="cyber-close-btn"
                             Content="X"
                             Command="{Binding QuitCommand}"
                             behaviors:TooltipBehaviors.Key="QuitButton" />
@@ -87,7 +90,8 @@
                     Margin="0,0,0,10">
 
                 <Grid ColumnDefinitions="*,*,*,*">
-                    <Button Grid.Column="0"
+                    <Button x:Name="NavMonitorTab"
+                            Grid.Column="0"
                             Classes="cyber-nav"
                             Classes.active="{Binding IsMonitorTabActive}"
                             Content="MONITOR"
@@ -97,7 +101,8 @@
                             CornerRadius="{Binding #NavBar.CornerRadius, Converter={x:Static conv:CornerRadiusEdgeConverter.LeftOnly}}"
                             HorizontalAlignment="Stretch" />
 
-                    <Button Grid.Column="1"
+                    <Button x:Name="NavSyncTab"
+                            Grid.Column="1"
                             Classes="cyber-nav"
                             Classes.active="{Binding IsSyncTabActive}"
                             Content="SERVER SYNC"
@@ -106,7 +111,8 @@
                             behaviors:TooltipBehaviors.Key="TabSync"
                             HorizontalAlignment="Stretch" />
 
-                    <Button Grid.Column="2"
+                    <Button x:Name="NavConfigTab"
+                            Grid.Column="2"
                             Classes="cyber-nav"
                             Classes.active="{Binding IsSettingsTabActive}"
                             Content="CONFIG"
@@ -115,7 +121,8 @@
                             behaviors:TooltipBehaviors.Key="TabSettings"
                             HorizontalAlignment="Stretch" />
 
-                    <Button Grid.Column="3"
+                    <Button x:Name="NavFeedbackTab"
+                            Grid.Column="3"
                             Classes="cyber-nav"
                             Classes.active="{Binding IsFeedbackTabActive}"
                             Content="FEEDBACK"
@@ -132,37 +139,60 @@
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
                       IsVisible="{Binding IsMonitorTabActive}">
 
-                    <Grid Grid.Row="0"
-                          ColumnDefinitions="*,*,*"
+                    <Grid x:Name="UnitButtons"
+                          Grid.Row="0"
+                          ColumnDefinitions="*,*,*,*"
                           Margin="0,0,0,8">
-                        <Button Grid.Column="0"
+                        <Button x:Name="Unit1Button"
+                                Grid.Column="0"
                                 Classes="cyber"
                                 Classes.active="{Binding IsUnit1Active}"
-                                Content="UNIT 01 (APRM)"
+                                Content="UNIT 1 (APRM)"
                                 Command="{Binding SelectUnitCommand}"
                                 CommandParameter="1"
                                 behaviors:TooltipBehaviors.Key="Unit1"
-                                Margin="0,0,3,0"
+                                FontSize="9.5"
+                                Padding="4,4"
+                                Margin="0,0,2,0"
                                 HorizontalAlignment="Stretch" />
 
-                        <Button Grid.Column="1"
+                        <Button x:Name="Unit2Button"
+                                Grid.Column="1"
                                 Classes="cyber"
                                 Classes.active="{Binding IsUnit2Active}"
-                                Content="UNIT 02 (RTP)"
+                                Content="UNIT 2 (RTP)"
                                 Command="{Binding SelectUnitCommand}"
                                 CommandParameter="2"
                                 behaviors:TooltipBehaviors.Key="Unit2"
-                                Margin="3,0,3,0"
+                                FontSize="9.5"
+                                Padding="4,4"
+                                Margin="2,0,2,0"
                                 HorizontalAlignment="Stretch" />
 
-                        <Button Grid.Column="2"
+                        <Button x:Name="UnitTcrButton"
+                                Grid.Column="2"
                                 Classes="cyber"
                                 Classes.active="{Binding IsTcrActive}"
                                 Content="TCR (MSS/OCL)"
                                 Command="{Binding SelectUnitCommand}"
                                 CommandParameter="3"
                                 behaviors:TooltipBehaviors.Key="Tcr"
-                                Margin="3,0,0,0"
+                                FontSize="9.5"
+                                Padding="4,4"
+                                Margin="2,0,2,0"
+                                HorizontalAlignment="Stretch" />
+
+                        <Button x:Name="UnitFwpButton"
+                                Grid.Column="3"
+                                Classes="cyber"
+                                Classes.active="{Binding IsFwpActive}"
+                                Content="FWP (OCV/MCV)"
+                                Command="{Binding SelectUnitCommand}"
+                                CommandParameter="4"
+                                behaviors:TooltipBehaviors.Key="Fwp"
+                                FontSize="9.5"
+                                Padding="4,4"
+                                Margin="2,0,0,0"
                                 HorizontalAlignment="Stretch" />
                     </Grid>
 
@@ -185,16 +215,15 @@
 
                             <ProgressBar x:Name="MainPowerBar"
                                          Classes="cyber-power"
-                                         Value="{Binding ThermalPowerPercent}"
+                                         Value="{Binding PowerBarValue}"
                                          Minimum="0"
-                                         Maximum="120"
+                                         Maximum="{Binding PowerBarMaximum}"
                                          Foreground="{Binding PowerBannerBarBrush}"
                                          Margin="10,2" />
 
                             <TextBlock x:Name="MainPowerSubtext"
                                        Classes="power-subtext"
                                        Text="{Binding MainStatusSubText}"
-                                       Foreground="{DynamicResource TextMuted}"
                                        FontWeight="Bold"
                                        FontSize="9"
                                        HorizontalAlignment="Center" />
@@ -209,16 +238,18 @@
                             Margin="0,0,0,8">
                         <StackPanel Spacing="3">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0"
+                                <TextBlock x:Name="DemandPresetLabel"
+                                           Grid.Column="0"
+                                           Classes="card-label"
                                            Text="DEMAND PRESET"
-                                           Foreground="{DynamicResource TextMuted}"
                                            FontSize="9"
                                            FontWeight="Bold"
                                            VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
+                                <TextBlock x:Name="DemandPresetValue"
+                                           Grid.Column="1"
+                                           Classes="accent-cyan"
                                            Text="{Binding DemandSliderText}"
                                            FontFamily="{DynamicResource AppMonoFontFamily}"
-                                           Foreground="{DynamicResource NeonCyan}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            VerticalAlignment="Center" />
@@ -237,7 +268,8 @@
 
                             <Grid ColumnDefinitions="300*,300*,350*,150*,100*"
                                   Margin="6,0,6,0">
-                                <Button Grid.Column="0"
+                                <Button x:Name="PresetTick0"
+                                        Grid.Column="0"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset0Active}"
                                         Content="0"
@@ -245,7 +277,8 @@
                                         CommandParameter="0"
                                         behaviors:TooltipBehaviors.Key="DemandPresetTick"
                                         HorizontalAlignment="Left" />
-                                <Button Grid.Column="0"
+                                <Button x:Name="PresetTick300"
+                                        Grid.Column="0"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset300Active}"
                                         Content="300"
@@ -254,7 +287,8 @@
                                         behaviors:TooltipBehaviors.Key="DemandPresetTick"
                                         HorizontalAlignment="Right"
                                         Margin="0,0,-12,0" />
-                                <Button Grid.Column="1"
+                                <Button x:Name="PresetTick600"
+                                        Grid.Column="1"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset600Active}"
                                         Content="600"
@@ -263,7 +297,8 @@
                                         behaviors:TooltipBehaviors.Key="DemandPresetTick"
                                         HorizontalAlignment="Right"
                                         Margin="0,0,-12,0" />
-                                <Button Grid.Column="2"
+                                <Button x:Name="PresetTick950"
+                                        Grid.Column="2"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset950Active}"
                                         Content="950"
@@ -272,7 +307,8 @@
                                         behaviors:TooltipBehaviors.Key="DemandPresetTick"
                                         HorizontalAlignment="Right"
                                         Margin="0,0,-12,0" />
-                                <Button Grid.Column="3"
+                                <Button x:Name="PresetTick1100"
+                                        Grid.Column="3"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset1100Active}"
                                         Content="1100"
@@ -281,7 +317,8 @@
                                         behaviors:TooltipBehaviors.Key="DemandPresetTick"
                                         HorizontalAlignment="Right"
                                         Margin="0,0,-14,0" />
-                                <Button Grid.Column="4"
+                                <Button x:Name="PresetTick1200"
+                                        Grid.Column="4"
                                         Classes="cyber-tick"
                                         Classes.active="{Binding IsPreset1200Active}"
                                         Content="1200"
@@ -306,13 +343,13 @@
                                 behaviors:TooltipBehaviors.Key="DemandInput"
                                 Margin="0,0,4,4">
                             <StackPanel Spacing="3">
-                                <TextBlock Text="DEMAND LOAD (MWe)" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" />
+                                <TextBlock x:Name="DemandInputLabel" Classes="card-label" Text="DEMAND LOAD (MWe)" FontSize="9" FontWeight="Bold" />
                                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" VerticalAlignment="Center">
-                                    <Button Grid.Column="0" Classes="cyber" Content="-50" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="-50" behaviors:TooltipBehaviors.Key="DemandAdjustMinus50" FontSize="9" Padding="4,2" Margin="0,0,2,0" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Classes="cyber" Content="-10" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="-10" behaviors:TooltipBehaviors.Key="DemandAdjustMinus10" FontSize="9" Padding="4,2" Margin="0,0,2,0" VerticalAlignment="Center" />
-                                    <TextBox Grid.Column="2" Classes="cyber" Text="{Binding DemandInput}" behaviors:TooltipBehaviors.Key="DemandInput" FontSize="12" Padding="2,0" VerticalAlignment="Center" VerticalContentAlignment="Center" />
-                                    <Button Grid.Column="3" Classes="cyber" Content="+10" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="10" behaviors:TooltipBehaviors.Key="DemandAdjustPlus10" FontSize="9" Padding="4,2" Margin="2,0,0,0" VerticalAlignment="Center" />
-                                    <Button Grid.Column="4" Classes="cyber" Content="+50" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="50" behaviors:TooltipBehaviors.Key="DemandAdjustPlus50" FontSize="9" Padding="4,2" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                    <Button x:Name="DemandMinus50Button" Grid.Column="0" Classes="cyber" Content="-50" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="-50" behaviors:TooltipBehaviors.Key="DemandAdjustMinus50" FontSize="9" Padding="4,2" Margin="0,0,2,0" VerticalAlignment="Center" />
+                                    <Button x:Name="DemandMinus10Button" Grid.Column="1" Classes="cyber" Content="-10" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="-10" behaviors:TooltipBehaviors.Key="DemandAdjustMinus10" FontSize="9" Padding="4,2" Margin="0,0,2,0" VerticalAlignment="Center" />
+                                    <TextBox x:Name="DemandTextBox" Grid.Column="2" Classes="cyber" Text="{Binding DemandInput}" behaviors:TooltipBehaviors.Key="DemandInput" FontSize="12" Padding="2,0" VerticalAlignment="Center" VerticalContentAlignment="Center" />
+                                    <Button x:Name="DemandPlus10Button" Grid.Column="3" Classes="cyber" Content="+10" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="10" behaviors:TooltipBehaviors.Key="DemandAdjustPlus10" FontSize="9" Padding="4,2" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                    <Button x:Name="DemandPlus50Button" Grid.Column="4" Classes="cyber" Content="+50" FontFamily="{DynamicResource AppMonoFontFamily}" Command="{Binding AdjustDemandCommand}" CommandParameter="50" behaviors:TooltipBehaviors.Key="DemandAdjustPlus50" FontSize="9" Padding="4,2" Margin="2,0,0,0" VerticalAlignment="Center" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -320,69 +357,169 @@
                         <Border x:Name="CorePowerCard"
                                 Classes="hud-card metric-card"
                                 Grid.Row="0" Grid.Column="1"
+                                IsVisible="{Binding !IsFwpActive}"
                                 Padding="8,6"
                                 behaviors:TooltipBehaviors.Key="RtpInput"
                                 Margin="4,0,0,4">
                             <StackPanel Spacing="3">
-                                <TextBlock Text="{Binding UnitSuffix, StringFormat='CORE POWER ({0}%)'}" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" />
+                                <TextBlock x:Name="CorePowerLabel" Classes="card-label" Text="{Binding UnitSuffix, StringFormat='CORE POWER ({0}%)'}" FontSize="9" FontWeight="Bold" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4" VerticalAlignment="Center">
-                                    <TextBox Classes="cyber" Text="{Binding RtpInput}" behaviors:TooltipBehaviors.Key="RtpInput" Width="74" FontSize="12" Padding="2,0" VerticalAlignment="Center" VerticalContentAlignment="Center" />
-                                    <TextBlock Text="%" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" FontWeight="Bold" FontSize="11" />
+                                    <TextBox x:Name="CorePowerTextBox" Classes="cyber" Text="{Binding RtpInput}" behaviors:TooltipBehaviors.Key="RtpInput" Width="74" FontSize="12" Padding="2,0" VerticalAlignment="Center" VerticalContentAlignment="Center" />
+                                    <TextBlock x:Name="CorePowerUnitText" Classes="accent-muted" Text="%" FontFamily="{DynamicResource AppMonoFontFamily}" VerticalAlignment="Center" FontWeight="Bold" FontSize="11" />
                                 </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="FwpSplitCard"
+                                Classes="hud-card metric-card"
+                                Grid.Row="0" Grid.Column="1"
+                                IsVisible="{Binding IsFwpActive}"
+                                Padding="8,6"
+                                behaviors:TooltipBehaviors.Key="FwpSplitMode"
+                                Margin="4,0,0,4">
+                            <StackPanel Spacing="3">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="FWP SPLIT MODE" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding FwpSourceBadgeText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonCyan}" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*,*,*">
+                                    <Button Grid.Column="0" Classes="cyber-preset" Classes.active="{Binding IsFwpLeadLagMode}" Content="LEAD" Command="{Binding SelectFwpSplitModeCommand}" CommandParameter="LeadLag" FontSize="8.5" Padding="2,2" Margin="0,0,2,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="cyber-preset" Classes.active="{Binding IsFwpEqualMode}" Content="50/50" Command="{Binding SelectFwpSplitModeCommand}" CommandParameter="Equal" FontSize="8.5" Padding="2,2" Margin="1,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="cyber-preset" Classes.active="{Binding IsFwpAutoButtonActive}" Content="AUTO" Command="{Binding SelectFwpSplitModeCommand}" CommandParameter="Auto" FontSize="8.5" Padding="2,2" Margin="1,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="3" Classes="cyber-preset" Classes.active="{Binding IsFwpManualButtonActive}" Content="MAN" Command="{Binding SelectFwpSplitModeCommand}" CommandParameter="Manual" FontSize="8.5" Padding="2,2" Margin="2,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 
                         <Border x:Name="GenLoadCard"
                                 Classes="hud-card metric-card"
                                 Grid.Row="1" Grid.Column="0"
+                                IsVisible="{Binding !IsFwpActive}"
                                 Padding="8,5"
                                 behaviors:TooltipBehaviors.Item="{Binding DetailedLoadTooltip}"
                                 Margin="0,4,4,4">
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DetailedLoadLabelText}" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" />
-                                <TextBlock Text="{Binding DetailedLoadValueText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold" FontSize="13" />
+                                <TextBlock x:Name="GenLoadLabel" Classes="card-label" Text="{Binding DetailedLoadLabelText}" FontSize="9" FontWeight="Bold" />
+                                <TextBlock x:Name="GenLoadValue" Classes="accent-cyan" Text="{Binding DetailedLoadValueText}" FontFamily="{DynamicResource AppMonoFontFamily}" FontWeight="Bold" FontSize="13" />
                             </StackPanel>
                         </Border>
 
                         <Border x:Name="FlowCard"
                                 Classes="hud-card metric-card"
                                 Grid.Row="1" Grid.Column="1"
+                                IsVisible="{Binding !IsFwpActive}"
                                 Padding="8,5"
                                 behaviors:TooltipBehaviors.Item="{Binding DetailedFlowTooltip}"
                                 Margin="4,4,0,4">
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DetailedFlowLabelText}" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" />
-                                <TextBlock Text="{Binding FeedwaterFlowText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonGold}" FontWeight="Bold" FontSize="13" />
+                                <TextBlock x:Name="FlowLabel" Classes="card-label" Text="{Binding DetailedFlowLabelText}" FontSize="9" FontWeight="Bold" />
+                                <TextBlock x:Name="FlowValue" Classes="accent-gold" Text="{Binding FeedwaterFlowText}" FontFamily="{DynamicResource AppMonoFontFamily}" FontWeight="Bold" FontSize="13" />
                             </StackPanel>
                         </Border>
 
                         <Border x:Name="DeaeratorValveCard"
                                 Classes="hud-card metric-card"
                                 Grid.Row="2" Grid.Column="0"
+                                IsVisible="{Binding !IsFwpActive}"
                                 Padding="8,5"
                                 behaviors:TooltipBehaviors.Item="{Binding DetailedValveLeftTooltip}"
                                 Margin="0,4,4,0">
                             <StackPanel Spacing="4" VerticalAlignment="Center">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0" Text="{Binding DetailedValveLeftLabelText}" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding DetailedValveLeftValueText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{Binding DetailedValveLeftBrush}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DeaeratorValveLabel" Grid.Column="0" Classes="card-label" Text="{Binding DetailedValveLeftLabelText}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DeaeratorValveValue" Grid.Column="1" Text="{Binding DetailedValveLeftValueText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{Binding DeaeratorValveTextBrush}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
                                 </Grid>
-                                <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding DetailedValveLeftPercent}" Foreground="{Binding DetailedValveLeftBrush}" />
+                                <ProgressBar x:Name="DeaeratorValveBar" Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding DetailedValveLeftPercent}" Foreground="{Binding DeaeratorValveBarBrush}" />
                             </StackPanel>
                         </Border>
 
                         <Border x:Name="TurbineValveCard"
                                 Classes="hud-card metric-card"
                                 Grid.Row="2" Grid.Column="1"
+                                IsVisible="{Binding !IsFwpActive}"
                                 Padding="8,5"
                                 behaviors:TooltipBehaviors.Key="TurbineControlValve"
                                 Margin="4,4,0,0">
                             <StackPanel Spacing="4" VerticalAlignment="Center">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0" Text="TURBINE CONTROL VALVE" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding TurbineControlValveText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonPurple}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="TurbineValveLabel" Grid.Column="0" Classes="card-label" Text="TURBINE CONTROL VALVE" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="TurbineValveValue" Grid.Column="1" Text="{Binding TurbineControlValveText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{Binding TurbineValveTextBrush}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
                                 </Grid>
-                                <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding TurbineControlValvePercent}" Foreground="{DynamicResource NeonPurple}" />
+                                <ProgressBar x:Name="TurbineValveBar" Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding TurbineControlValvePercent}" Foreground="{Binding TurbineValveBarBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="Fwp1Card"
+                                Classes="hud-card metric-card"
+                                Grid.Row="1" Grid.RowSpan="2" Grid.Column="0"
+                                IsVisible="{Binding IsFwpActive}"
+                                Padding="8,6"
+                                behaviors:TooltipBehaviors.Key="Fwp1Card"
+                                Margin="0,4,4,0">
+                            <StackPanel Spacing="6" VerticalAlignment="Center">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="FWP 1" Foreground="{DynamicResource TextMuted}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Fwp1SpeedText}" IsVisible="{Binding IsFwp1SpeedTextVisible}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonGold}" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsFwp1ManualInputVisible}">
+                                        <TextBox Classes="cyber" Text="{Binding Fwp1SpeedInput}" Width="46" FontSize="10" Padding="2,0" VerticalContentAlignment="Center" />
+                                        <TextBlock Text="%" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource TextMuted}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Fwp1FlowText}" IsVisible="{Binding !IsFwpManualMode}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" FontSize="9.5" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="cyber-preset" Classes.active="{Binding IsFwp1ManualAuto}" Content="AUTO" Command="{Binding ToggleFwp1ManualAutoCommand}" behaviors:TooltipBehaviors.Key="FwpManualAutoToggle" IsVisible="{Binding IsFwpManualMode}" FontSize="8" Padding="4,1" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <StackPanel Spacing="3">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="OIL COOLER (OCV)" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Fwp1OcvText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding Fwp1OcvPercent}" Foreground="{DynamicResource NeonCyan}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="3">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="MOTOR COOLANT (MCV)" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Fwp1McvText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonPurple}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding Fwp1McvPercent}" Foreground="{DynamicResource NeonPurple}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="Fwp2Card"
+                                Classes="hud-card metric-card"
+                                Grid.Row="1" Grid.RowSpan="2" Grid.Column="1"
+                                IsVisible="{Binding IsFwpActive}"
+                                Padding="8,6"
+                                behaviors:TooltipBehaviors.Key="Fwp2Card"
+                                Margin="4,4,0,0">
+                            <StackPanel Spacing="6" VerticalAlignment="Center">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="FWP 2" Foreground="{DynamicResource TextMuted}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Fwp2SpeedText}" IsVisible="{Binding IsFwp2SpeedTextVisible}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonGold}" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsFwp2ManualInputVisible}">
+                                        <TextBox Classes="cyber" Text="{Binding Fwp2SpeedInput}" Width="46" FontSize="10" Padding="2,0" VerticalContentAlignment="Center" />
+                                        <TextBlock Text="%" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource TextMuted}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Fwp2FlowText}" IsVisible="{Binding !IsFwpManualMode}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" FontSize="9.5" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="cyber-preset" Classes.active="{Binding IsFwp2ManualAuto}" Content="AUTO" Command="{Binding ToggleFwp2ManualAutoCommand}" behaviors:TooltipBehaviors.Key="FwpManualAutoToggle" IsVisible="{Binding IsFwpManualMode}" FontSize="8" Padding="4,1" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <StackPanel Spacing="3">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="OIL COOLER (OCV)" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Fwp2OcvText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding Fwp2OcvPercent}" Foreground="{DynamicResource NeonCyan}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="3">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="MOTOR COOLANT (MCV)" Foreground="{DynamicResource TextMuted}" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Fwp2McvText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonPurple}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ProgressBar Classes="cyber-power" Height="4" Minimum="0" Maximum="100" Value="{Binding Fwp2McvPercent}" Foreground="{DynamicResource NeonPurple}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -398,11 +535,12 @@
                                         Orientation="Horizontal"
                                         Spacing="5"
                                         VerticalAlignment="Center">
-                                <TextBlock Text="UPCOMING DEMAND:" Foreground="{DynamicResource TextMuted}" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding ServerDtlText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{Binding ServerDtlBrush}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock x:Name="UpcomingDemandLabel" Classes="card-label" Text="UPCOMING DEMAND:" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" />
+                                <TextBlock x:Name="DtlText" Text="{Binding ServerDtlText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{Binding DtlTextBrush}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <Button Grid.Column="1"
+                            <Button x:Name="OpenTabletButton"
+                                    Grid.Column="1"
                                     Classes="cyber"
                                     Content="Open Tablet"
                                     Command="{Binding OpenTabletCommand}"
@@ -411,10 +549,11 @@
                                     Padding="8,1"
                                     FontSize="9" />
 
-                            <TextBlock Grid.Column="2"
+                            <TextBlock x:Name="AuxUsageText"
+                                       Grid.Column="2"
                                        Text="{Binding DetailedBottomRightText}" FontFamily="{DynamicResource AppMonoFontFamily}"
                                        behaviors:TooltipBehaviors.Item="{Binding DetailedBottomRightTooltip}"
-                                       Foreground="{Binding DetailedBottomRightBrush}"
+                                       Foreground="{Binding AuxUsageTextBrush}"
                                        FontSize="9"
                                        VerticalAlignment="Center" />
                         </Grid>
@@ -425,15 +564,17 @@
                 <ScrollViewer IsVisible="{Binding IsSyncTabActive}">
                     <StackPanel Spacing="10">
 
-                        <Border Classes="hud-card sync-card"
+                        <Border x:Name="SyncConnectionCard"
+                                Classes="hud-card sync-card"
                                 Padding="10,8"
                                 behaviors:TooltipBehaviors.Key="SyncNowButton">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
-                                    <TextBlock Text="SERVER CONNECTION" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold" FontSize="10" />
+                                    <TextBlock x:Name="SyncConnectionTitle" Classes="accent-cyan" Text="SERVER CONNECTION" FontWeight="Bold" FontSize="10" />
                                     <TextBlock Text="{Binding HeartbeatAgeText}" Foreground="{DynamicResource TextMuted}" FontSize="9" />
                                 </StackPanel>
-                                <Button Grid.Column="1"
+                                <Button x:Name="SyncConnectButton"
+                                        Grid.Column="1"
                                         Classes="cyber-green"
                                         Content="Sync Now"
                                         Command="{Binding ConnectServerFromInputCommand}"
@@ -452,7 +593,8 @@
                                              FontFamily="{DynamicResource AppMonoFontFamily}" />
                         </StackPanel>
 
-                        <Border Classes="hud-card sync-card"
+                        <Border x:Name="DtlSyncCard"
+                                Classes="hud-card sync-card"
                                 Padding="10,8"
                                 behaviors:TooltipBehaviors.Key="DtlPanel">
                             <StackPanel Spacing="8">
@@ -461,7 +603,7 @@
                                     <TextBlock Grid.Column="1" Text="{Binding DtlCountdownText}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonGold}" FontWeight="Bold" FontSize="14" />
                                 </Grid>
 
-                                <ProgressBar Classes="cyber-power" Value="{Binding DtlProgressPercent}" Minimum="0" Maximum="100" Foreground="{DynamicResource NeonGold}" />
+                                <ProgressBar x:Name="DtlProgressBar" Classes="cyber-power accent-gold" Value="{Binding DtlProgressPercent}" Minimum="0" Maximum="100" />
 
                                 <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                                     <TextBlock Grid.Column="0" Text="Calibrate:" Foreground="{DynamicResource TextMuted}" FontSize="9" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -474,7 +616,8 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Classes="hud-card sync-card"
+                        <Border x:Name="TurbineHealthCard"
+                                Classes="hud-card sync-card"
                                 Padding="10,8"
                                 behaviors:TooltipBehaviors.Key="TurbineHealthPanel">
                             <StackPanel Spacing="6">
@@ -504,7 +647,8 @@
                             <StackPanel Spacing="7">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0" Text="Theme:" VerticalAlignment="Center" FontSize="11" />
-                                    <Button Grid.Column="1"
+                                    <Button x:Name="ThemeManageButton"
+                                            Grid.Column="1"
                                             Classes="cyber-blue"
                                             Content="Manage"
                                             Command="{Binding OpenThemeSelectorCommand}"
@@ -514,7 +658,8 @@
                                 </Grid>
 
                                 <!-- Theme list: thumbnail, name and BUILT-IN / author, like the Theme Manager. -->
-                                <ComboBox Classes="cyber"
+                                <ComboBox x:Name="ThemeCombo"
+                                          Classes="cyber"
                                           HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding AvailableThemes}"
                                           SelectedItem="{Binding SelectedThemeItem, Mode=TwoWay}"
@@ -549,10 +694,10 @@
                                 </ComboBox>
 
                                 <Grid ColumnDefinitions="*,*,*,*">
-                                    <Button Grid.Column="0" Classes="cyber" Content="Install" Command="{Binding InstallThemeCommand}" behaviors:TooltipBehaviors.Key="ThemeInstallButton" Margin="0,0,3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                    <Button Grid.Column="1" Classes="cyber" Content="Reload" Command="{Binding ReloadThemesCommand}" behaviors:TooltipBehaviors.Key="ThemeReloadButton" Margin="3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                    <Button Grid.Column="2" Classes="cyber" Content="Template" Command="{Binding CreateTemplateThemeCommand}" behaviors:TooltipBehaviors.Key="ThemeTemplateButton" Margin="3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                    <Button Grid.Column="3" Classes="cyber" Content="Folder" Command="{Binding OpenThemesFolderCommand}" behaviors:TooltipBehaviors.Key="ThemeFolderButton" Margin="3,0,0,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button x:Name="ThemeInstallButton" Grid.Column="0" Classes="cyber" Content="Install" Command="{Binding InstallThemeCommand}" behaviors:TooltipBehaviors.Key="ThemeInstallButton" Margin="0,0,3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button x:Name="ThemeReloadButton" Grid.Column="1" Classes="cyber" Content="Reload" Command="{Binding ReloadThemesCommand}" behaviors:TooltipBehaviors.Key="ThemeReloadButton" Margin="3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button x:Name="ThemeTemplateButton" Grid.Column="2" Classes="cyber" Content="Template" Command="{Binding CreateTemplateThemeCommand}" behaviors:TooltipBehaviors.Key="ThemeTemplateButton" Margin="3,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button x:Name="ThemeFolderButton" Grid.Column="3" Classes="cyber" Content="Folder" Command="{Binding OpenThemesFolderCommand}" behaviors:TooltipBehaviors.Key="ThemeFolderButton" Margin="3,0,0,0" FontSize="10" Padding="4,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                                 </Grid>
                                 <TextBlock Text="{Binding ThemeStatusMessage}"
                                            Foreground="{Binding ThemeStatusBrush}"
@@ -572,11 +717,11 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Classes="hud-card config-card" Padding="10,4" behaviors:TooltipBehaviors.Key="FullHudScale">
+                        <Border x:Name="UiScaleCard" Classes="hud-card config-card" Padding="10,4" behaviors:TooltipBehaviors.Key="FullHudScale">
                             <StackPanel Spacing="2">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0" Text="UI Scale (Full HUD):" VerticalAlignment="Center" FontSize="11" />
-                                    <TextBlock Grid.Column="1" Text="{Binding UiScalePreview, StringFormat='{}{0:P0}'}" FontFamily="{DynamicResource AppMonoFontFamily}" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold" />
+                                    <TextBlock x:Name="UiScaleLabel" Grid.Column="0" Text="UI Scale (Full HUD):" VerticalAlignment="Center" FontSize="11" />
+                                    <TextBlock x:Name="UiScaleValue" Grid.Column="1" Classes="accent-cyan" Text="{Binding UiScalePreview, StringFormat='{}{0:P0}'}" FontFamily="{DynamicResource AppMonoFontFamily}" FontWeight="Bold" />
                                 </Grid>
                                 <Slider x:Name="UiScaleSlider" Minimum="0.75" Maximum="2.00" Value="{Binding UiScalePreview}" TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="0,-2" />
                                 <Grid ColumnDefinitions="*,*,*,*,*" Margin="0,2,0,0">
@@ -606,10 +751,10 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Classes="hud-card config-card" Padding="10,6" behaviors:TooltipBehaviors.Key="HoverTooltipsToggle">
+                        <Border x:Name="TooltipsConfigCard" Classes="hud-card config-card" Padding="10,6" behaviors:TooltipBehaviors.Key="HoverTooltipsToggle">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Column="0" Text="Hover Help Tooltips:" VerticalAlignment="Center" FontSize="11" />
-                                <Button Grid.Column="1" Classes="cyber" Content="{Binding TooltipsStatusText}" Foreground="{Binding TooltipsStatusBrush}" Command="{Binding ToggleTooltipsCommand}" Padding="10,3" />
+                                <Button x:Name="TooltipsToggleButton" Grid.Column="1" Classes="cyber" Content="{Binding TooltipsStatusText}" Foreground="{Binding TooltipsButtonDisplayBrush}" Command="{Binding ToggleTooltipsCommand}" Padding="10,3" />
                             </Grid>
                         </Border>
 

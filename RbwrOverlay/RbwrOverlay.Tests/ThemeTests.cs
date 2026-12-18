@@ -394,6 +394,46 @@ public class ThemeTests : IDisposable
         Assert.Contains("using:RbwrOverlay.UI.Behaviors", okXaml);
     }
 
+    [Fact]
+    public void TestV2ElementOverridesThemePreparesAndParsesCleanly()
+    {
+        string themeDir = Path.Combine(_tempDir, "v2-overrides");
+        Directory.CreateDirectory(themeDir);
+
+        const string xaml = """
+            <Styles xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Styles.Resources>
+                    <!-- @creator:element-resources-begin -->
+                    <SolidColorBrush x:Key="El_PowerBanner_BorderBrush" Color="#ff8800" />
+                    <SolidColorBrush x:Key="El_FlowCard_Background" Color="#1a1026" Opacity="0.9" />
+                    <SolidColorBrush x:Key="El_Unit1Button_HoverBackground" Color="#183850" />
+                    <SolidColorBrush x:Key="El_DemandPresetSlider_SliderThumb" Color="#00ffff" />
+                    <!-- @creator:element-resources-end -->
+                </Styles.Resources>
+
+                <!-- @creator:element-overrides-begin -->
+                <Style Selector="Border#FlowCard">
+                    <Setter Property="Background" Value="{DynamicResource El_FlowCard_Background}" />
+                    <Setter Property="CornerRadius" Value="10" />
+                </Style>
+                <Style Selector="Button#Unit1Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{DynamicResource El_Unit1Button_HoverBackground}" />
+                </Style>
+                <Style Selector="Slider#DemandPresetSlider /template/ Thumb">
+                    <Setter Property="Background" Value="{DynamicResource El_DemandPresetSlider_SliderThumb}" />
+                </Style>
+                <!-- @creator:element-overrides-end -->
+            </Styles>
+            """;
+
+        string prepared = ThemeService.PrepareThemeXaml(xaml, themeDir);
+        var parsed = Avalonia.Markup.Xaml.AvaloniaRuntimeXamlLoader.Parse<Avalonia.Styling.Styles>(prepared);
+        Assert.NotNull(parsed);
+        Assert.True(parsed.Resources.ContainsKey("El_PowerBanner_BorderBrush"));
+        Assert.True(parsed.Resources.ContainsKey("El_FlowCard_Background"));
+    }
+
     private static void WriteTheme(string dir, string id, string minAppVersion)
     {
         Directory.CreateDirectory(dir);
@@ -486,6 +526,50 @@ public class ThemeTests : IDisposable
 
         Assert.Equal(new Avalonia.CornerRadius(9, 9, 0, 0), top);
         Assert.Equal(new Avalonia.CornerRadius(0, 0, 9, 9), bottom);
+    }
+
+    [Fact]
+    public void TestCustomStyleImageBrushPreparesCleanly()
+    {
+        string themeDir = Path.Combine(_tempDir, "img-style-theme");
+        string assetsDir = Path.Combine(themeDir, "assets");
+        Directory.CreateDirectory(assetsDir);
+        string imgPath = Path.Combine(assetsDir, "0317.png");
+        File.WriteAllBytes(imgPath, Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+
+        const string xaml = """
+            <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Style Selector="Border#PowerBanner">
+                    <Setter Property="Background">
+                        <ImageBrush Source="assets/0317.png" Stretch="UniformToFill" Opacity="0.4" />
+                    </Setter>
+                </Style>
+            </Styles>
+            """;
+
+        string prepared = ThemeService.PrepareThemeXaml(xaml, themeDir, out var assetFiles);
+        Assert.Single(assetFiles);
+        Assert.Equal("__theme_asset_0", assetFiles[0].Key);
+        Assert.Contains("Source=\"{DynamicResource __theme_asset_0}\"", prepared);
+
+        Avalonia.Skia.SkiaPlatform.Initialize();
+        var bitmaps = new List<Avalonia.Media.Imaging.Bitmap>();
+        try
+        {
+            var parsed = ThemeService.ParseThemeStyles(prepared, assetFiles, bitmaps, loadBitmaps: true);
+            Assert.NotNull(parsed);
+            Assert.Single(bitmaps);
+            var style = Assert.IsType<Avalonia.Styling.Style>(Assert.Single(parsed));
+            var setter = Assert.IsType<Avalonia.Styling.Setter>(Assert.Single(style.Setters));
+            var brush = Assert.IsType<Avalonia.Media.ImageBrush>(setter.Value);
+            Assert.NotNull(brush.Source);
+            Assert.Equal(0.4, brush.Opacity, precision: 2);
+        }
+        finally
+        {
+            foreach (var b in bitmaps) b.Dispose();
+        }
     }
 
     private class MockThemeApiClient : IApiClient

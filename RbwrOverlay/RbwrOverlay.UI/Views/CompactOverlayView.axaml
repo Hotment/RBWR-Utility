@@ -16,8 +16,8 @@
 
             <TextBlock x:Name="CompactDragHandle"
                        Grid.Column="0"
+                       Classes="accent-muted"
                        Text="::"
-                       Foreground="{DynamicResource TextMuted}"
                        FontSize="13"
                        FontWeight="Bold"
                        VerticalAlignment="Center"
@@ -30,27 +30,42 @@
                         Orientation="Horizontal"
                         Spacing="2"
                         Margin="0,0,6,0">
-                <Button Classes="cyber-preset"
+                <Button x:Name="CompactUnit1Button"
+                        Classes="cyber-preset"
                         Classes.active="{Binding IsUnit1Active}"
                         Content="U1"
                         Command="{Binding SelectUnitCommand}"
                         CommandParameter="1"
                         behaviors:TooltipBehaviors.Key="Unit1"
-                        Padding="5,2" />
-                <Button Classes="cyber-preset"
+                        FontSize="9.5"
+                        Padding="4,2" />
+                <Button x:Name="CompactUnit2Button"
+                        Classes="cyber-preset"
                         Classes.active="{Binding IsUnit2Active}"
                         Content="U2"
                         Command="{Binding SelectUnitCommand}"
                         CommandParameter="2"
                         behaviors:TooltipBehaviors.Key="Unit2"
-                        Padding="5,2" />
-                <Button Classes="cyber-preset"
+                        FontSize="9.5"
+                        Padding="4,2" />
+                <Button x:Name="CompactTcrButton"
+                        Classes="cyber-preset"
                         Classes.active="{Binding IsTcrActive}"
                         Content="TCR"
                         Command="{Binding SelectUnitCommand}"
                         CommandParameter="3"
                         behaviors:TooltipBehaviors.Key="Tcr"
-                        Padding="5,2" />
+                        FontSize="9.5"
+                        Padding="4,2" />
+                <Button x:Name="CompactFwpButton"
+                        Classes="cyber-preset"
+                        Classes.active="{Binding IsFwpActive}"
+                        Content="FWP"
+                        Command="{Binding SelectUnitCommand}"
+                        CommandParameter="4"
+                        behaviors:TooltipBehaviors.Key="Fwp"
+                        FontSize="9.5"
+                        Padding="4,2" />
             </StackPanel>
 
             <TextBox x:Name="CompactDemandInput"
@@ -78,34 +93,40 @@
 
             <StackPanel x:Name="CompactPrimaryPanel"
                         Grid.Column="4"
+                        MinWidth="68"
                         Background="Transparent"
                         behaviors:TooltipBehaviors.Item="{Binding CompactPrimaryTooltip}"
                         VerticalAlignment="Center"
                         Margin="2,0,6,0">
-                <TextBlock Text="{Binding CompactRtpText}" FontFamily="{DynamicResource AppMonoFontFamily}"
-                           Foreground="{Binding MainPowerBrush}"
+                <TextBlock x:Name="CompactPrimaryValue"
+                           Text="{Binding CompactRtpText}" FontFamily="{DynamicResource AppMonoFontFamily}"
+                           Foreground="{Binding CompactPrimaryDisplayBrush}"
                            FontWeight="Bold"
                            FontSize="10"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="{Binding CompactFlowText}" FontFamily="{DynamicResource AppMonoFontFamily}"
-                           Foreground="{DynamicResource TextMuted}"
+                <TextBlock x:Name="CompactFlowValue"
+                           Text="{Binding CompactFlowText}" FontFamily="{DynamicResource AppMonoFontFamily}"
+                           Foreground="{Binding CompactFlowDisplayBrush}"
                            FontSize="8"
                            HorizontalAlignment="Center" />
             </StackPanel>
 
             <StackPanel x:Name="CompactSecondaryPanel"
                         Grid.Column="5"
+                        MinWidth="68"
                         Background="Transparent"
                         behaviors:TooltipBehaviors.Item="{Binding CompactSecondaryTooltip}"
                         VerticalAlignment="Center"
                         Margin="2,0,6,0">
-                <TextBlock Text="{Binding CompactLoadText}" FontFamily="{DynamicResource AppMonoFontFamily}"
-                           Foreground="{DynamicResource NeonCyan}"
+                <TextBlock x:Name="CompactLoadValue"
+                           Text="{Binding CompactLoadText}" FontFamily="{DynamicResource AppMonoFontFamily}"
+                           Foreground="{Binding CompactLoadDisplayBrush}"
                            FontWeight="Bold"
                            FontSize="10"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="{Binding CompactSubLoadText}" FontFamily="{DynamicResource AppMonoFontFamily}"
-                           Foreground="{Binding CompactSubLoadBrush}"
+                <TextBlock x:Name="CompactSubLoadValue"
+                           Text="{Binding CompactSubLoadText}" FontFamily="{DynamicResource AppMonoFontFamily}"
+                           Foreground="{Binding CompactSubLoadDisplayBrush}"
                            FontSize="8"
                            HorizontalAlignment="Center" />
             </StackPanel>
@@ -120,8 +141,9 @@
                     Padding="6,2"
                     HorizontalAlignment="Center"
                     Margin="0,0,6,0">
-                <TextBlock Text="{Binding CompactDisplayCounterText}" FontFamily="{DynamicResource AppMonoFontFamily}"
-                           Foreground="{Binding CompactCounterBrush}"
+                <TextBlock x:Name="CompactCounterText"
+                           Text="{Binding CompactDisplayCounterText}" FontFamily="{DynamicResource AppMonoFontFamily}"
+                           Foreground="{Binding CompactCounterDisplayBrush}"
                            FontWeight="Bold"
                            FontSize="10"
                            VerticalAlignment="Center" />
@@ -131,14 +153,16 @@
                         Grid.Column="7"
                         Orientation="Horizontal"
                         Spacing="3">
-                <Button Classes="cyber-header-btn"
+                <Button x:Name="CompactExpandButton"
+                        Classes="cyber-header-btn"
                         Content="&#x25A1;"
                         Command="{Binding ToggleCompactCommand}"
                         behaviors:TooltipBehaviors.Key="ExpandButton"
                         FontSize="11"
                         Padding="5,2" />
 
-                <Button Classes="cyber-close-btn"
+                <Button x:Name="CompactCloseButton"
+                        Classes="cyber-close-btn"
                         Content="X"
                         Command="{Binding QuitCommand}"
                         behaviors:TooltipBehaviors.Key="QuitButton"

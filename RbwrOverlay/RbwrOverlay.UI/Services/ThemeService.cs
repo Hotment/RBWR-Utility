@@ -111,6 +111,14 @@ public class ThemeService : IThemeService
         @"Source\s*=\s*(?<quote>[""'])(?<rel>(?:\./)?assets/[^""'\s>]+\.(?:png|jpg|jpeg|webp|bmp|gif))\k<quote>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex StyleSelectorAttrRegex = new(
+        @"\bSelector\s*=\s*(?<quote>[""'])(?<val>[^""']*)\k<quote>",
+        RegexOptions.Compiled);
+
+    private static readonly Regex SelectorHashNameRegex = new(
+        @"(?<prefix>[A-Za-z0-9_.\]])#(?<name>[A-Za-z_][A-Za-z0-9_]*)",
+        RegexOptions.Compiled);
+
     private static readonly Regex XmlCommentRegex = new(
         @"<!--[\s\S]*?-->",
         RegexOptions.Compiled);
@@ -409,17 +417,7 @@ public class ThemeService : IThemeService
         {
             string rawXaml = File.ReadAllText(theme.EntryFilePath);
             string preparedXaml = PrepareThemeXaml(rawXaml, theme.DirectoryPath, out var assetFiles);
-            var parsed = AvaloniaRuntimeXamlLoader.Parse<Styles>(preparedXaml);
-
-            if (assetFiles.Count > 0 && Application.Current != null)
-            {
-                foreach (var (key, filePath) in assetFiles)
-                {
-                    var bmp = new Bitmap(filePath);
-                    loadedBitmaps.Add(bmp);
-                    parsed.Resources[key] = bmp;
-                }
-            }
+            var parsed = ParseThemeStyles(preparedXaml, assetFiles, loadedBitmaps, loadBitmaps: Application.Current != null);
 
             ExecuteOnUiThread(() =>
             {
@@ -452,6 +450,41 @@ public class ThemeService : IThemeService
             _logger.Error($"Failed to apply theme '{targetId}'", ex);
             return new ThemeApplyResult(false, ActiveThemeId, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Parses prepared theme XAML into a <see cref="Styles"/> instance, pre-loading any referenced
+    /// image assets into <c>Styles.Resources</c> so <see cref="ImageBrush"/> instances inside both
+    /// <c>&lt;Styles.Resources&gt;</c> and <c>&lt;Style&gt;&lt;Setter&gt;</c> resolve immediately.
+    /// </summary>
+    public static Styles ParseThemeStyles(
+        string preparedXaml,
+        IReadOnlyList<(string Key, string FullPath)> assetFiles,
+        List<Bitmap> loadedBitmaps,
+        bool loadBitmaps = true)
+    {
+        if (!loadBitmaps || assetFiles.Count == 0)
+            return AvaloniaRuntimeXamlLoader.Parse<Styles>(preparedXaml);
+
+        var parsed = new Styles();
+        foreach (var (key, filePath) in assetFiles)
+        {
+            using var ms = new MemoryStream(File.ReadAllBytes(filePath));
+            var bmp = new Bitmap(ms);
+            loadedBitmaps.Add(bmp);
+            parsed.Resources[key] = bmp;
+        }
+
+        // ImageBrush inside <Style><Setter> is not attached to the logical tree so
+        // {DynamicResource __theme_asset_N} never resolves there; {StaticResource ...}
+        // resolves synchronously from the pre-populated Styles.Resources during XAML load.
+        string hydrated = preparedXaml.Replace(
+            "Source=\"{DynamicResource __theme_asset_",
+            "Source=\"{StaticResource __theme_asset_",
+            StringComparison.Ordinal);
+
+        AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(parsed, hydrated));
+        return parsed;
     }
 
     public static string PrepareThemeXaml(string rawXaml, string themeDirectory)
@@ -513,7 +546,38 @@ public class ThemeService : IThemeService
         });
 
         assetFiles = assets;
-        return withAssets;
+        return RewriteStyleNameSelectors(withAssets);
+    }
+
+    /// <summary>
+    /// Rewrites non-template <c>#ControlName</c> selectors (e.g. <c>Border#PowerBanner</c>) to
+    /// <c>[Name=ControlName]</c> so styles applied at Application scope match named controls inside
+    /// child <c>UserControl</c> NameScopes in Avalonia 12 while keeping <c>/template/ ...#PART_*</c> intact.
+    /// </summary>
+    public static string RewriteStyleNameSelectors(string xaml)
+    {
+        return StyleSelectorAttrRegex.Replace(xaml, m =>
+        {
+            string val = m.Groups["val"].Value;
+            if (!val.Contains('#')) return m.Value;
+            string quote = m.Groups["quote"].Value;
+            string[] parts = val.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                int tplIdx = part.IndexOf("/template/", StringComparison.OrdinalIgnoreCase);
+                if (tplIdx >= 0)
+                {
+                    string before = SelectorHashNameRegex.Replace(part[..tplIdx], "${prefix}[Name=${name}]");
+                    parts[i] = before + part[tplIdx..];
+                }
+                else
+                {
+                    parts[i] = SelectorHashNameRegex.Replace(part, "${prefix}[Name=${name}]");
+                }
+            }
+            return $"Selector={quote}{string.Join(",", parts)}{quote}";
+        });
     }
 
     public (bool Success, InstalledThemeInfo? Theme, string? ErrorMessage) InstallTheme(string sourcePath)

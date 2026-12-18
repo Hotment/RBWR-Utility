@@ -56,8 +56,8 @@ public static class TooltipCatalog
 
         // --- Navigation Tabs ---
         ["TabMonitor"] = new(
-            Title: "REACTOR & TCR MONITOR",
-            Description: "Main operational calculator for Unit 1 (APRM), Unit 2 (RTP), and Unit 2 Turbine Control Room (MSS & OCL)."
+            Title: "REACTOR, TCR & FWP MONITOR",
+            Description: "Main operational calculator for Unit 1 (APRM), Unit 2 (RTP), Unit 2 Turbine Control Room (MSS & OCL), and Unit 2 Feedwater Pump Bay (OCV & MCV)."
         ),
         ["TabSync"] = new(
             Title: "LIVE SERVER SYNC",
@@ -84,6 +84,10 @@ public static class TooltipCatalog
         ["Tcr"] = new(
             Title: "TURBINE CONTROL ROOM (TCR)",
             Description: "Switches to Unit 2 TCR view showing Main Steam Sealing (MSS %) and Oil Cooling (OCL %) setpoints alongside Steam Flow and Gross MWe."
+        ),
+        ["Fwp"] = new(
+            Title: "FEEDWATER PUMP BAY (FWP)",
+            Description: "Switches to Unit 2 FWP Bay view showing Oil Cooler Valve (OCV %) and Motor Coolant Valve (MCV %) setpoints for FWP 1 and FWP 2 alongside pump speeds and flow."
         ),
 
         // --- Monitor Inputs & Presets ---
@@ -128,6 +132,26 @@ public static class TooltipCatalog
         ["MainBannerTcr"] = new(
             Title: "MAIN STEAM SEALING (MSS) & OIL COOLING (OCL)",
             Description: "MSS: Negative = Supply Valve, Positive = Leak-Off Valve. OCL: Required difference (Cold Water - Hot Water %, e.g. -40% means Hot Water open to 40% and Cold Water at 0%)."
+        ),
+        ["MainBannerFwp"] = new(
+            Title: "FEEDWATER PUMP BAY LOAD",
+            Description: "Combined Unit 2 feedwater flow (kg/s) and total pump speed capacity (% out of 200% across both pumps). Turns gold near high load (>=170%) and red near max capacity (>195%)."
+        ),
+        ["FwpSplitMode"] = new(
+            Title: "FWP SPLIT MODE",
+            Description: "LEAD (default) runs FWP 1 up to 100% before adding FWP 2. 50/50 splits flow equally. AUTO uses live synced pump speeds (or preserves the active pump pattern on upcoming demand). MAN lets you set speeds manually or toggle one pump to AUTO to follow demand."
+        ),
+        ["FwpManualAutoToggle"] = new(
+            Title: "AUTO-ADJUST PUMP TO DEMAND",
+            Description: "Toggle AUTO on an individual pump in MAN mode so it automatically adjusts its speed to meet the remaining demand flow based on the other pump's manual speed."
+        ),
+        ["Fwp1Card"] = new(
+            Title: "FWP 1 COOLING VALVES",
+            Description: "Oil Cooler Valve (OCV %) and Motor Coolant Valve (MCV %) calculated from FWP 1 pump speed (%) and mass flow (kg/s)."
+        ),
+        ["Fwp2Card"] = new(
+            Title: "FWP 2 COOLING VALVES",
+            Description: "Oil Cooler Valve (OCV %) and Motor Coolant Valve (MCV %) calculated from FWP 2 pump speed (%) and mass flow (kg/s)."
         ),
         ["DetailedLoadReactor"] = new(
             Title: "GROSS GENERATOR LOAD",
@@ -180,6 +204,14 @@ public static class TooltipCatalog
         ["CompactSecondaryTcr"] = new(
             Title: "OCL & TURBINE HEALTH",
             Description: "Top: Oil Cooling difference (Cold Water - Hot Water %, e.g. -40% = Hot Water at 40%). Bottom: Live synced turbine health (%)."
+        ),
+        ["CompactPrimaryFwp"] = new(
+            Title: "FWP 1 — OCV & MCV",
+            Description: "Top: FWP 1 Oil Cooler (O) and Motor Coolant (M) valve percentages, or OFF. Bottom: Pump speed (%) and flow (kg/s)."
+        ),
+        ["CompactSecondaryFwp"] = new(
+            Title: "FWP 2 — OCV & MCV",
+            Description: "Top: FWP 2 Oil Cooler (O) and Motor Coolant (M) valve percentages, or OFF. Bottom: Pump speed (%) and flow (kg/s)."
         ),
 
         // --- Compact Sync Counter States ---

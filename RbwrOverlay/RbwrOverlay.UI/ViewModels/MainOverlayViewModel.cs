@@ -25,7 +25,7 @@ public enum HudTab
 
 public partial class MainOverlayViewModel : ViewModelBase, IDisposable
 {
-    public const string AppVersion = "2.3.2";
+    public const string AppVersion = "2.4.0";
     public string GlobalAppVersion => AppVersion;
     public string AppVersionText => $"RBWR Overlay v{AppVersion}";
     public string VersionText => $"RBWR Overlay v{AppVersion}";
@@ -57,10 +57,16 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private double? _pendingDemandValue;
     private bool _nextDemandSwitched;
     private bool _demandChangedWaitingHeartbeat;
+    private bool _isManualDemandOverride;
     private bool _zeroSecRefetchDone;
     private DateTime _lastServerPollTime = DateTime.MinValue;
     private bool _turbineAlertTriggered;
     private double? _liveTurbineHealth;
+    private double? _liveFwp1Speed;
+    private double? _liveFwp2Speed;
+    private double _lastCalculatedThermal;
+    private double _lastCalculatedFlow;
+    private FwpSplitMode _fwpSplitMode = FwpSplitMode.LeadLag;
     private readonly HashSet<int> _triggeredDemandNotifications = new();
     private double? _lastNotifiedNextDemand;
     private const long RbwrPlaceId = RobloxLogReader.RbwrPlaceId;
@@ -156,6 +162,119 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private bool _isTcrActive;
 
     [ObservableProperty]
+    private bool _isFwpActive;
+
+    [ObservableProperty]
+    private double _powerBarValue;
+
+    [ObservableProperty]
+    private double _powerBarMaximum = 120.0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactPrimaryDisplayBrush))]
+    private IBrush _compactPrimaryBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
+
+    public IBrush CompactPrimaryDisplayBrush => ThemeService.TryResolveBrush("El_CompactPrimaryValue_Foreground") ?? CompactPrimaryBrush;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactFlowDisplayBrush))]
+    private IBrush _compactFlowBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush CompactFlowDisplayBrush => ThemeService.TryResolveBrush("El_CompactFlowValue_Foreground") ?? CompactFlowBrush;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactLoadDisplayBrush))]
+    private IBrush _compactLoadBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
+
+    public IBrush CompactLoadDisplayBrush => ThemeService.TryResolveBrush("El_CompactLoadValue_Foreground") ?? CompactLoadBrush;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFwpAutoButtonActive))]
+    private bool _isFwpAutoMode;
+
+    [ObservableProperty]
+    private bool _isFwpEqualMode;
+
+    [ObservableProperty]
+    private bool _isFwpLeadLagMode = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFwpManualButtonActive))]
+    [NotifyPropertyChangedFor(nameof(IsFwp1ManualInputVisible))]
+    [NotifyPropertyChangedFor(nameof(IsFwp2ManualInputVisible))]
+    [NotifyPropertyChangedFor(nameof(IsFwp1SpeedTextVisible))]
+    [NotifyPropertyChangedFor(nameof(IsFwp2SpeedTextVisible))]
+    private bool _isFwpManualMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFwpAutoButtonActive))]
+    [NotifyPropertyChangedFor(nameof(IsFwpManualButtonActive))]
+    private bool _isFwpConfigMode;
+
+    public bool IsFwpAutoButtonActive => IsFwpAutoMode || IsFwpConfigMode;
+    public bool IsFwpManualButtonActive => IsFwpManualMode || IsFwpConfigMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFwp1ManualInputVisible))]
+    [NotifyPropertyChangedFor(nameof(IsFwp1SpeedTextVisible))]
+    private bool _isFwp1ManualAuto;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFwp2ManualInputVisible))]
+    [NotifyPropertyChangedFor(nameof(IsFwp2SpeedTextVisible))]
+    private bool _isFwp2ManualAuto;
+
+    public bool IsFwp1ManualInputVisible => IsFwpManualMode && !IsFwp1ManualAuto;
+    public bool IsFwp2ManualInputVisible => IsFwpManualMode && !IsFwp2ManualAuto;
+    public bool IsFwp1SpeedTextVisible => !IsFwp1ManualInputVisible;
+    public bool IsFwp2SpeedTextVisible => !IsFwp2ManualInputVisible;
+
+    [ObservableProperty]
+    private string _fwpSourceBadgeText = "CALC";
+
+    [ObservableProperty]
+    private string _fwp1SpeedInput = "50";
+
+    [ObservableProperty]
+    private string _fwp2SpeedInput = "50";
+
+    [ObservableProperty]
+    private string _fwp1SpeedText = "OFF";
+
+    [ObservableProperty]
+    private string _fwp2SpeedText = "OFF";
+
+    [ObservableProperty]
+    private string _fwp1FlowText = "OFF";
+
+    [ObservableProperty]
+    private string _fwp2FlowText = "OFF";
+
+    [ObservableProperty]
+    private string _fwp1OcvText = "OFF";
+
+    [ObservableProperty]
+    private double _fwp1OcvPercent;
+
+    [ObservableProperty]
+    private string _fwp1McvText = "OFF";
+
+    [ObservableProperty]
+    private double _fwp1McvPercent;
+
+    [ObservableProperty]
+    private string _fwp2OcvText = "OFF";
+
+    [ObservableProperty]
+    private double _fwp2OcvPercent;
+
+    [ObservableProperty]
+    private string _fwp2McvText = "OFF";
+
+    [ObservableProperty]
+    private double _fwp2McvPercent;
+
+    [ObservableProperty]
     private string _demandInput = "0";
 
     [ObservableProperty]
@@ -192,7 +311,14 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private double _detailedValveLeftPercent;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeaeratorValveTextBrush))]
+    [NotifyPropertyChangedFor(nameof(DeaeratorValveBarBrush))]
     private IBrush _detailedValveLeftBrush = ThemeService.ResolveBrush("NeonGreen", "#39ff14");
+
+    public IBrush DeaeratorValveTextBrush => ThemeService.TryResolveBrush("El_DeaeratorValveValue_Foreground") ?? DetailedValveLeftBrush;
+    public IBrush DeaeratorValveBarBrush => ThemeService.TryResolveBrush("El_DeaeratorValveBar_Foreground") ?? DetailedValveLeftBrush;
+    public IBrush TurbineValveTextBrush => ThemeService.TryResolveBrush("El_TurbineValveValue_Foreground") ?? ThemeService.ResolveBrush("NeonPurple", "#b026ff");
+    public IBrush TurbineValveBarBrush => ThemeService.TryResolveBrush("El_TurbineValveBar_Foreground") ?? ThemeService.ResolveBrush("NeonPurple", "#b026ff");
 
     [ObservableProperty]
     private TooltipItem? _detailedValveLeftTooltip;
@@ -217,14 +343,14 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(PowerBannerTextBrush))]
     private IBrush _mainPowerBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
 
-    public IBrush PowerBannerBorderBrush => ThemeService.TryResolveBrush("PowerBannerBorder") ?? MainPowerBrush;
-    public IBrush PowerBannerTextBrush => ThemeService.TryResolveBrush("PowerBannerText") ?? MainPowerBrush;
+    public IBrush PowerBannerBorderBrush => ThemeService.TryResolveBrush("El_PowerBanner_BorderBrush") ?? ThemeService.TryResolveBrush("PowerBannerBorder") ?? MainPowerBrush;
+    public IBrush PowerBannerTextBrush => ThemeService.TryResolveBrush("El_MainPowerReadout_Foreground") ?? ThemeService.TryResolveBrush("PowerBannerText") ?? MainPowerBrush;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PowerBannerBarBrush))]
     private IBrush _powerBarBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
 
-    public IBrush PowerBannerBarBrush => ThemeService.TryResolveBrush("PowerBannerBar") ?? PowerBarBrush;
+    public IBrush PowerBannerBarBrush => ThemeService.TryResolveBrush("El_MainPowerBar_Foreground") ?? ThemeService.TryResolveBrush("PowerBannerBar") ?? PowerBarBrush;
 
     [ObservableProperty]
     private string _compactRtpText = "0.0% APRM";
@@ -239,7 +365,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private string _compactSubLoadText = "Aux 61.32 MWe";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactSubLoadDisplayBrush))]
     private IBrush _compactSubLoadBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush CompactSubLoadDisplayBrush => ThemeService.TryResolveBrush("El_CompactSubLoadValue_Foreground") ?? CompactSubLoadBrush;
 
     [ObservableProperty]
     private string _detailedLoadLabelText = "GENERATOR LOAD";
@@ -254,7 +383,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private string _detailedBottomRightText = "Aux Usage: 61.32 MWe";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AuxUsageTextBrush))]
     private IBrush _detailedBottomRightBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush AuxUsageTextBrush => ThemeService.TryResolveBrush("El_AuxUsageText_Foreground") ?? DetailedBottomRightBrush;
 
     [ObservableProperty]
     private TooltipItem? _mainBannerTooltip;
@@ -370,7 +502,12 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private string _connectionStatusText = "UNSYNCED";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SyncBadgeBorderBrush))]
+    [NotifyPropertyChangedFor(nameof(SyncBadgeTextBrush))]
     private IBrush _connectionStatusBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush SyncBadgeBorderBrush => ThemeService.TryResolveBrush("El_SyncBadge_BorderBrush") ?? ConnectionStatusBrush;
+    public IBrush SyncBadgeTextBrush => ThemeService.TryResolveBrush("El_SyncBadgeText_Foreground") ?? ThemeService.TryResolveBrush("El_SyncBadge_Foreground") ?? ConnectionStatusBrush;
 
     [ObservableProperty]
     private string _heartbeatAgeText = "No Server Connected";
@@ -409,13 +546,19 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private bool _hasSyncIssue = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactCounterDisplayBrush))]
     private IBrush _compactCounterBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush CompactCounterDisplayBrush => ThemeService.TryResolveBrush("El_CompactCounterText_Foreground") ?? ThemeService.TryResolveBrush("El_CompactCounterButton_Foreground") ?? CompactCounterBrush;
 
     [ObservableProperty]
     private IBrush _compactErrorIndicatorBrush = ThemeService.ResolveBrush("NeonGold", "#ffaa00");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DtlTextBrush))]
     private IBrush _serverDtlBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
+    public IBrush DtlTextBrush => ThemeService.TryResolveBrush("El_DtlText_Foreground") ?? ServerDtlBrush;
 
     [ObservableProperty]
     private double _demandTimeLeftSeconds;
@@ -500,7 +643,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private string _tooltipsStatusText = "ENABLED";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TooltipsButtonDisplayBrush))]
     private IBrush _tooltipsStatusBrush = ThemeService.ResolveBrush("NeonGreen", "#39ff14");
+
+    public IBrush TooltipsButtonDisplayBrush => ThemeService.TryResolveBrush("El_TooltipsToggleButton_Foreground") ?? TooltipsStatusBrush;
 
     [ObservableProperty]
     private bool _autoSyncOnJoin = true;
@@ -591,12 +737,29 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         _processMonitor = processMonitor ?? ProcessMonitorFactory.Create(_logger);
         _themeService = themeService ?? new ThemeService(_logger);
 
+        int initialUnit = _settings.SelectedUnit is >= 1 and <= 4 ? _settings.SelectedUnit : 1;
+        _settings.SelectedUnit = initialUnit;
+
         _calc = new Calculator(_settings.Usage)
         {
-            SelectedUnit = _settings.SelectedUnit
+            SelectedUnit = initialUnit
         };
 
-        _selectedUnit = _settings.SelectedUnit;
+        _selectedUnit = initialUnit;
+        if (!Enum.TryParse<FwpSplitMode>(_settings.FwpSplitMode, ignoreCase: true, out _fwpSplitMode))
+        {
+            _fwpSplitMode = FwpSplitMode.LeadLag;
+            _settings.FwpSplitMode = nameof(FwpSplitMode.LeadLag);
+        }
+        _isFwpAutoMode = _fwpSplitMode == FwpSplitMode.Auto;
+        _isFwpEqualMode = _fwpSplitMode == FwpSplitMode.Equal;
+        _isFwpLeadLagMode = _fwpSplitMode == FwpSplitMode.LeadLag;
+        _isFwpManualMode = _fwpSplitMode == FwpSplitMode.Manual;
+        _isFwpConfigMode = _fwpSplitMode == FwpSplitMode.Config;
+        _isFwp1ManualAuto = _settings.ManualFwp1Auto && !_settings.ManualFwp2Auto;
+        _isFwp2ManualAuto = _settings.ManualFwp2Auto;
+        _fwp1SpeedInput = Math.Clamp(_settings.ManualFwp1Speed, 0.0, 100.0).ToString("0.#", CultureInfo.InvariantCulture);
+        _fwp2SpeedInput = Math.Clamp(_settings.ManualFwp2Speed, 0.0, 100.0).ToString("0.#", CultureInfo.InvariantCulture);
         _isCompact = _settings.IsCompact;
         _isTopmost = _settings.IsTopmost;
         _topmostOnRoblox = _settings.TopmostOnRoblox;
@@ -679,6 +842,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out double dem))
         {
             _demandChangedWaitingHeartbeat = true;
+            _isManualDemandOverride = true;
             _pendingDemandValue = dem;
             UpdateCalculationsFromDemand(dem);
         }
@@ -690,6 +854,28 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out double rtp))
         {
             UpdateCalculationsFromRtp(rtp);
+        }
+    }
+
+    partial void OnFwp1SpeedInputChanged(string value)
+    {
+        if (_isUpdatingFields) return;
+        if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out double spd))
+        {
+            _settings.ManualFwp1Speed = Math.Clamp(spd, 0.0, 100.0);
+            _settingsService.SaveSettings(_settings);
+            UpdateFwpReadouts();
+        }
+    }
+
+    partial void OnFwp2SpeedInputChanged(string value)
+    {
+        if (_isUpdatingFields) return;
+        if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out double spd))
+        {
+            _settings.ManualFwp2Speed = Math.Clamp(spd, 0.0, 100.0);
+            _settingsService.SaveSettings(_settings);
+            UpdateFwpReadouts();
         }
     }
 
@@ -764,7 +950,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private void RenderOutputs(double thermal, double flow, double genLoad)
     {
         IsError = false;
+        _lastCalculatedThermal = thermal;
+        _lastCalculatedFlow = flow;
         bool isTcr = _calc.SelectedUnit == 3;
+        bool isFwp = _calc.SelectedUnit == 4;
         UnitSuffix = _calc.SelectedUnit == 1 ? "APRM" : "RTP";
 
         double mss = _calc.CalcMss(thermal);
@@ -782,6 +971,19 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         TurbineControlValvePercent = tcvValve;
         TurbineControlValveText = $"{tcvValve:F1}%";
         CompactFlowText = $"[{Math.Round(flow):F0} kg/s]";
+
+        ThermalPowerPercent = Math.Clamp(thermal, 0.0, 120.0);
+
+        if (isFwp)
+        {
+            DetailedLoadLabelText = "GENERATOR LOAD";
+            DetailedLoadValueText = $"{genLoad:F2} MWe";
+            DetailedFlowLabelText = "FEEDWATER FLOW";
+            UpdateTcrTurbineHealthReadouts();
+            UpdateFwpReadouts();
+            UpdateRecircIndicator();
+            return;
+        }
 
         if (isTcr)
         {
@@ -807,7 +1009,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
 
         UpdateTcrTurbineHealthReadouts();
 
-        ThermalPowerPercent = Math.Clamp(thermal, 0.0, 120.0);
+        PowerBarMaximum = 120.0;
+        PowerBarValue = ThermalPowerPercent;
+        CompactFlowBrush = ThemeService.ResolveBrush("TextMuted", "#73839c");
+        CompactLoadBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
 
         const double limit = 108.0;
         if (thermal > limit)
@@ -832,6 +1037,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             PowerBarBrush = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
         }
 
+        CompactPrimaryBrush = MainPowerBrush;
+        UpdateFwpReadouts();
         UpdateRecircIndicator();
     }
 
@@ -839,6 +1046,10 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     {
         IsError = true;
         bool isTcr = _calc.SelectedUnit == 3;
+        bool isFwp = _calc.SelectedUnit == 4;
+        var red = ThemeService.ResolveBrush("NeonRed", "#ff003c");
+        var muted = ThemeService.ResolveBrush("TextMuted", "#73839c");
+
         GeneratorLoadText = "ERROR";
         FeedwaterFlowText = "ERROR";
         AuxUsageText = "---";
@@ -852,17 +1063,32 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         MainStatusSubText = "VALUE OUT OF RANGE";
         CompactRtpText = "ERR";
         CompactFlowText = "[---]";
+        CompactFlowBrush = muted;
         CompactLoadText = "ERROR";
+        CompactLoadBrush = red;
         DetailedLoadValueText = "ERROR";
-        DetailedBottomRightText = "Aux Usage: ---";
+        DetailedBottomRightText = isFwp ? "RTP: ---" : "Aux Usage: ---";
         if (!isTcr)
         {
-            CompactSubLoadText = "Aux ---";
+            CompactSubLoadText = isFwp ? "--" : "Aux ---";
+            CompactSubLoadBrush = muted;
         }
+        Fwp1SpeedText = "ERR";
+        Fwp2SpeedText = "ERR";
+        Fwp1OcvText = "ERR";
+        Fwp1McvText = "ERR";
+        Fwp2OcvText = "ERR";
+        Fwp2McvText = "ERR";
+        Fwp1OcvPercent = 0;
+        Fwp1McvPercent = 0;
+        Fwp2OcvPercent = 0;
+        Fwp2McvPercent = 0;
         UpdateTcrTurbineHealthReadouts();
         ThermalPowerPercent = 0;
-        MainPowerBrush = ThemeService.ResolveBrush("NeonRed", "#ff003c");
-        PowerBarBrush = ThemeService.ResolveBrush("NeonRed", "#ff003c");
+        PowerBarValue = 0;
+        MainPowerBrush = red;
+        PowerBarBrush = red;
+        CompactPrimaryBrush = red;
         UpdateRecircIndicator();
     }
 
@@ -907,11 +1133,12 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         else if (parameter is string s)
         {
             if (s.Equals("TCR", StringComparison.OrdinalIgnoreCase)) unit = 3;
+            else if (s.Equals("FWP", StringComparison.OrdinalIgnoreCase)) unit = 4;
             else if (int.TryParse(s, out int parsed)) unit = parsed;
         }
         else if (parameter is double d) unit = (int)d;
 
-        if (unit != 1 && unit != 2 && unit != 3) return;
+        if (unit is < 1 or > 4) return;
         SelectedUnit = unit;
         _calc.SelectedUnit = unit;
         _settings.SelectedUnit = unit;
@@ -931,6 +1158,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                     _lastSyncedDemand = targetDem.Value;
                     double cVal = Math.Max(0, targetDem.Value);
                     DemandInput = ((int)Math.Round(cVal)).ToString(CultureInfo.InvariantCulture);
+                    _isManualDemandOverride = false;
                     UpdateCalculationsFromDemand(cVal);
                 }
             }
@@ -944,6 +1172,52 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         }
 
         _settingsService.SaveSettings(_settings);
+    }
+
+    [RelayCommand]
+    public void SelectFwpSplitMode(string? modeName)
+    {
+        if (string.IsNullOrWhiteSpace(modeName)) return;
+        if (!Enum.TryParse<FwpSplitMode>(modeName.Trim(), ignoreCase: true, out var parsed)
+            || parsed == FwpSplitMode.Config)
+        {
+            return;
+        }
+
+        _fwpSplitMode = parsed;
+        IsFwpAutoMode = _fwpSplitMode == FwpSplitMode.Auto;
+        IsFwpEqualMode = _fwpSplitMode == FwpSplitMode.Equal;
+        IsFwpLeadLagMode = _fwpSplitMode == FwpSplitMode.LeadLag;
+        IsFwpManualMode = _fwpSplitMode == FwpSplitMode.Manual;
+        IsFwpConfigMode = false;
+
+        _settings.FwpSplitMode = _fwpSplitMode.ToString();
+        _settingsService.SaveSettings(_settings);
+        UpdateFwpReadouts();
+    }
+
+    [RelayCommand]
+    public void ToggleFwp1ManualAuto()
+    {
+        bool next = !IsFwp1ManualAuto;
+        IsFwp1ManualAuto = next;
+        if (next) IsFwp2ManualAuto = false;
+        _settings.ManualFwp1Auto = IsFwp1ManualAuto;
+        _settings.ManualFwp2Auto = IsFwp2ManualAuto;
+        _settingsService.SaveSettings(_settings);
+        UpdateFwpReadouts();
+    }
+
+    [RelayCommand]
+    public void ToggleFwp2ManualAuto()
+    {
+        bool next = !IsFwp2ManualAuto;
+        IsFwp2ManualAuto = next;
+        if (next) IsFwp1ManualAuto = false;
+        _settings.ManualFwp1Auto = IsFwp1ManualAuto;
+        _settings.ManualFwp2Auto = IsFwp2ManualAuto;
+        _settingsService.SaveSettings(_settings);
+        UpdateFwpReadouts();
     }
 
     [RelayCommand]
@@ -1142,7 +1416,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                         }
                         else
                         {
-                            _activeServer = null;
+                            ClearLiveServerState();
                             IsSynced = false;
                             IsSyncError = true;
                             HasSyncIssue = true;
@@ -1154,7 +1428,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                     }
                     else
                     {
-                        _activeServer = null;
+                        ClearLiveServerState();
                         IsSynced = false;
                         IsSyncError = true;
                         HasSyncIssue = true;
@@ -1166,7 +1440,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                 }
                 else
                 {
-                    _activeServer = null;
+                    ClearLiveServerState();
                     IsSynced = false;
                     IsSyncError = true;
                     HasSyncIssue = true;
@@ -1178,7 +1452,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             }
             else
             {
-                _activeServer = null;
+                ClearLiveServerState();
                 IsSynced = false;
                 IsSyncError = true;
                 HasSyncIssue = true;
@@ -1229,7 +1503,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             _logger.Warning($"Error during server connection sync: {ex.Message}");
-            _activeServer = null;
+            ClearLiveServerState();
             IsSynced = false;
             IsSyncError = true;
             HasSyncIssue = true;
@@ -1242,6 +1516,14 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         {
             _connectLock.Release();
         }
+    }
+
+    private void ClearLiveServerState()
+    {
+        _activeServer = null;
+        _liveFwp1Speed = null;
+        _liveFwp2Speed = null;
+        UpdateFwpReadouts();
     }
 
     private void ApplyServerRecircContext(UnitState? uState, bool useNextEstimate)
@@ -1310,6 +1592,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                 _lastSyncedDemand = curDem.Value;
                 double calcVal = Math.Max(0.0, Math.Round(curDem.Value));
                 DemandInput = ((int)calcVal).ToString(CultureInfo.InvariantCulture);
+                _demandChangedWaitingHeartbeat = false;
+                _isManualDemandOverride = false;
                 UpdateCalculationsFromDemand(calcVal);
             }
         }
@@ -1322,6 +1606,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
                     _lastSyncedDemand = curDem.Value;
                     double calcVal = Math.Max(0.0, Math.Round(curDem.Value));
                     DemandInput = ((int)calcVal).ToString(CultureInfo.InvariantCulture);
+                    _demandChangedWaitingHeartbeat = false;
+                    _isManualDemandOverride = false;
                     UpdateCalculationsFromDemand(calcVal);
                 }
             }
@@ -1345,6 +1631,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
 
         double? tHealth = server.Unit2?.TurbineHealth ?? server.Unit1?.TurbineHealth;
         _liveTurbineHealth = tHealth;
+        _liveFwp1Speed = server.Unit2?.Fwp1Speed;
+        _liveFwp2Speed = server.Unit2?.Fwp2Speed;
         if (tHealth.HasValue)
         {
             TurbineHealthValue = Math.Clamp(tHealth.Value, 0.0, 100.0);
@@ -1374,6 +1662,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         }
 
         UpdateTcrTurbineHealthReadouts();
+        UpdateFwpReadouts();
 
         TickDtlCountdown();
         SetSyncStatus(syncStatus ?? "Server Synced Successfully", "#39ff14");
@@ -1526,7 +1815,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        string unit = SelectedUnit switch { 1 => "Unit 1", 2 => "Unit 2", _ => "Unit 2 TCR" };
+        string unit = SelectedUnit switch { 1 => "Unit 1", 2 => "Unit 2", 3 => "Unit 2 TCR", _ => "Unit 2 FWP" };
         string prefix = _activeServer != null ? "Calculating" : "RBWR";
         string details = IsError ? $"{prefix} | {unit}" : $"{prefix} | {unit} | {MainStatusPowerText}";
 
@@ -1623,6 +1912,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         {
             if (!dem.HasValue) return compact ? "--" : "--- MWe";
             double v = dem.Value;
+            if (v == -5) return "Fire Drill";
             if (v == -4) return "Evac";
             if (v == -3) return "RST";
             if (v == -2) return "LOOP";
@@ -2139,6 +2429,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             string formattedNext = nextDem.HasValue
                 ? (nextDem.Value switch
                 {
+                    -5 => "Fire Drill",
                     -4 => "Evac",
                     -3 => "RST",
                     -2 => "LOOP",
@@ -2184,17 +2475,146 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         IsUnit1Active = SelectedUnit == 1;
         IsUnit2Active = SelectedUnit == 2;
         IsTcrActive = SelectedUnit == 3;
+        IsFwpActive = SelectedUnit == 4;
         UnitSuffix = SelectedUnit == 1 ? "APRM" : "RTP";
 
         bool isTcr = SelectedUnit == 3;
-        MainBannerTooltip = TooltipCatalog.Get(isTcr ? "MainBannerTcr" : "MainBannerReactor");
+        bool isFwp = SelectedUnit == 4;
+        MainBannerTooltip = TooltipCatalog.Get(isFwp ? "MainBannerFwp" : isTcr ? "MainBannerTcr" : "MainBannerReactor");
         DetailedLoadTooltip = TooltipCatalog.Get("DetailedLoadReactor");
         DetailedFlowTooltip = TooltipCatalog.Get(isTcr ? "DetailedFlowTcr" : "DetailedFlowReactor");
         DetailedValveLeftTooltip = TooltipCatalog.Get(isTcr ? "DetailedBottomTcr" : "DeaeratorInletValve");
         DetailedBottomRightTooltip = TooltipCatalog.Get("DetailedBottomReactor");
-        CompactPrimaryTooltip = TooltipCatalog.Get(isTcr ? "CompactPrimaryTcr" : "CompactPrimaryReactor");
-        CompactSecondaryTooltip = TooltipCatalog.Get(isTcr ? "CompactSecondaryTcr" : "CompactSecondaryReactor");
+        CompactPrimaryTooltip = TooltipCatalog.Get(isFwp ? "CompactPrimaryFwp" : isTcr ? "CompactPrimaryTcr" : "CompactPrimaryReactor");
+        CompactSecondaryTooltip = TooltipCatalog.Get(isFwp ? "CompactSecondaryFwp" : isTcr ? "CompactSecondaryTcr" : "CompactSecondaryReactor");
         UpdateTcrTurbineHealthReadouts();
+        UpdateFwpReadouts();
+    }
+
+    private void UpdateFwpReadouts()
+    {
+        var muted = ThemeService.ResolveBrush("TextMuted", "#73839c");
+        var gold = ThemeService.ResolveBrush("NeonGold", "#ffaa00");
+        var red = ThemeService.ResolveBrush("NeonRed", "#ff003c");
+        var cyan = ThemeService.ResolveBrush("NeonCyan", "#00f0ff");
+
+        bool useLiveDirect = _activeServer != null && !_nextDemandSwitched && !_isManualDemandOverride;
+        var (p1, p2, usedLive) = Calculator.ResolveFwpSplit(
+            _lastCalculatedFlow,
+            _fwpSplitMode,
+            _liveFwp1Speed,
+            _liveFwp2Speed,
+            useLiveDirect,
+            _settings.ManualFwp1Speed,
+            _settings.ManualFwp2Speed,
+            IsFwp1ManualAuto,
+            IsFwp2ManualAuto);
+
+        double ocv1 = _calc.CalcOcv(p1);
+        double mcv1 = _calc.CalcMcv(p1);
+        double ocv2 = _calc.CalcOcv(p2);
+        double mcv2 = _calc.CalcMcv(p2);
+
+        bool p1Running = p1 > 0.1;
+        bool p2Running = p2 > 0.1;
+
+        FwpSourceBadgeText = _fwpSplitMode == FwpSplitMode.Manual
+            ? ((IsFwp1ManualAuto || IsFwp2ManualAuto) ? "MAN+AUTO" : "MANUAL")
+            : (usedLive ? "LIVE" : "CALC");
+
+        Fwp1SpeedText = p1Running ? $"{p1:F1}%" : "OFF";
+        Fwp2SpeedText = p2Running ? $"{p2:F1}%" : "OFF";
+        Fwp1FlowText = p1Running ? $"{p1 * 10.0:F0} kg/s" : "OFF";
+        Fwp2FlowText = p2Running ? $"{p2 * 10.0:F0} kg/s" : "OFF";
+
+        Fwp1OcvText = p1Running ? $"{ocv1:F1}%" : "OFF";
+        Fwp1OcvPercent = p1Running ? ocv1 : 0.0;
+        Fwp1McvText = p1Running ? $"{mcv1:F1}%" : "OFF";
+        Fwp1McvPercent = p1Running ? mcv1 : 0.0;
+
+        Fwp2OcvText = p2Running ? $"{ocv2:F1}%" : "OFF";
+        Fwp2OcvPercent = p2Running ? ocv2 : 0.0;
+        Fwp2McvText = p2Running ? $"{mcv2:F1}%" : "OFF";
+        Fwp2McvPercent = p2Running ? mcv2 : 0.0;
+
+        if (_calc.SelectedUnit != 4 || IsError)
+        {
+            return;
+        }
+
+        double totalSpeed = p1 + p2;
+        double displayFlow = _fwpSplitMode == FwpSplitMode.Manual || usedLive
+            ? totalSpeed * 10.0
+            : _lastCalculatedFlow;
+
+        MainStatusPowerText = $"{displayFlow:F0} kg/s ({totalSpeed:F0}%)";
+        PowerBarMaximum = 200.0;
+        PowerBarValue = Math.Clamp(totalSpeed, 0.0, 200.0);
+
+        if (totalSpeed > 195.0)
+        {
+            IsOverpowerRisk = true;
+            MainStatusSubText = "FWP CAPACITY NEAR MAX (>195%)";
+            MainPowerBrush = red;
+            PowerBarBrush = red;
+        }
+        else if (totalSpeed >= 170.0)
+        {
+            IsOverpowerRisk = false;
+            MainStatusSubText = "HIGH FWP BAY LOAD";
+            MainPowerBrush = gold;
+            PowerBarBrush = gold;
+        }
+        else
+        {
+            IsOverpowerRisk = false;
+            string modeLabel = _fwpSplitMode switch
+            {
+                FwpSplitMode.Equal => "EQUAL 50/50",
+                FwpSplitMode.LeadLag => "LEAD-LAG",
+                FwpSplitMode.Config => string.Empty,
+                FwpSplitMode.Manual => IsFwp2ManualAuto
+                    ? "MANUAL (FWP 2 AUTO)"
+                    : IsFwp1ManualAuto
+                        ? "MANUAL (FWP 1 AUTO)"
+                        : "MANUAL SPLIT",
+                _ => usedLive ? "LIVE SYNC" : "AUTO SPLIT"
+            };
+            MainStatusSubText = string.IsNullOrEmpty(modeLabel)
+                ? "FWP BAY COOLING"
+                : $"FWP BAY COOLING • {modeLabel}";
+            MainPowerBrush = cyan;
+            PowerBarBrush = cyan;
+        }
+
+        DetailedBottomRightText = $"RTP: {_lastCalculatedThermal:F1}% | Flow: {_lastCalculatedFlow:F0} kg/s";
+        DetailedBottomRightBrush = muted;
+
+        CompactRtpText = p1Running ? $"P1 O{Math.Round(ocv1):F0} M{Math.Round(mcv1):F0}" : "P1 OFF";
+        CompactPrimaryBrush = p1Running ? cyan : muted;
+        CompactFlowText = p1Running ? $"{p1:F0}% [{p1 * 10.0:F0}]" : "--";
+        CompactFlowBrush = muted;
+
+        CompactLoadText = p2Running ? $"P2 O{Math.Round(ocv2):F0} M{Math.Round(mcv2):F0}" : "P2 OFF";
+        CompactLoadBrush = p2Running ? cyan : muted;
+        CompactSubLoadText = p2Running ? $"{p2:F0}% [{p2 * 10.0:F0}]" : "--";
+        CompactSubLoadBrush = muted;
+
+        string splitName = _fwpSplitMode == FwpSplitMode.Manual
+            ? (IsFwp2ManualAuto ? "MANUAL (FWP 2 AUTO)" : IsFwp1ManualAuto ? "MANUAL (FWP 1 AUTO)" : "MANUAL")
+            : _fwpSplitMode == FwpSplitMode.Config
+                ? "AUTO"
+                : _fwpSplitMode.ToString().ToUpperInvariant();
+        CompactPrimaryTooltip = TooltipCatalog.Custom(
+            "FWP 1 — OCV & MCV",
+            p1Running
+                ? $"Speed: {p1:F1}% ({p1 * 10.0:F0} kg/s) | OCV: {ocv1:F1}% | MCV: {mcv1:F1}% | Mode: {splitName}"
+                : $"Pump OFF (0%) | Mode: {splitName}");
+        CompactSecondaryTooltip = TooltipCatalog.Custom(
+            "FWP 2 — OCV & MCV",
+            p2Running
+                ? $"Speed: {p2:F1}% ({p2 * 10.0:F0} kg/s) | OCV: {ocv2:F1}% | MCV: {mcv2:F1}% | Mode: {splitName}"
+                : $"Pump OFF (0%) | Mode: {splitName}");
     }
 
     private void UpdateTcrTurbineHealthReadouts()
@@ -2404,6 +2824,20 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(PowerBannerBorderBrush));
         OnPropertyChanged(nameof(PowerBannerTextBrush));
         OnPropertyChanged(nameof(PowerBannerBarBrush));
+        OnPropertyChanged(nameof(SyncBadgeBorderBrush));
+        OnPropertyChanged(nameof(SyncBadgeTextBrush));
+        OnPropertyChanged(nameof(DeaeratorValveTextBrush));
+        OnPropertyChanged(nameof(DeaeratorValveBarBrush));
+        OnPropertyChanged(nameof(TurbineValveTextBrush));
+        OnPropertyChanged(nameof(TurbineValveBarBrush));
+        OnPropertyChanged(nameof(DtlTextBrush));
+        OnPropertyChanged(nameof(AuxUsageTextBrush));
+        OnPropertyChanged(nameof(CompactPrimaryDisplayBrush));
+        OnPropertyChanged(nameof(CompactFlowDisplayBrush));
+        OnPropertyChanged(nameof(CompactLoadDisplayBrush));
+        OnPropertyChanged(nameof(CompactSubLoadDisplayBrush));
+        OnPropertyChanged(nameof(CompactCounterDisplayBrush));
+        OnPropertyChanged(nameof(TooltipsButtonDisplayBrush));
 
         ConnectionStatusBrush = ConnectionStatusText switch
         {
@@ -2416,6 +2850,13 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             ? (_liveTurbineHealth.Value > _settings.TurbineHealthThreshold ? green : red)
             : muted;
         UpdateTcrTurbineHealthReadouts();
+        if (SelectedUnit != 4)
+        {
+            CompactPrimaryBrush = MainPowerBrush;
+            CompactFlowBrush = muted;
+            CompactLoadBrush = IsError ? red : cyan;
+        }
+        UpdateFwpReadouts();
         SyncStatusBrush = ThemeService.ResolveBrushForHex(_lastSyncStatusHex);
 
         if (!string.IsNullOrWhiteSpace(FeedbackStatusMessage))

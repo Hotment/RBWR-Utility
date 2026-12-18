@@ -8,35 +8,6 @@
              x:CompileBindings="True">
 
     <UserControl.Styles>
-        <Style Selector="TextBlock.cyber-head">
-            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="10" />
-            <Setter Property="LetterSpacing" Value="0.8" />
-        </Style>
-
-        <Style Selector="TextBox.cyber-search">
-            <Setter Property="Background" Value="{DynamicResource CyberCardBg}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextLight}" />
-            <Setter Property="CaretBrush" Value="{DynamicResource NeonCyan}" />
-            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMuted}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CyberBorder}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Padding" Value="10,6" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBox.cyber-search:focus /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="#101828" />
-            <Setter Property="BorderBrush" Value="{DynamicResource NeonCyan}" />
-        </Style>
-        <Style Selector="TextBox.cyber-search:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="BorderBrush" Value="#2c3c5d" />
-        </Style>
-
         <Style Selector="Slider.cyber-slider">
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -66,40 +37,34 @@
         <Style Selector="ScrollBar:vertical /template/ Thumb:pressed">
             <Setter Property="Background" Value="{DynamicResource NeonCyan}" />
         </Style>
-
-        <Style Selector="Border.cyber-data-row:pointerover">
-            <Setter Property="BorderBrush" Value="#2c3d5e" />
-            <Setter Property="Background" Value="#131b2e" />
-        </Style>
     </UserControl.Styles>
 
     <Border Name="RootBorder"
-            Classes="overlay-shell popup-shell">
+            Classes="overlay-shell popup-shell tablet-shell">
         <Grid RowDefinitions="Auto,Auto,Auto,*">
 
-            <Border Grid.Row="0"
-                    Classes="hud-header"
+            <Border x:Name="TabletHeaderBar"
+                    Grid.Row="0"
+                    Classes="hud-header tablet-header"
                     CornerRadius="{Binding #RootBorder.CornerRadius, Converter={x:Static conv:CornerRadiusEdgeConverter.TopOnly}}"
-                    Padding="12,8"
-                    BorderBrush="{DynamicResource CyberBorder}"
-                    BorderThickness="0,0,0,1">
+                    Padding="12,8">
                     <Grid ColumnDefinitions="*,Auto,*">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left"
                                     VerticalAlignment="Center">
-                            <Button Classes="cyber-header-btn" Content="{Binding PinLabel}" Command="{Binding TogglePinCommand}"
+                            <Button x:Name="TabletPinButton" Classes="cyber-header-btn" Content="{Binding PinLabel}" Command="{Binding TogglePinCommand}"
                                     Padding="8,3" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                     IsHitTestVisible="False">
                             <PathIcon Foreground="{DynamicResource NeonCyan}" Width="16" Height="16"
                                       Data="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
-                            <TextBlock Text="RBWR TABLET" Foreground="{DynamicResource NeonCyan}" FontWeight="Bold"
+                            <TextBlock x:Name="TabletTitle" Classes="accent-cyan" Text="RBWR TABLET" FontWeight="Bold"
                                        FontSize="14" LetterSpacing="1" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
-                            <Button Classes="cyber-header-btn" Content="—" Click="OnMinimize" />
-                            <Button Classes="cyber-close-btn" Content="X" Click="OnClose" />
+                            <Button x:Name="TabletMinButton" Classes="cyber-header-btn" Content="—" Click="OnMinimize" />
+                            <Button x:Name="TabletCloseButton" Classes="cyber-close-btn" Content="X" Click="OnClose" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -109,17 +74,17 @@
                         Classes="hud-card nav-bar"
                         Margin="12,10,12,0">
                     <Grid ColumnDefinitions="*,*,*,*">
-                        <Button Grid.Column="0" Classes="cyber-nav" Content="UNIT 01" Classes.active="{Binding IsU1}"
+                        <Button x:Name="TabletNavU1" Grid.Column="0" Classes="cyber-nav" Content="UNIT 01" Classes.active="{Binding IsU1}"
                                 Command="{Binding SwitchTabCommand}" CommandParameter="u1"
                                 CornerRadius="{Binding #TabletNavBar.CornerRadius, Converter={x:Static conv:CornerRadiusEdgeConverter.LeftOnly}}"
                                 HorizontalAlignment="Stretch" Padding="0,7" FontSize="11" />
-                        <Button Grid.Column="1" Classes="cyber-nav" Content="UNIT 02" Classes.active="{Binding IsU2}"
+                        <Button x:Name="TabletNavU2" Grid.Column="1" Classes="cyber-nav" Content="UNIT 02" Classes.active="{Binding IsU2}"
                                 Command="{Binding SwitchTabCommand}" CommandParameter="u2"
                                 HorizontalAlignment="Stretch" Padding="0,7" FontSize="11" />
-                        <Button Grid.Column="2" Classes="cyber-nav" Content="MISC" Classes.active="{Binding IsMisc}"
+                        <Button x:Name="TabletNavMisc" Grid.Column="2" Classes="cyber-nav" Content="MISC" Classes.active="{Binding IsMisc}"
                                 Command="{Binding SwitchTabCommand}" CommandParameter="misc"
                                 HorizontalAlignment="Stretch" Padding="0,7" FontSize="11" />
-                        <Button Grid.Column="3" Classes="cyber-nav" Content="CONFIG" Classes.active="{Binding IsConfig}"
+                        <Button x:Name="TabletNavConfig" Grid.Column="3" Classes="cyber-nav" Content="CONFIG" Classes.active="{Binding IsConfig}"
                                 Command="{Binding SwitchTabCommand}" CommandParameter="config"
                                 CornerRadius="{Binding #TabletNavBar.CornerRadius, Converter={x:Static conv:CornerRadiusEdgeConverter.RightOnly}}"
                                 HorizontalAlignment="Stretch" Padding="0,7" FontSize="11" />
@@ -127,7 +92,7 @@
                 </Border>
 
                 <Border Grid.Row="2" Margin="12,8,12,0" IsVisible="{Binding IsDataTab}">
-                    <TextBox Classes="cyber-search" Text="{Binding SearchText}" PlaceholderText="Search parameters..." />
+                    <TextBox x:Name="TabletSearchBox" Classes="cyber-search" Text="{Binding SearchText}" PlaceholderText="Search parameters..." />
                 </Border>
 
                 <Grid Grid.Row="3" Margin="0,8,0,0">

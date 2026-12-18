@@ -99,12 +99,24 @@ public class ViewModelTests
         Assert.False(vm.IsUnit1Active);
         Assert.False(vm.IsUnit2Active);
         Assert.True(vm.IsTcrActive);
+        Assert.False(vm.IsFwpActive);
         Assert.Equal("RTP", vm.UnitSuffix);
+
+        vm.SelectUnit("4");
+        Assert.False(vm.IsUnit1Active);
+        Assert.False(vm.IsUnit2Active);
+        Assert.False(vm.IsTcrActive);
+        Assert.True(vm.IsFwpActive);
+        Assert.Equal("RTP", vm.UnitSuffix);
+
+        vm.SelectUnit("FWP");
+        Assert.True(vm.IsFwpActive);
 
         vm.SelectUnit(1);
         Assert.True(vm.IsUnit1Active);
         Assert.False(vm.IsUnit2Active);
         Assert.False(vm.IsTcrActive);
+        Assert.False(vm.IsFwpActive);
         Assert.Equal("APRM", vm.UnitSuffix);
     }
 
@@ -163,6 +175,158 @@ public class ViewModelTests
         Assert.StartsWith("-", vm.MainStatusPowerText);
         Assert.Equal("Turb 84.7%", vm.CompactSubLoadText);
         Assert.Equal("84.7%", vm.DetailedValveLeftValueText);
+    }
+
+    [Fact]
+    public void TestFwpSectionDisplaysOcvMcvLeadDefaultAndManualAutoToggle()
+    {
+        var vm = CreateTestVm();
+        vm.SelectUnit("FWP");
+        Assert.True(vm.IsFwpActive);
+        Assert.Equal(200.0, vm.PowerBarMaximum);
+
+        // Default mode is LEAD (LeadLag)
+        Assert.True(vm.IsFwpLeadLagMode);
+        Assert.False(vm.IsFwpAutoMode);
+        vm.SetPresetDemand("1000");
+        Assert.Equal("CALC", vm.FwpSourceBadgeText);
+        Assert.Equal("100.0%", vm.Fwp1SpeedText);
+        Assert.Equal("1000 kg/s", vm.Fwp1FlowText);
+        Assert.Equal("P1 O73 M78", vm.CompactRtpText);
+        Assert.Equal("100% [1000]", vm.CompactFlowText);
+        Assert.StartsWith("P2 O", vm.CompactLoadText);
+        Assert.EndsWith("]", vm.CompactSubLoadText);
+
+        // Equal 50/50 split at 1000 MW (~1362 kg/s -> ~68.1% per pump)
+        vm.SelectFwpSplitMode("Equal");
+        Assert.True(vm.IsFwpEqualMode);
+        Assert.InRange(vm.Fwp1OcvPercent, 45.0, 50.0);
+        Assert.InRange(vm.Fwp1McvPercent, 51.0, 56.0);
+
+        // Manual independent speeds
+        vm.SelectFwpSplitMode("Manual");
+        Assert.True(vm.IsFwpManualMode);
+        Assert.True(vm.IsFwp1ManualInputVisible);
+        Assert.True(vm.IsFwp2ManualInputVisible);
+        Assert.Equal("MANUAL", vm.FwpSourceBadgeText);
+        vm.Fwp1SpeedInput = "70";
+        vm.Fwp2SpeedInput = "100";
+        Assert.Equal("70.0%", vm.Fwp1SpeedText);
+        Assert.Equal("100.0%", vm.Fwp2SpeedText);
+        Assert.Equal("P2 O73 M78", vm.CompactLoadText);
+
+        // Toggle FWP 2 to AUTO in MAN mode: FWP 1 stays 70%, FWP 2 adjusts to remaining 1000 MW flow (~66.2%)
+        vm.ToggleFwp2ManualAuto();
+        Assert.True(vm.IsFwp2ManualAuto);
+        Assert.False(vm.IsFwp1ManualAuto);
+        Assert.True(vm.IsFwp1ManualInputVisible);
+        Assert.False(vm.IsFwp2ManualInputVisible);
+        Assert.Equal("MAN+AUTO", vm.FwpSourceBadgeText);
+        Assert.Equal("FWP BAY COOLING • MANUAL (FWP 2 AUTO)", vm.MainStatusSubText);
+        Assert.Equal("70.0%", vm.Fwp1SpeedText);
+        Assert.InRange(vm.Fwp2OcvPercent, 44.0, 47.0);
+
+        // Changing demand updates FWP 2 automatically while FWP 1 stays at 70%
+        vm.SetPresetDemand("500");
+        Assert.Equal("70.0%", vm.Fwp1SpeedText);
+        Assert.StartsWith("11.", vm.Fwp2SpeedText);
+
+        // Toggling FWP 1 to AUTO switches AUTO from FWP 2 -> FWP 1 in one click
+        vm.ToggleFwp1ManualAuto();
+        Assert.True(vm.IsFwp1ManualAuto);
+        Assert.False(vm.IsFwp2ManualAuto);
+        Assert.False(vm.IsFwp1ManualInputVisible);
+        Assert.True(vm.IsFwp2ManualInputVisible);
+        Assert.Equal("FWP BAY COOLING • MANUAL (FWP 1 AUTO)", vm.MainStatusSubText);
+
+        // Live sync in Auto mode reads FWP1/FWP2 speeds without temperature
+        vm.SelectFwpSplitMode("Auto");
+        vm.OnServerConnected(new ServerInfo
+        {
+            JobId = "1111-2222",
+            Unit1 = new UnitState { Demand = 500, NextDemand = 500, DemandTimeLeft = 180 },
+            Unit2 = new UnitState
+            {
+                Demand = 500,
+                NextDemand = 500,
+                DemandTimeLeft = 180,
+                Fwp1Speed = 0.0,
+                Fwp2Speed = 80.0
+            }
+        });
+        Assert.Equal("LIVE", vm.FwpSourceBadgeText);
+        Assert.Equal("P1 OFF", vm.CompactRtpText);
+        Assert.Equal("--", vm.CompactFlowText);
+        Assert.StartsWith("P2 O", vm.CompactLoadText);
+        Assert.Equal("80% [800]", vm.CompactSubLoadText);
+        Assert.Equal("FWP BAY COOLING • LIVE SYNC", vm.MainStatusSubText);
+
+        // Steady-demand heartbeat update (same Demand = 500) still refreshes live FWP speeds
+        vm.OnServerConnected(new ServerInfo
+        {
+            JobId = "1111-2222",
+            Unit1 = new UnitState { Demand = 500, NextDemand = 500, DemandTimeLeft = 170 },
+            Unit2 = new UnitState
+            {
+                Demand = 500,
+                NextDemand = 500,
+                DemandTimeLeft = 170,
+                Fwp1Speed = 40.0,
+                Fwp2Speed = 41.0
+            }
+        });
+        Assert.Equal("40% [400]", vm.CompactFlowText);
+        Assert.Equal("41% [410]", vm.CompactSubLoadText);
+
+        // Verify UnitState.FromJsonElement parses FWP1 and FWP2 speeds
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"FWP1": 68.5, "FWP2": 94.0}""");
+        var parsed = UnitState.FromJsonElement(doc.RootElement);
+        Assert.Equal(68.5, parsed.Fwp1Speed);
+        Assert.Equal(94.0, parsed.Fwp2Speed);
+    }
+
+    [Fact]
+    public void TestFwpSecretConfigModeLoadedOnlyFromSettingsWithDualHighlight()
+    {
+        var settingsService = new DummySettingsService();
+        settingsService.Settings.SelectedUnit = 4;
+        settingsService.Settings.FwpSplitMode = "Config";
+
+        var vm = CreateTestVm(settingsService);
+        Assert.True(vm.IsFwpActive);
+        Assert.True(vm.IsFwpConfigMode);
+
+        // Subtle dual highlight: both AUTO and MAN buttons appear active, without showing manual inputs or naming Config
+        Assert.True(vm.IsFwpAutoButtonActive);
+        Assert.True(vm.IsFwpManualButtonActive);
+        Assert.False(vm.IsFwpManualMode);
+        Assert.False(vm.IsFwp1ManualInputVisible);
+        Assert.False(vm.IsFwp2ManualInputVisible);
+
+        vm.SetPresetDemand("1200");
+        Assert.DoesNotContain("Config", vm.MainStatusSubText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Config", vm.FwpSourceBadgeText, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("68.0%", vm.Fwp1SpeedText);
+        Assert.StartsWith("94.", vm.Fwp2SpeedText);
+
+        vm.SetPresetDemand("500");
+        Assert.Equal("OFF", vm.Fwp1SpeedText);
+        Assert.StartsWith("81.", vm.Fwp2SpeedText);
+
+        vm.SetPresetDemand("200");
+        Assert.StartsWith("50.", vm.Fwp1SpeedText);
+        Assert.Equal("OFF", vm.Fwp2SpeedText);
+
+        // Clicking a normal mode exits Config mode, and UI command refuses selecting "Config" directly
+        vm.SelectFwpSplitMode("LeadLag");
+        Assert.False(vm.IsFwpConfigMode);
+        Assert.True(vm.IsFwpLeadLagMode);
+        Assert.False(vm.IsFwpAutoButtonActive);
+        Assert.False(vm.IsFwpManualButtonActive);
+
+        vm.SelectFwpSplitMode("Config");
+        Assert.False(vm.IsFwpConfigMode);
+        Assert.True(vm.IsFwpLeadLagMode);
     }
 
     [Fact]
