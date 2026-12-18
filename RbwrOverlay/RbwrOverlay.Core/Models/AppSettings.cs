@@ -76,5 +76,20 @@ public class AppSettings
     [JsonPropertyName("selected_theme_id")]
     public string SelectedThemeId { get; set; } = "default";
 
+    [JsonPropertyName("fwp_split_mode")]
+    public string FwpSplitMode { get; set; } = "LeadLag";
+
+    [JsonPropertyName("manual_fwp1_speed")]
+    public double ManualFwp1Speed { get; set; } = 50.0;
+
+    [JsonPropertyName("manual_fwp2_speed")]
+    public double ManualFwp2Speed { get; set; } = 50.0;
+
+    [JsonPropertyName("manual_fwp1_auto")]
+    public bool ManualFwp1Auto { get; set; } = false;
+
+    [JsonPropertyName("manual_fwp2_auto")]
+    public bool ManualFwp2Auto { get; set; } = false;
+
     public static AppSettings CreateDefault() => new();
 }

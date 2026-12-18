@@ -3,6 +3,20 @@ using System.Text.RegularExpressions;
 
 namespace RbwrOverlay.Core.Calculations;
 
+public enum FwpSplitMode
+{
+    Auto,
+    Equal,
+    LeadLag,
+    Manual,
+    Config
+}
+
+public sealed record FwpRangeRule(
+    double MaxFlowKgS,
+    double? FixedFwp1Percent,
+    double? FixedFwp2Percent);
+
 public sealed record RegressionModel(
     string Key,
     string Name,
@@ -21,7 +35,8 @@ public class Calculator
 # REGRESSION MODEL EQUATIONS
 # Unit 1: Quadratic (y = a*x^2 + b*x + c)
 # Unit 2: Cubic (y = a*x^3 + b*x^2 + c*x + d)
-# Parameter x = Core RTP / APRM (%)
+# Parameter x = Core RTP / APRM (%) for all models except OCV & MCV,
+# which use x = individual FWP pump speed (%) in 0..100%.
 # =========================================================================
 
 UNIT_1_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
@@ -96,51 +111,51 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
         "name": "Turbine Control Valve",
         "unit": "%",
         "type": "cubic",
-        "a": 2.797844284e-05,
-        "b": -0.005614723082,
-        "c": 1.142296755,
-        "d": 4.254317165,
-        "equation": "y = 0.0000x^3 - 0.0056x^2 + 1.1423x + 4.2543",
+        "a": 2.430913886e-05,
+        "b": -0.004585483316,
+        "c": 1.061906891,
+        "d": 5.638046096,
+        "equation": "y = 0.0000x^3 - 0.0046x^2 + 1.0619x + 5.6380",
     },
     "CRP": {
         "name": "Condenser Recirculation Pump",
         "unit": "%",
         "type": "cubic",
-        "a": 1.414975347e-05,
-        "b": -0.001052287582,
-        "c": 0.7989324619,
-        "d": 8.249466804,
-        "equation": "y = 0.0000x^3 - 0.0011x^2 + 0.7989x + 8.2495",
+        "a": 2.346061232e-05,
+        "b": -0.002704334365,
+        "c": 0.8839516684,
+        "d": 6.755985552,
+        "equation": "y = 0.0000x^3 - 0.0027x^2 + 0.8840x + 6.7560",
     },
     "SJAE": {
         "name": "Steam Jet Air Ejector",
         "unit": "%",
         "type": "cubic",
-        "a": 9.104460498e-05,
-        "b": -0.01512108703,
-        "c": 1.279841188,
-        "d": 8.240626075,
-        "equation": "y = 0.0001x^3 - 0.0151x^2 + 1.2798x + 8.2406",
+        "a": 0.0001049535604,
+        "b": -0.01745717234,
+        "c": 1.393526832,
+        "d": 6.779514964,
+        "equation": "y = 0.0001x^3 - 0.0175x^2 + 1.3935x + 6.7795",
     },
     "DIO Intake": {
         "name": "Deaerator Intake",
         "unit": "%",
         "type": "cubic",
-        "a": -8.852195849e-05,
-        "b": 0.02103887169,
-        "c": -2.055509689,
-        "d": 99.02339181,
-        "equation": "y = -0.0001x^3 + 0.0210x^2 - 2.0555x + 99.0234",
+        "a": -0.0001064098154,
+        "b": 0.02439800482,
+        "c": -2.229598097,
+        "d": 100.9217406,
+        "equation": "y = -0.0001x^3 + 0.0244x^2 - 2.2296x + 100.9217",
     },
     "DIO Output": {
         "name": "Deaerator Output",
         "unit": "%",
         "type": "cubic",
-        "a": 1.364522417e-05,
-        "b": -0.003620571035,
-        "c": -0.01696479761,
-        "d": 78.64877881,
-        "equation": "y = 0.0000x^3 - 0.0036x^2 - 0.0170x + 78.6488",
+        "a": -2.006650613e-05,
+        "b": 0.002555899553,
+        "c": -0.3398320147,
+        "d": 82.51410389,
+        "equation": "y = 0.0000x^3 + 0.0026x^2 - 0.3398x + 82.5141",
     },
     "TGL": {
         "name": "Turbine Generator Load",
@@ -156,41 +171,41 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
         "name": "Main Steam Sealing",
         "unit": "%",
         "type": "cubic",
-        "a": 1.373695677e-05,
-        "b": -0.004640522876,
-        "c": 1.609876734,
-        "d": -41.59191606,
-        "equation": "y = 0.0000x^3 - 0.0046x^2 + 1.6099x - 41.5919",
+        "a": 3.8791423e-05,
+        "b": -0.008498280014,
+        "c": 1.302672285,
+        "d": -0.2261437908,
+        "equation": "y = 0.0000x^3 - 0.0085x^2 + 1.3027x - 0.2261",
     },
     "OCL": {
         "name": "Oil Cooling",
         "unit": "%",
         "type": "cubic",
-        "a": 7.570232771e-05,
-        "b": -0.01113140695,
-        "c": 1.529275312,
-        "d": -29.78538012,
-        "equation": "y = 0.0001x^3 - 0.0111x^2 + 1.5293x - 29.7854",
+        "a": 9.618163055e-05,
+        "b": -0.01448090815,
+        "c": 1.675139319,
+        "d": -31.64262126,
+        "equation": "y = 0.0001x^3 - 0.0145x^2 + 1.6751x - 31.6426",
     },
     "OCV": {
         "name": "Oil Cooler Valve",
         "unit": "%",
         "type": "cubic",
-        "a": -1.688034188e-05,
-        "b": 0.001993589744,
-        "c": 0.8435936286,
-        "d": -14.32666667,
-        "equation": "y = 0.0000x^3 + 0.0020x^2 + 0.8436x - 14.3267",
+        "a": -1.01010101e-05,
+        "b": 0.001333333333,
+        "c": 0.8385858586,
+        "d": -13.44,
+        "equation": "y = 0.0000x^3 + 0.0013x^2 + 0.8386x - 13.4400",
     },
     "MCV": {
         "name": "Motor Coolant Valve",
         "unit": "%",
         "type": "cubic",
-        "a": -9.712509713e-07,
-        "b": -0.000460955711,
-        "c": 0.8748815074,
-        "d": -3.63,
-        "equation": "y = 0.0000x^3 - 0.0005x^2 + 0.8749x - 3.6300",
+        "a": -2.136752137e-06,
+        "b": 0.0002162004662,
+        "c": 0.8029817405,
+        "d": -2.17,
+        "equation": "y = 0.0000x^3 + 0.0002x^2 + 0.8030x - 2.1700",
     },
 }
 """;
@@ -397,6 +412,199 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
     public double CalcTurbineControlValve(double thermal)
     {
         return Math.Clamp(CalcParam("TCV", thermal), 0.0, 100.0);
+    }
+
+    public double CalcOcv(double fwpSpeedPercent)
+    {
+        if (fwpSpeedPercent <= 0.1) return 0.0;
+        if (!Unit2Models.TryGetValue("OCV", out var model)) return 0.0;
+        double speed = Math.Clamp(fwpSpeedPercent, 0.0, 100.0);
+        return Math.Clamp(EvaluateRegressionModel(model, speed), 0.0, 100.0);
+    }
+
+    public double CalcMcv(double fwpSpeedPercent)
+    {
+        if (fwpSpeedPercent <= 0.1) return 0.0;
+        if (!Unit2Models.TryGetValue("MCV", out var model)) return 0.0;
+        double speed = Math.Clamp(fwpSpeedPercent, 0.0, 100.0);
+        return Math.Clamp(EvaluateRegressionModel(model, speed), 0.0, 100.0);
+    }
+
+    public static IReadOnlyList<FwpRangeRule> ConfigFwpRanges { get; } = new FwpRangeRule[]
+    {
+        // @fwp-ranges-begin
+        new(630.0, null, 0.0),
+        new(958.0, 0.0, null),
+        new(1005.0, 38.0, null),
+        new(1300.0, 40.0, null),
+        new(1700.0, 68.0, null),
+        new(double.PositiveInfinity, null, 100.0),
+        // @fwp-ranges-end
+    };
+
+    public static (double Fwp1Percent, double Fwp2Percent, bool UsedLiveSpeeds) ResolveFwpSplit(
+        double totalFlowKgS,
+        FwpSplitMode mode,
+        double? liveFwp1,
+        double? liveFwp2,
+        bool useLiveDirect,
+        double manualFwp1,
+        double manualFwp2,
+        bool manualFwp1Auto = false,
+        bool manualFwp2Auto = false)
+    {
+        double totalPct = Math.Clamp(totalFlowKgS / 10.0, 0.0, 200.0);
+
+        switch (mode)
+        {
+            case FwpSplitMode.Manual:
+            {
+                if (manualFwp1Auto && manualFwp2Auto)
+                {
+                    double p1Auto = Math.Clamp(totalPct, 0.0, 100.0);
+                    double p2Auto = Math.Clamp(totalPct - 100.0, 0.0, 100.0);
+                    return (p1Auto, p2Auto, false);
+                }
+                if (manualFwp2Auto)
+                {
+                    double p1 = Math.Clamp(manualFwp1, 0.0, 100.0);
+                    double p2 = Math.Clamp(totalPct - p1, 0.0, 100.0);
+                    return (p1, p2, false);
+                }
+                if (manualFwp1Auto)
+                {
+                    double p2 = Math.Clamp(manualFwp2, 0.0, 100.0);
+                    double p1 = Math.Clamp(totalPct - p2, 0.0, 100.0);
+                    return (p1, p2, false);
+                }
+                return (Math.Clamp(manualFwp1, 0.0, 100.0), Math.Clamp(manualFwp2, 0.0, 100.0), false);
+            }
+
+            case FwpSplitMode.Equal:
+            {
+                double half = Math.Clamp(totalPct / 2.0, 0.0, 100.0);
+                return (half, half, false);
+            }
+
+            case FwpSplitMode.LeadLag:
+            {
+                double p1 = Math.Clamp(totalPct, 0.0, 100.0);
+                double p2 = Math.Clamp(totalPct - 100.0, 0.0, 100.0);
+                return (p1, p2, false);
+            }
+
+            case FwpSplitMode.Config:
+            {
+                FwpRangeRule? matched = null;
+                foreach (var rule in ConfigFwpRanges)
+                {
+                    if (totalFlowKgS <= rule.MaxFlowKgS)
+                    {
+                        matched = rule;
+                        break;
+                    }
+                }
+                matched ??= ConfigFwpRanges.Count > 0 ? ConfigFwpRanges[^1] : new FwpRangeRule(double.PositiveInfinity, null, 0.0);
+
+                if (matched.FixedFwp1Percent.HasValue && matched.FixedFwp2Percent.HasValue)
+                {
+                    return (
+                        Math.Clamp(matched.FixedFwp1Percent.Value, 0.0, 100.0),
+                        Math.Clamp(matched.FixedFwp2Percent.Value, 0.0, 100.0),
+                        false);
+                }
+
+                if (matched.FixedFwp1Percent.HasValue)
+                {
+                    double p1 = Math.Clamp(matched.FixedFwp1Percent.Value, 0.0, 100.0);
+                    double rawP2 = totalPct - p1;
+                    if (rawP2 > 100.0)
+                    {
+                        double overflow = rawP2 - 100.0;
+                        p1 = Math.Clamp(p1 + overflow, 0.0, 100.0);
+                        return (p1, 100.0, false);
+                    }
+                    return (p1, Math.Clamp(rawP2, 0.0, 100.0), false);
+                }
+
+                if (matched.FixedFwp2Percent.HasValue)
+                {
+                    double p2 = Math.Clamp(matched.FixedFwp2Percent.Value, 0.0, 100.0);
+                    double rawP1 = totalPct - p2;
+                    if (rawP1 > 100.0)
+                    {
+                        double overflow = rawP1 - 100.0;
+                        p2 = Math.Clamp(p2 + overflow, 0.0, 100.0);
+                        return (100.0, p2, false);
+                    }
+                    return (Math.Clamp(rawP1, 0.0, 100.0), p2, false);
+                }
+
+                double fallbackHalf = Math.Clamp(totalPct / 2.0, 0.0, 100.0);
+                return (fallbackHalf, fallbackHalf, false);
+            }
+
+            case FwpSplitMode.Auto:
+            default:
+            {
+                if (useLiveDirect && liveFwp1.HasValue && liveFwp2.HasValue)
+                {
+                    return (
+                        Math.Clamp(liveFwp1.Value, 0.0, 100.0),
+                        Math.Clamp(liveFwp2.Value, 0.0, 100.0),
+                        true);
+                }
+
+                if (liveFwp1.HasValue && liveFwp2.HasValue)
+                {
+                    double l1 = Math.Clamp(liveFwp1.Value, 0.0, 100.0);
+                    double l2 = Math.Clamp(liveFwp2.Value, 0.0, 100.0);
+
+                    if (l1 > 0.1 && l2 <= 0.1)
+                    {
+                        return totalPct <= 100.0
+                            ? (totalPct, 0.0, false)
+                            : (100.0, Math.Clamp(totalPct - 100.0, 0.0, 100.0), false);
+                    }
+
+                    if (l2 > 0.1 && l1 <= 0.1)
+                    {
+                        return totalPct <= 100.0
+                            ? (0.0, totalPct, false)
+                            : (Math.Clamp(totalPct - 100.0, 0.0, 100.0), 100.0, false);
+                    }
+
+                    if (l1 > 0.1 && l2 > 0.1)
+                    {
+                        double r1 = l1 / (l1 + l2);
+                        double p1 = totalPct * r1;
+                        double p2 = totalPct - p1;
+                        if (p1 > 100.0)
+                        {
+                            double overflow = p1 - 100.0;
+                            p1 = 100.0;
+                            p2 = Math.Clamp(p2 + overflow, 0.0, 100.0);
+                        }
+                        else if (p2 > 100.0)
+                        {
+                            double overflow = p2 - 100.0;
+                            p2 = 100.0;
+                            p1 = Math.Clamp(p1 + overflow, 0.0, 100.0);
+                        }
+
+                        return (Math.Clamp(p1, 0.0, 100.0), Math.Clamp(p2, 0.0, 100.0), false);
+                    }
+                }
+
+                if (totalPct <= 100.0)
+                {
+                    return (totalPct, 0.0, false);
+                }
+
+                double fallbackHalf = Math.Clamp(totalPct / 2.0, 0.0, 100.0);
+                return (fallbackHalf, fallbackHalf, false);
+            }
+        }
     }
 
     private double SolveThermalFromLoad(double targetGross)

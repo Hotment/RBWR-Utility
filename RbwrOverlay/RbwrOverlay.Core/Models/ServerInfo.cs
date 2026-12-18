@@ -12,6 +12,8 @@ public class UnitState
     public double? CurrentAprm { get; set; }
     public double? CurrentRecirc { get; set; }
     public double? EstimatedNextRecirc { get; set; }
+    public double? Fwp1Speed { get; set; }
+    public double? Fwp2Speed { get; set; }
 
     public static UnitState FromJsonElement(JsonElement element)
     {
@@ -41,6 +43,12 @@ public class UnitState
 
         if (TryGetDoubleProperty(element, out double estNextRecirc, "estimated_next_recirc", "EstimatedNextRecirc"))
             result.EstimatedNextRecirc = estNextRecirc;
+
+        if (TryGetDoubleProperty(element, out double fwp1Speed, "FWP1", "fwp1"))
+            result.Fwp1Speed = fwp1Speed;
+
+        if (TryGetDoubleProperty(element, out double fwp2Speed, "FWP2", "fwp2"))
+            result.Fwp2Speed = fwp2Speed;
 
         return result;
     }

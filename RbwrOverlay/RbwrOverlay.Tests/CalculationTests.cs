@@ -176,4 +176,120 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
         calc.SelectedUnit = 3;
         Assert.Equal(35.0, calc.CalcMss(50.0), 3);
     }
+
+    [Fact]
+    public void TestFwpOcvAndMcvUsePumpSpeedNotRtp()
+    {
+        var calc = new Calculator(61.32) { SelectedUnit = 1 };
+
+        // Pump off returns 0%
+        Assert.Equal(0.0, calc.CalcOcv(0.0));
+        Assert.Equal(0.0, calc.CalcMcv(0.0));
+        Assert.Equal(0.0, calc.CalcOcv(0.05));
+        Assert.Equal(0.0, calc.CalcMcv(0.05));
+
+        // Very low speed clamps negative OCV to 0%
+        Assert.Equal(0.0, calc.CalcOcv(10.0));
+        Assert.InRange(calc.CalcMcv(10.0), 4.5, 5.5);
+
+        // Mid/high pump speeds match Unit 2 FWP Bay cubic curves regardless of SelectedUnit
+        Assert.InRange(calc.CalcOcv(50.0), 30.0, 31.5);
+        Assert.InRange(calc.CalcMcv(50.0), 38.0, 39.5);
+        Assert.InRange(calc.CalcOcv(70.0), 48.0, 49.5);
+        Assert.InRange(calc.CalcMcv(70.0), 54.5, 55.5);
+        Assert.InRange(calc.CalcOcv(100.0), 72.5, 73.5);
+        Assert.InRange(calc.CalcMcv(100.0), 77.8, 78.8);
+    }
+
+    [Fact]
+    public void TestResolveFwpSplitModes()
+    {
+        // Equal 50/50 split
+        var eq = Calculator.ResolveFwpSplit(1360.0, FwpSplitMode.Equal, null, null, false, 50, 50);
+        Assert.Equal(68.0, eq.Fwp1Percent, 2);
+        Assert.Equal(68.0, eq.Fwp2Percent, 2);
+        Assert.False(eq.UsedLiveSpeeds);
+
+        // Lead-Lag 1 -> 2
+        var llLow = Calculator.ResolveFwpSplit(810.0, FwpSplitMode.LeadLag, null, null, false, 50, 50);
+        Assert.Equal(81.0, llLow.Fwp1Percent, 2);
+        Assert.Equal(0.0, llLow.Fwp2Percent, 2);
+
+        var llHigh = Calculator.ResolveFwpSplit(1360.0, FwpSplitMode.LeadLag, null, null, false, 50, 50);
+        Assert.Equal(100.0, llHigh.Fwp1Percent, 2);
+        Assert.Equal(36.0, llHigh.Fwp2Percent, 2);
+
+        // Manual independent speeds (clamped 0..100)
+        var man = Calculator.ResolveFwpSplit(1000.0, FwpSplitMode.Manual, 20, 30, true, 68.0, 120.0);
+        Assert.Equal(68.0, man.Fwp1Percent, 2);
+        Assert.Equal(100.0, man.Fwp2Percent, 2);
+        Assert.False(man.UsedLiveSpeeds);
+
+        // Manual with FWP 2 set to Auto (FWP 1 = 70%, FWP 2 adjusts to remaining demand)
+        var manP2Auto = Calculator.ResolveFwpSplit(1360.0, FwpSplitMode.Manual, null, null, false, 70.0, 10.0, manualFwp1Auto: false, manualFwp2Auto: true);
+        Assert.Equal(70.0, manP2Auto.Fwp1Percent, 2);
+        Assert.Equal(66.0, manP2Auto.Fwp2Percent, 2);
+
+        // Manual with FWP 2 Auto when FWP 1 alone exceeds demand -> FWP 2 turns off (0%)
+        var manP2AutoLow = Calculator.ResolveFwpSplit(600.0, FwpSplitMode.Manual, null, null, false, 70.0, 50.0, manualFwp1Auto: false, manualFwp2Auto: true);
+        Assert.Equal(70.0, manP2AutoLow.Fwp1Percent, 2);
+        Assert.Equal(0.0, manP2AutoLow.Fwp2Percent, 2);
+
+        // Manual with FWP 1 set to Auto (FWP 2 = 80%, FWP 1 adjusts to remaining demand)
+        var manP1Auto = Calculator.ResolveFwpSplit(1360.0, FwpSplitMode.Manual, null, null, false, 10.0, 80.0, manualFwp1Auto: true, manualFwp2Auto: false);
+        Assert.Equal(56.0, manP1Auto.Fwp1Percent, 2);
+        Assert.Equal(80.0, manP1Auto.Fwp2Percent, 2);
+
+        // Auto live direct
+        var autoLive = Calculator.ResolveFwpSplit(1360.0, FwpSplitMode.Auto, 40.0, 84.0, true, 50, 50);
+        Assert.Equal(40.0, autoLive.Fwp1Percent, 2);
+        Assert.Equal(84.0, autoLive.Fwp2Percent, 2);
+        Assert.True(autoLive.UsedLiveSpeeds);
+
+        // Auto single-pump scaling on upcoming demand (preserve active pump 2)
+        var autoP2 = Calculator.ResolveFwpSplit(800.0, FwpSplitMode.Auto, 0.0, 70.0, false, 50, 50);
+        Assert.Equal(0.0, autoP2.Fwp1Percent, 2);
+        Assert.Equal(80.0, autoP2.Fwp2Percent, 2);
+        Assert.False(autoP2.UsedLiveSpeeds);
+
+        // Auto dual-pump ratio scaling with overflow spill into other pump
+        var autoSpill = Calculator.ResolveFwpSplit(1600.0, FwpSplitMode.Auto, 25.0, 75.0, false, 50, 50);
+        Assert.Equal(60.0, autoSpill.Fwp1Percent, 2);
+        Assert.Equal(100.0, autoSpill.Fwp2Percent, 2);
+
+        // Auto offline fallback: single pump <= 1000 kg/s, equal > 1000 kg/s
+        var autoOff1 = Calculator.ResolveFwpSplit(700.0, FwpSplitMode.Auto, null, null, false, 50, 50);
+        Assert.Equal(70.0, autoOff1.Fwp1Percent, 2);
+        Assert.Equal(0.0, autoOff1.Fwp2Percent, 2);
+
+        var autoOff2 = Calculator.ResolveFwpSplit(1400.0, FwpSplitMode.Auto, null, null, false, 50, 50);
+        Assert.Equal(70.0, autoOff2.Fwp1Percent, 2);
+        Assert.Equal(70.0, autoOff2.Fwp2Percent, 2);
+
+        // Secret Config mode: follows ConfigFwpRanges schedule across 100-1200 MW
+        var cfg100 = Calculator.ResolveFwpSplit(398.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(39.8, cfg100.Fwp1Percent, 2);
+        Assert.Equal(0.0, cfg100.Fwp2Percent, 2);
+
+        var cfg500 = Calculator.ResolveFwpSplit(811.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(0.0, cfg500.Fwp1Percent, 2);
+        Assert.Equal(81.1, cfg500.Fwp2Percent, 2);
+
+        var cfg650 = Calculator.ResolveFwpSplit(966.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(38.0, cfg650.Fwp1Percent, 2);
+        Assert.Equal(58.6, cfg650.Fwp2Percent, 2);
+
+        var cfg800 = Calculator.ResolveFwpSplit(1130.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(40.0, cfg800.Fwp1Percent, 2);
+        Assert.Equal(73.0, cfg800.Fwp2Percent, 2);
+
+        var cfg1200 = Calculator.ResolveFwpSplit(1623.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(68.0, cfg1200.Fwp1Percent, 2);
+        Assert.Equal(94.3, cfg1200.Fwp2Percent, 2);
+
+        // Overflow above 1680 kg/s spills into FWP 1 up to 1700 kg/s
+        var cfg1690 = Calculator.ResolveFwpSplit(1690.0, FwpSplitMode.Config, null, null, false, 50, 50);
+        Assert.Equal(69.0, cfg1690.Fwp1Percent, 2);
+        Assert.Equal(100.0, cfg1690.Fwp2Percent, 2);
+    }
 }
