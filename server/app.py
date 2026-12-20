@@ -7,6 +7,7 @@ import json
 import gzip
 import traceback
 import re
+import math
 from werkzeug.exceptions import HTTPException
 from markupsafe import Markup, escape
 orjson = None
@@ -4146,13 +4147,240 @@ def delete_admin_account(username):
         return jsonify({"message": f"Admin account '{target_id}' removed successfully."})
     return jsonify({"detail": f"Admin account '{target_id}' not found."}), 404
 
-def analyze_server_state_anomalies(snapshots: dict[str, Any]) -> dict[str, Any]:
+_DEBUG_NON_FINITE_STRINGS = frozenset({
+    "nan", "+nan", "-nan",
+    "inf", "+inf", "-inf",
+    "infinity", "+infinity", "-infinity",
+})
+
+_DEBUG_TEXT_METADATA_FIELDS = frozenset({
+    "mode", "reactormode", "status", "state", "name", "version",
+    "jobid", "privateserverownerid", "region", "servertype",
+    "lastheartbeat", "placeid", "id", "owner", "ownername",
+})
+
+_DEBUG_FIELD_DESCRIPTIONS = {
+    "DemandU1": "Active electrical demand setpoint",
+    "DemandU2": "Active electrical demand setpoint",
+    "NextDemandU1": "Next scheduled demand setpoint",
+    "NextDemandU2": "Next scheduled demand setpoint",
+    "Demand": "Legacy demand setpoint",
+    "Demand Time Left": "Countdown timer to next demand update",
+    "PointsPerSecond": "Points generation rate per second",
+    "APRM": "Average Power Range Monitor percentage",
+    "RTP": "Reactor Thermal Power percentage",
+    "Output": "Generator electrical output",
+    "Output (MW)": "Generator electrical output (MW)",
+    "ElectricOutputMW": "Grid electrical output (MW)",
+    "PradDoSieci": "Unit 2 grid electrical power (MW)",
+    "Reactor Temp": "Reactor core temperature",
+    "ReactorLevel": "Reactor water level",
+    "Pressure": "Reactor vessel pressure",
+    "Recirc1": "Recirculation pump 1 speed",
+    "Recirc2": "Recirculation pump 2 speed",
+    "FWP1": "Feedwater pump 1 speed",
+    "FWP2": "Feedwater pump 2 speed",
+    "TurbineHealth": "Turbine health percentage",
+    "EstimatedFuel": "Estimated core fuel percentage",
+    "Total points/second": "Plant points/sec rate",
+    "PlayerCount": "Player count",
+}
+
+_DEBUG_NUMERIC_ROOT_FIELDS = frozenset({
+    "Demand", "Total points/second", "PlayerCount", "FPS", "Ping", "Uptime",
+})
+
+
+def _sanitize_debug_json(obj: Any) -> Any:
+    """Recursively replace non-finite floats (NaN/Inf) with readable strings so JSON responses stay strict RFC 8259."""
+    if isinstance(obj, float):
+        if math.isnan(obj):
+            return "NaN"
+        if math.isinf(obj):
+            return "Infinity" if obj > 0 else "-Infinity"
+        return obj
+    if isinstance(obj, dict):
+        return {k: _sanitize_debug_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_debug_json(v) for v in obj]
+    return obj
+
+
+def _inspect_debug_field(
+    ts: str,
+    scope: str,
+    field_name: str,
+    val: Any,
+    expect_numeric: bool = True,
+) -> dict[str, Any] | None:
+    if val is None or isinstance(val, bool):
+        return None
+
+    field_desc = _DEBUG_FIELD_DESCRIPTIONS.get(field_name, "")
+
+    if isinstance(val, float):
+        if math.isnan(val) or math.isinf(val):
+            is_nan = math.isnan(val)
+            label = "NaN" if is_nan else ("Infinity" if val > 0 else "-Infinity")
+            return {
+                "timestamp": ts,
+                "unit": scope,
+                "field": field_name,
+                "field_desc": field_desc,
+                "type": "float",
+                "subtype": "float_nan" if is_nan else "float_inf",
+                "is_roblox_nan": is_nan,
+                "is_non_finite": True,
+                "severity": "CRITICAL",
+                "keys": [],
+                "raw_value": label,
+                "message": f"{scope}.{field_name} has a non-finite floating-point value ({label}).",
+            }
+        return None
+
+    if isinstance(val, int):
+        return None
+
+    if isinstance(val, dict):
+        v_lower = str(val.get("v", "")).strip().lower()
+        is_roblox_nan = v_lower in ("nan", "+nan", "-nan")
+        is_roblox_inf = v_lower in ("inf", "+inf", "-inf", "infinity", "+infinity", "-infinity")
+        is_typed_num = "t" in val and "v" in val
+
+        if is_roblox_nan:
+            subtype = "roblox_nan_dict"
+            message = (
+                f"{scope}.{field_name} received Roblox serialized NaN float {json.dumps(_sanitize_debug_json(val))} "
+                f"(typed numeric object representing 'nan' from division by zero or uninitialized float). "
+                f"Passing this dictionary into float() triggers TypeError: float() argument must be a string or a real number, not 'dict'."
+            )
+        elif is_roblox_inf:
+            subtype = "roblox_inf_dict"
+            message = (
+                f"{scope}.{field_name} received Roblox serialized Infinity float {json.dumps(_sanitize_debug_json(val))}."
+            )
+        elif is_typed_num:
+            subtype = "typed_numeric_dict"
+            message = (
+                f"{scope}.{field_name} received typed numeric dictionary {json.dumps(_sanitize_debug_json(val))} "
+                f"instead of a plain number."
+            )
+        else:
+            subtype = "dict"
+            message = (
+                f"{scope}.{field_name} received a dictionary object {json.dumps(_sanitize_debug_json(val))} "
+                f"(keys: {list(val.keys())}) instead of a numeric value."
+            )
+
+        return {
+            "timestamp": ts,
+            "unit": scope,
+            "field": field_name,
+            "field_desc": field_desc,
+            "type": "dict",
+            "subtype": subtype,
+            "is_roblox_nan": is_roblox_nan,
+            "is_non_finite": is_roblox_nan or is_roblox_inf,
+            "severity": "CRITICAL",
+            "keys": list(val.keys()),
+            "raw_value": _sanitize_debug_json(val),
+            "message": message,
+        }
+
+    if isinstance(val, list):
+        return {
+            "timestamp": ts,
+            "unit": scope,
+            "field": field_name,
+            "field_desc": field_desc,
+            "type": "list",
+            "subtype": "list",
+            "is_roblox_nan": False,
+            "is_non_finite": False,
+            "severity": "CRITICAL",
+            "keys": [],
+            "raw_value": _sanitize_debug_json(val),
+            "message": f"{scope}.{field_name} received a list instead of a numeric value.",
+        }
+
+    if isinstance(val, str):
+        cleaned = val.strip().lower()
+        if cleaned in _DEBUG_NON_FINITE_STRINGS:
+            is_nan = "nan" in cleaned
+            return {
+                "timestamp": ts,
+                "unit": scope,
+                "field": field_name,
+                "field_desc": field_desc,
+                "type": "str",
+                "subtype": "str_nan" if is_nan else "str_inf",
+                "is_roblox_nan": is_nan,
+                "is_non_finite": True,
+                "severity": "CRITICAL",
+                "keys": [],
+                "raw_value": val,
+                "message": f"{scope}.{field_name} received non-finite string '{val}'.",
+            }
+        if expect_numeric and field_name.lower() not in _DEBUG_TEXT_METADATA_FIELDS:
+            try:
+                parsed_f = float(val)
+                if math.isnan(parsed_f) or math.isinf(parsed_f):
+                    is_nan = math.isnan(parsed_f)
+                    return {
+                        "timestamp": ts,
+                        "unit": scope,
+                        "field": field_name,
+                        "field_desc": field_desc,
+                        "type": "str",
+                        "subtype": "str_nan" if is_nan else "str_inf",
+                        "is_roblox_nan": is_nan,
+                        "is_non_finite": True,
+                        "severity": "CRITICAL",
+                        "keys": [],
+                        "raw_value": val,
+                        "message": f"{scope}.{field_name} parses to a non-finite float ('{val}').",
+                    }
+            except ValueError:
+                return {
+                    "timestamp": ts,
+                    "unit": scope,
+                    "field": field_name,
+                    "field_desc": field_desc,
+                    "type": "str",
+                    "subtype": "invalid_str",
+                    "is_roblox_nan": False,
+                    "is_non_finite": False,
+                    "severity": "WARNING",
+                    "keys": [],
+                    "raw_value": val,
+                    "message": f"{scope}.{field_name} is an unparseable non-numeric string '{val}'.",
+                }
+        return None
+
+    return {
+        "timestamp": ts,
+        "unit": scope,
+        "field": field_name,
+        "field_desc": field_desc,
+        "type": type(val).__name__,
+        "subtype": "unexpected_type",
+        "is_roblox_nan": False,
+        "is_non_finite": False,
+        "severity": "WARNING",
+        "keys": [],
+        "raw_value": str(val),
+        "message": f"{scope}.{field_name} has unexpected type '{type(val).__name__}'.",
+    }
+
+
+def analyze_server_state_anomalies(snapshots: dict[str, Any], include_summary: bool = True) -> dict[str, Any]:
     if not isinstance(snapshots, dict):
         return {
             "total_snapshots": 0,
             "anomalous_snapshots_count": 0,
             "total_anomalies": 1,
             "has_dict_demand": False,
+            "has_non_finite": False,
             "anomalies": [{
                 "timestamp": "N/A",
                 "unit": "Root",
@@ -4166,7 +4394,7 @@ def analyze_server_state_anomalies(snapshots: dict[str, Any]) -> dict[str, Any]:
             "snapshots_summary": []
         }
 
-    sorted_ts = sorted([k for k in snapshots.keys() if not k.startswith('_')])
+    sorted_ts = sorted([k for k in snapshots.keys() if not str(k).startswith('_')])
     anomalies: list[dict[str, Any]] = []
     snapshots_summary: list[dict[str, Any]] = []
     anomalous_snapshots_set = set()
@@ -4210,160 +4438,67 @@ def analyze_server_state_anomalies(snapshots: dict[str, Any]) -> dict[str, Any]:
                 anomalous_snapshots_set.add(ts)
                 continue
 
-            fields_to_check = [
-                ("DemandU1" if unit_key == "Unit1" else "DemandU2", "Active electrical demand setpoint"),
-                ("NextDemandU1" if unit_key == "Unit1" else "NextDemandU2", "Next scheduled demand setpoint"),
-                ("Demand", "Legacy demand setpoint"),
-                ("Demand Time Left", "Countdown timer to next demand update"),
-                ("PointsPerSecond", "Points generation rate per second"),
-                ("APRM", "Average Power Range Monitor percentage"),
-                ("Output", "Generator electrical output"),
-                ("ElectricOutputMW", "Grid electrical output (MW)"),
-                ("PradDoSieci", "Unit 2 grid electrical power (MW)"),
-                ("Reactor Temp", "Reactor core temperature"),
-            ]
-
-            for field_name, field_desc in fields_to_check:
-                if field_name not in ust:
+            for field_name, val in ust.items():
+                if str(field_name).startswith('_'):
                     continue
-                val = ust[field_name]
-                if isinstance(val, dict):
-                    is_roblox_nan = (
-                        (val.get("t") == "numeric" and str(val.get("v")).lower() == "nan")
-                        or (str(val.get("v")).lower() == "nan")
-                    )
-                    is_typed_num = "t" in val and "v" in val
-
-                    if is_roblox_nan:
-                        subtype = "roblox_nan_dict"
-                        message = (
-                            f"{unit_key}.{field_name} received Roblox serialized NaN float {json.dumps(val)} "
-                            f"(typed numeric object representing 'nan' from division by zero or uninitialized float). "
-                            f"Passing this dictionary into float() triggers TypeError: float() argument must be a string or a real number, not 'dict'. "
-                            f"The application safely handles this as non-numeric (N/A) without attempting dictionary extraction."
-                        )
-                    elif is_typed_num:
-                        subtype = "typed_numeric_dict"
-                        message = (
-                            f"{unit_key}.{field_name} received typed numeric dictionary {json.dumps(val)}. "
-                            f"Passing this dictionary into float() triggers TypeError. "
-                            f"The application safely handles this as non-numeric (N/A) without attempting dictionary extraction."
-                        )
-                    else:
-                        subtype = "dict"
-                        message = (
-                            f"{unit_key}.{field_name} received a dictionary object {json.dumps(val)} "
-                            f"(keys: {list(val.keys())}) instead of a numeric value. "
-                            f"This caused float({unit_key}.{field_name}) to raise TypeError."
-                        )
-
-                    anom = {
-                        "timestamp": ts,
-                        "unit": unit_key,
-                        "field": field_name,
-                        "field_desc": field_desc,
-                        "type": "dict",
-                        "subtype": subtype,
-                        "is_roblox_nan": is_roblox_nan,
-                        "severity": "CRITICAL",
-                        "keys": list(val.keys()),
-                        "raw_value": val,
-                        "message": message
-                    }
-                    anomalies.append(anom)
-                    snap_anomalies.append(anom)
-                    anomalous_snapshots_set.add(ts)
-                elif isinstance(val, list):
-                    anom = {
-                        "timestamp": ts,
-                        "unit": unit_key,
-                        "field": field_name,
-                        "field_desc": field_desc,
-                        "type": "list",
-                        "severity": "CRITICAL",
-                        "keys": [],
-                        "raw_value": val,
-                        "message": f"{unit_key}.{field_name} received a list instead of a numeric value."
-                    }
-                    anomalies.append(anom)
-                    snap_anomalies.append(anom)
-                    anomalous_snapshots_set.add(ts)
-                elif isinstance(val, str):
-                    try:
-                        float(val)
-                    except ValueError:
-                        anom = {
-                            "timestamp": ts,
-                            "unit": unit_key,
-                            "field": field_name,
-                            "field_desc": field_desc,
-                            "type": "str",
-                            "severity": "WARNING",
-                            "keys": [],
-                            "raw_value": val,
-                            "message": f"{unit_key}.{field_name} is an unparseable non-numeric string '{val}'."
-                        }
-                        anomalies.append(anom)
-                        snap_anomalies.append(anom)
-                        anomalous_snapshots_set.add(ts)
-
-        for rf_name, rf_desc in [("Demand", "Root legacy demand setpoint"), ("Total points/second", "Plant points/sec rate"), ("PlayerCount", "Player count")]:
-            if rf_name in st:
-                rval = st[rf_name]
-                if isinstance(rval, dict):
-                    is_roblox_nan = (
-                        (rval.get("t") == "numeric" and str(rval.get("v")).lower() == "nan")
-                        or (str(rval.get("v")).lower() == "nan")
-                    )
-                    anom = {
-                        "timestamp": ts,
-                        "unit": "Root",
-                        "field": rf_name,
-                        "field_desc": rf_desc,
-                        "type": "dict",
-                        "subtype": "roblox_nan_dict" if is_roblox_nan else "dict",
-                        "is_roblox_nan": is_roblox_nan,
-                        "severity": "CRITICAL",
-                        "keys": list(rval.keys()),
-                        "raw_value": rval,
-                        "message": f"Root.{rf_name} received dictionary object {json.dumps(rval)} instead of a numeric value."
-                    }
+                anom = _inspect_debug_field(ts, unit_key, str(field_name), val, expect_numeric=True)
+                if anom is not None:
                     anomalies.append(anom)
                     snap_anomalies.append(anom)
                     anomalous_snapshots_set.add(ts)
 
-        u1_st = st.get("Unit1", {}) if isinstance(st.get("Unit1"), dict) else {}
-        u2_st = st.get("Unit2", {}) if isinstance(st.get("Unit2"), dict) else {}
-        u1_dem_val = u1_st.get("DemandU1") if "DemandU1" in u1_st else u1_st.get("Demand")
-        u2_dem_val = u2_st.get("DemandU2") if "DemandU2" in u2_st else u2_st.get("Demand")
-        ensure_unit_fuel_level("Unit1", u1_st)
-        ensure_unit_fuel_level("Unit2", u2_st)
+        for rf_name, rval in st.items():
+            if rf_name in ("Unit1", "Unit2") or str(rf_name).startswith('_'):
+                continue
+            anom = _inspect_debug_field(
+                ts,
+                "Root",
+                str(rf_name),
+                rval,
+                expect_numeric=(rf_name in _DEBUG_NUMERIC_ROOT_FIELDS),
+            )
+            if anom is not None:
+                anomalies.append(anom)
+                snap_anomalies.append(anom)
+                anomalous_snapshots_set.add(ts)
 
-        snapshots_summary.append({
-            "timestamp": ts,
-            "has_anomaly": len(snap_anomalies) > 0,
-            "anomaly_count": len(snap_anomalies),
-            "anomalies": snap_anomalies,
-            "has_dict_demand": any(a["type"] == "dict" and "Demand" in a["field"] for a in snap_anomalies),
-            "is_roblox_nan": any(a.get("is_roblox_nan") for a in snap_anomalies),
-            "u1_demand_type": type(u1_dem_val).__name__ if u1_dem_val is not None else "None",
-            "u1_demand_val": str(u1_dem_val) if not isinstance(u1_dem_val, (dict, list)) else json.dumps(u1_dem_val),
-            "u2_demand_type": type(u2_dem_val).__name__ if u2_dem_val is not None else "None",
-            "u2_demand_val": str(u2_dem_val) if not isinstance(u2_dem_val, (dict, list)) else json.dumps(u2_dem_val),
-            "u1_aprm": u1_st.get("APRM", "N/A"),
-            "u2_aprm": u2_st.get("APRM", "N/A"),
-            "u1_out": u1_st.get("Output", u1_st.get("ElectricOutputMW", "N/A")),
-            "u2_out": u2_st.get("Output", u2_st.get("ElectricOutputMW", "N/A")),
-            "u1_fuel": u1_st.get("EstimatedFuel"),
-            "u2_fuel": u2_st.get("EstimatedFuel"),
-        })
+        if include_summary:
+            u1_st = st.get("Unit1", {}) if isinstance(st.get("Unit1"), dict) else {}
+            u2_st = st.get("Unit2", {}) if isinstance(st.get("Unit2"), dict) else {}
+            u1_dem_val = u1_st.get("DemandU1") if "DemandU1" in u1_st else u1_st.get("Demand")
+            u2_dem_val = u2_st.get("DemandU2") if "DemandU2" in u2_st else u2_st.get("Demand")
+            ensure_unit_fuel_level("Unit1", u1_st)
+            ensure_unit_fuel_level("Unit2", u2_st)
+
+            u1_out_val = u1_st.get("Output (MW)", u1_st.get("Output", u1_st.get("ElectricOutputMW", "N/A")))
+            u2_out_val = u2_st.get("Output (MW)", u2_st.get("Output", u2_st.get("ElectricOutputMW", "N/A")))
+
+            snapshots_summary.append({
+                "timestamp": ts,
+                "has_anomaly": len(snap_anomalies) > 0,
+                "anomaly_count": len(snap_anomalies),
+                "anomalies": snap_anomalies,
+                "has_dict_demand": any(a["type"] == "dict" and "Demand" in a["field"] for a in snap_anomalies),
+                "is_roblox_nan": any(a.get("is_roblox_nan") for a in snap_anomalies),
+                "is_non_finite": any(a.get("is_non_finite") for a in snap_anomalies),
+                "u1_demand_type": type(u1_dem_val).__name__ if u1_dem_val is not None else "None",
+                "u1_demand_val": str(_sanitize_debug_json(u1_dem_val)) if not isinstance(u1_dem_val, (dict, list)) else json.dumps(_sanitize_debug_json(u1_dem_val)),
+                "u2_demand_type": type(u2_dem_val).__name__ if u2_dem_val is not None else "None",
+                "u2_demand_val": str(_sanitize_debug_json(u2_dem_val)) if not isinstance(u2_dem_val, (dict, list)) else json.dumps(_sanitize_debug_json(u2_dem_val)),
+                "u1_aprm": _sanitize_debug_json(u1_st.get("APRM", "N/A")),
+                "u2_aprm": _sanitize_debug_json(u2_st.get("APRM", "N/A")),
+                "u1_out": _sanitize_debug_json(u1_out_val),
+                "u2_out": _sanitize_debug_json(u2_out_val),
+                "u1_fuel": _sanitize_debug_json(u1_st.get("EstimatedFuel")),
+                "u2_fuel": _sanitize_debug_json(u2_st.get("EstimatedFuel")),
+            })
 
     first_anom_snap = None
     if anomalous_snapshots_set:
         sorted_anom_ts = sorted(list(anomalous_snapshots_set))
         first_anom_snap = {
             "timestamp": sorted_anom_ts[0],
-            "state": snapshots.get(sorted_anom_ts[0])
+            "state": _sanitize_debug_json(snapshots.get(sorted_anom_ts[0])) if include_summary else None,
         }
 
     return {
@@ -4371,13 +4506,14 @@ def analyze_server_state_anomalies(snapshots: dict[str, Any]) -> dict[str, Any]:
         "anomalous_snapshots_count": len(anomalous_snapshots_set),
         "total_anomalies": len(anomalies),
         "has_dict_demand": any(a["type"] == "dict" and "Demand" in a["field"] for a in anomalies),
+        "has_non_finite": any(a.get("is_non_finite") for a in anomalies),
         "anomalies": anomalies,
         "first_anomaly": anomalies[0] if anomalies else None,
         "first_anomalous_snapshot": first_anom_snap,
         "earliest_timestamp": sorted_ts[0] if sorted_ts else None,
         "latest_timestamp": sorted_ts[-1] if sorted_ts else None,
-        "earliest_state": snapshots.get(sorted_ts[0]) if sorted_ts else None,
-        "latest_state": snapshots.get(sorted_ts[-1]) if sorted_ts else None,
+        "earliest_state": _sanitize_debug_json(snapshots.get(sorted_ts[0])) if (include_summary and sorted_ts) else None,
+        "latest_state": _sanitize_debug_json(snapshots.get(sorted_ts[-1])) if (include_summary and sorted_ts) else None,
         "snapshots_summary": snapshots_summary,
     }
 
@@ -4404,18 +4540,27 @@ def diagnose_server_snapshots(job_id_query: str) -> dict[str, Any]:
                 break
 
     servers_data = get_sc_data("servers.json") or {}
-    if not snapshots and isinstance(servers_data, dict):
-        if query in servers_data:
-            matched_job_id = query
-            snapshots = dict(servers_data[query])
-            source_location = "servers.json (active cache)"
-        else:
-            for jid, snaps in safe_dict_items(servers_data):
-                if jid.lower() == clean_q or jid.lower().startswith(clean_q) or clean_q in jid.lower():
-                    matched_job_id = jid
-                    snapshots = dict(snaps)
-                    source_location = "servers.json (active cache)"
-                    break
+    if isinstance(servers_data, dict):
+        if matched_job_id and matched_job_id in servers_data and isinstance(servers_data[matched_job_id], dict):
+            # Merge historical active snapshots with the latest live heartbeat
+            merged = dict(servers_data[matched_job_id])
+            merged.update(snapshots)
+            snapshots = merged
+            source_location = "Live Memory + servers.json (active cache)"
+        elif not snapshots:
+            if query in servers_data and isinstance(servers_data[query], dict):
+                matched_job_id = query
+                snapshots = dict(servers_data[query])
+                source_location = "servers.json (active cache)"
+            else:
+                for jid, snaps in safe_dict_items(servers_data):
+                    if str(jid).startswith('_') or not isinstance(snaps, dict):
+                        continue
+                    if jid.lower() == clean_q or jid.lower().startswith(clean_q) or clean_q in jid.lower():
+                        matched_job_id = jid
+                        snapshots = dict(snaps)
+                        source_location = "servers.json (active cache)"
+                        break
 
     if not snapshots:
         idx_jid, date_str = lookup_archive_server_date(query)
@@ -4508,12 +4653,140 @@ def diagnose_server_snapshots(job_id_query: str) -> dict[str, Any]:
         "source": source_location,
         "is_live": is_live,
         "is_persistent": is_persistent,
-        "meta": meta,
-        "snapshots": clean_snapshots,
-        "fuel_assessment": fuel_eval.to_dict(),
+        "meta": _sanitize_debug_json(meta),
+        "snapshots": _sanitize_debug_json(clean_snapshots),
+        "fuel_assessment": _sanitize_debug_json(fuel_eval.to_dict()),
         **analysis,
         "matching_errors": matching_errors,
     }
+
+
+def _collect_non_archived_servers() -> tuple[dict[str, dict[str, Any]], set[str]]:
+    """Collects all uncompressed active servers from servers.json and live memory (excludes data/archives/)."""
+    combined: dict[str, dict[str, Any]] = {}
+    live_ids: set[str] = set()
+
+    servers_data = get_sc_data("servers.json") or {}
+    if isinstance(servers_data, dict):
+        for jid, snaps in safe_dict_items(servers_data):
+            if str(jid).startswith('_') or not isinstance(snaps, dict):
+                continue
+            combined[str(jid)] = dict(snaps)
+
+    if core._sc_latest_data and isinstance(core._sc_latest_data, dict):
+        for s in core._sc_latest_data.get("data", {}).get("servers", []):
+            if not isinstance(s, dict):
+                continue
+            jid = str(s.get("jobId") or "").strip()
+            if not jid:
+                continue
+            live_ids.add(jid)
+            hb = s.get("lastHeartbeat") or datetime.now(timezone.utc).isoformat()
+            st = s.get("state") or {}
+            entry = combined.setdefault(jid, {})
+            entry[hb] = st
+
+    return combined, live_ids
+
+
+def scan_non_archived_servers() -> dict[str, Any]:
+    """Scans all non-archived servers (servers.json + live memory) for snapshots containing bad/invalid data."""
+    t0 = time.perf_counter()
+    combined, live_ids = _collect_non_archived_servers()
+
+    total_snapshots_scanned = 0
+    total_anomalies = 0
+    affected: list[dict[str, Any]] = []
+
+    for jid, snaps in combined.items():
+        analysis = analyze_server_state_anomalies(snaps, include_summary=False)
+        snap_count = analysis.get("total_snapshots", 0)
+        total_snapshots_scanned += snap_count
+
+        anom_count = analysis.get("total_anomalies", 0)
+        if anom_count <= 0:
+            continue
+
+        total_anomalies += anom_count
+        anoms = analysis.get("anomalies", [])
+        affected_fields = sorted({
+            f"{a.get('unit', 'Root')}.{a.get('field', '?')}"
+            for a in anoms
+        })
+        anomaly_types = sorted({
+            str(a.get("subtype") or a.get("type") or "unknown")
+            for a in anoms
+        })
+        first_anom = analysis.get("first_anomaly") or {}
+        first_anom_snap = analysis.get("first_anomalous_snapshot") or {}
+
+        is_live = jid in live_ids
+        in_disk = jid in (get_sc_data("servers.json") or {})
+        if is_live and in_disk:
+            source = "Live + servers.json"
+        elif is_live:
+            source = "Live Memory"
+        else:
+            source = "servers.json"
+
+        affected.append({
+            "job_id": jid,
+            "short_id": jid[:8] if len(jid) >= 8 else jid,
+            "is_live": is_live,
+            "source": source,
+            "total_snapshots": snap_count,
+            "anomalous_snapshots_count": analysis.get("anomalous_snapshots_count", 0),
+            "total_anomalies": anom_count,
+            "has_roblox_nan": any(a.get("is_roblox_nan") for a in anoms),
+            "has_non_finite": bool(analysis.get("has_non_finite")),
+            "has_dict_demand": bool(analysis.get("has_dict_demand")),
+            "affected_fields": affected_fields,
+            "anomaly_types": anomaly_types,
+            "latest_timestamp": analysis.get("latest_timestamp"),
+            "first_anomaly_timestamp": first_anom_snap.get("timestamp") or first_anom.get("timestamp"),
+            "sample_field": f"{first_anom.get('unit', 'Root')}.{first_anom.get('field', '?')}",
+            "sample_message": first_anom.get("message", ""),
+            "sample_raw_value": _sanitize_debug_json(first_anom.get("raw_value")),
+        })
+
+    affected.sort(
+        key=lambda item: (
+            1 if item["is_live"] else 0,
+            item["total_anomalies"],
+            item["latest_timestamp"] or "",
+        ),
+        reverse=True,
+    )
+
+    elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+    return {
+        "scanned_servers": len(combined),
+        "live_servers_count": len(live_ids),
+        "scanned_snapshots": total_snapshots_scanned,
+        "affected_servers_count": len(affected),
+        "total_anomalies": total_anomalies,
+        "scan_duration_ms": elapsed_ms,
+        "sources": ["Live Memory Cache", "servers.json (uncompressed active cache)"],
+        "servers": affected,
+    }
+
+
+def list_non_archived_servers(limit: int = 80) -> list[dict[str, Any]]:
+    """Lightweight list of active non-archived servers for quick picker/autocomplete in Debug Inspector."""
+    combined, live_ids = _collect_non_archived_servers()
+    items: list[dict[str, Any]] = []
+    for jid, snaps in combined.items():
+        ts_keys = [str(k) for k in snaps.keys() if not str(k).startswith('_')]
+        latest_ts = max(ts_keys) if ts_keys else ""
+        items.append({
+            "job_id": jid,
+            "short_id": jid[:8] if len(jid) >= 8 else jid,
+            "is_live": jid in live_ids,
+            "snapshot_count": len(ts_keys),
+            "latest_timestamp": latest_ts,
+        })
+    items.sort(key=lambda x: (1 if x["is_live"] else 0, x["latest_timestamp"]), reverse=True)
+    return items[:limit]
 
 @app.route("/admin/debug", methods=["GET"])
 @admin_required
@@ -4534,6 +4807,20 @@ def view_debug_dashboard(username):
         notifier=notifier_cfg,
         initial_debug_job_id=initial_job_id,
     )
+
+@app.route("/admin/debug/scan_active", methods=["GET"])
+@admin_required
+def api_debug_scan_active(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+    return jsonify(scan_non_archived_servers())
+
+@app.route("/admin/debug/active_servers", methods=["GET"])
+@admin_required
+def api_debug_active_servers(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+    return jsonify({"servers": list_non_archived_servers()})
 
 @app.route("/admin/debug/server/<path:job_id>", methods=["GET"])
 @admin_required
@@ -4575,14 +4862,15 @@ def api_debug_analyze_payload(username):
 
     analysis = analyze_server_state_anomalies(snapshots)
     meta = build_server_metadata(matched_job_id, snapshots, server_raw=server_raw)
+    clean_snapshots = {k: v for k, v in snapshots.items() if not str(k).startswith('_')}
     return jsonify({
         "found": True,
         "job_id": matched_job_id,
         "source": "Custom Injected State Payload",
         "is_live": False,
         "is_persistent": False,
-        "meta": meta,
-        "snapshots": {k: v for k, v in snapshots.items() if not str(k).startswith('_')},
+        "meta": _sanitize_debug_json(meta),
+        "snapshots": _sanitize_debug_json(clean_snapshots),
         **analysis,
         "matching_errors": []
     })

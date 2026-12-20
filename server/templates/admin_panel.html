@@ -1813,26 +1813,38 @@
                     <div class="flex items-center gap-3">
                         <h2 class="text-xl font-bold tracking-wide text-white font-display whitespace-nowrap">Debug Inspector</h2>
                     </div>
-                    <p class="text-xs text-slate-400 font-mono mt-1">Deep-scan server state structures across live cache and compressed archives to diagnose dictionary demand anomalies and type mismatches.</p>
+                    <p class="text-xs text-slate-400 font-mono mt-1">Scan active (non-archived) servers for NaN, Infinity, or invalid parameter structures, or deep-inspect any server across live cache and compressed archives.</p>
                 </div>
-                <div class="flex items-center gap-3 font-mono text-xs flex-wrap">
+                <div class="flex items-center gap-2.5 font-mono text-xs flex-wrap">
+                    <button type="button" id="debug-scan-active-btn" onclick="scanActiveServersForAnomalies()"
+                        title="Scan all non-archived servers (live memory + servers.json) for snapshots containing NaN, Infinity, or invalid fields"
+                        class="px-3.5 py-2 border border-rose-500/40 hover:border-rose-400/70 text-rose-200 hover:text-white rounded-lg bg-rose-500/15 hover:bg-rose-500/25 tracking-wide font-bold text-xs transition whitespace-nowrap flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                        <span id="debug-scan-active-btn-label">Scan Active Servers</span>
+                    </button>
                     <button type="button" onclick="handleDebugRefresh()"
+                        title="Re-run inspection for the currently entered server Job ID"
                         class="px-3.5 py-2 border border-white/10 hover:border-white/20 text-slate-300 hover:text-white rounded-lg bg-white/5 hover:bg-white/10 tracking-wide font-medium text-xs transition whitespace-nowrap flex items-center gap-2">
                         <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Re-scan</span>
+                        <span>Re-inspect</span>
                     </button>
                     <a href="/"
                         class="px-3.5 py-2 border border-white/10 hover:border-white/20 text-gray-300 hover:text-white rounded-lg bg-white/5 hover:bg-white/10 tracking-wide font-medium text-xs transition whitespace-nowrap">Home Site</a>
                 </div>
             </header>
 
-            <div class="cyber-panel p-4 sm:p-6 rounded-xl border border-white/10 flex flex-col gap-4">
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="cyber-panel p-4 sm:p-5 rounded-xl border border-white/10 flex flex-col gap-3.5">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                     <div class="relative grow font-mono text-xs">
                         <input type="text" id="debug-server-id"
-                            value="{{ initial_debug_job_id | default('ee59bfac-eb2a-491e-b3f7-d3ada113e628') }}"
-                            placeholder="Enter server Job ID or prefix (e.g. ee59bfac-eb2a-491e-b3f7-d3ada113e628)..."
-                            class="w-full bg-slate-900/90 border border-white/10 rounded-lg px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500/50 transition">
+                            list="debug-active-servers-datalist"
+                            value="{{ initial_debug_job_id | default('') }}"
+                            onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleDebugInspectClick(); }"
+                            placeholder="Enter server Job ID or prefix (press Enter to inspect)..."
+                            class="w-full bg-slate-900/90 border border-white/10 rounded-lg pl-3.5 pr-8 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500/50 transition">
+                        <datalist id="debug-active-servers-datalist"></datalist>
+                        <button type="button" onclick="clearDebugSearchInput()" title="Clear input"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 font-mono text-xs px-1 transition">x</button>
                     </div>
                     <button type="button" onclick="handleDebugInspectClick()"
                         class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-mono text-xs font-bold tracking-wider transition whitespace-nowrap flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
@@ -1842,8 +1854,26 @@
                     <button type="button" onclick="toggleDebugSimulator()"
                         class="px-3.5 py-2.5 rounded-lg border border-white/10 hover:border-white/20 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-mono text-xs transition whitespace-nowrap flex items-center justify-center gap-2">
                         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
-                        <span>Paste JSON Payload</span>
+                        <span>Paste JSON</span>
                     </button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/5 font-mono text-[11px]">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-slate-500 uppercase font-bold text-[10px] tracking-wider">Quick Pick Active:</span>
+                        <select id="debug-quick-server-select" onchange="handleDebugQuickSelect(this.value)"
+                            class="bg-slate-900 border border-white/10 text-slate-200 text-[11px] rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 max-w-[260px] sm:max-w-[340px]">
+                            <option value="">Loading active servers...</option>
+                        </select>
+                        <button type="button" onclick="loadDebugActiveServerList()" title="Refresh active server list"
+                            class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 text-[10px] transition">
+                            Refresh List
+                        </button>
+                    </div>
+                    <div id="debug-recent-history" class="hidden flex items-center gap-1.5 flex-wrap">
+                        <span class="text-slate-500 uppercase font-bold text-[10px] tracking-wider">Recent:</span>
+                        <div id="debug-recent-chips" class="flex items-center gap-1.5 flex-wrap"></div>
+                    </div>
                 </div>
 
                 <div id="debug-simulator-panel" class="hidden flex flex-col gap-3 pt-3 border-t border-white/10">
@@ -1859,6 +1889,51 @@
                             class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">Analyze Pasted Payload</button>
                     </div>
                 </div>
+            </div>
+
+            <div id="debug-scan-panel" class="hidden cyber-panel p-4 sm:p-5 rounded-xl border border-white/10 flex flex-col gap-4 font-mono text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                    <div class="flex flex-col gap-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-sm font-bold text-white font-display tracking-wide">Non-Archived Server Anomaly Scan</span>
+                            <span id="debug-scan-badge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 text-[10px] font-bold uppercase">--</span>
+                        </div>
+                        <span id="debug-scan-summary" class="text-[11px] text-slate-400">Scanning live memory and servers.json (excluding compressed archives)...</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="scanActiveServersForAnomalies()"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-medium transition">
+                            Re-run Scan
+                        </button>
+                        <button type="button" onclick="closeDebugScanPanel()"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 text-[11px] transition">
+                            Close
+                        </button>
+                    </div>
+                </div>
+
+                <div id="debug-scan-loading" class="hidden py-6 flex flex-col items-center justify-center gap-2.5">
+                    <div class="w-6 h-6 rounded-full border-2 border-rose-500/20 border-t-rose-400 animate-spin"></div>
+                    <span class="text-slate-400 text-[11px]">Checking all non-archived servers for NaN, Infinity, dict/list values, and invalid parameters...</span>
+                </div>
+
+                <div id="debug-scan-controls" class="hidden flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="setDebugScanFilter('all')" id="debug-scan-filter-all"
+                            class="px-2.5 py-1 rounded-md bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold uppercase transition">All</button>
+                        <button type="button" onclick="setDebugScanFilter('nan')" id="debug-scan-filter-nan"
+                            class="px-2.5 py-1 rounded-md bg-white/5 text-slate-400 hover:text-white border border-white/10 text-[10px] font-bold uppercase transition">NaN / Inf</button>
+                        <button type="button" onclick="setDebugScanFilter('dict')" id="debug-scan-filter-dict"
+                            class="px-2.5 py-1 rounded-md bg-white/5 text-slate-400 hover:text-white border border-white/10 text-[10px] font-bold uppercase transition">Dict / List</button>
+                        <button type="button" onclick="setDebugScanFilter('live')" id="debug-scan-filter-live"
+                            class="px-2.5 py-1 rounded-md bg-white/5 text-slate-400 hover:text-white border border-white/10 text-[10px] font-bold uppercase transition">Live Only</button>
+                    </div>
+                    <input type="text" id="debug-scan-search" oninput="renderDebugScanResults()"
+                        placeholder="Filter by Job ID or field (e.g. APRM, Demand)..."
+                        class="bg-slate-900/90 border border-white/10 rounded-lg px-3 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500/50 w-full sm:w-72">
+                </div>
+
+                <div id="debug-scan-results" class="flex flex-col gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
             </div>
 
             <div id="debug-loading" class="hidden cyber-panel p-8 rounded-xl border border-white/5 flex flex-col items-center justify-center gap-3">
@@ -1982,11 +2057,23 @@
                                     class="rounded bg-slate-900 border-white/10 text-indigo-600 focus:ring-0">
                                 <span>Anomalies Only</span>
                             </label>
+                            <button type="button" onclick="navigateAnomalySnapshot(-1)" id="debug-prev-anomaly-btn"
+                                class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-[11px] transition font-bold disabled:opacity-30 disabled:cursor-not-allowed">
+                                &lt; Anomaly
+                            </button>
+                            <button type="button" onclick="navigateAnomalySnapshot(1)" id="debug-next-anomaly-btn"
+                                class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-[11px] transition font-bold disabled:opacity-30 disabled:cursor-not-allowed">
+                                Anomaly &gt;
+                            </button>
                             <button type="button" onclick="jumpToFirstAnomalySnapshot()" id="debug-jump-anomaly-btn"
                                 class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[11px] transition font-bold">
                                 First Anomaly
                             </button>
-                            <button type="button" onclick="copyDebugRawJson()"
+                            <button type="button" onclick="jumpToLatestSnapshot()"
+                                class="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] transition">
+                                Latest
+                            </button>
+                            <button type="button" id="debug-copy-json-btn" onclick="copyDebugRawJson()"
                                 class="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] transition">
                                 Copy JSON
                             </button>
@@ -2409,6 +2496,8 @@
                 loadAuditLogs(currentAuditPage);
             }
             if (viewName === 'debug' && CAN_DEBUG) {
+                loadDebugActiveServerList();
+                renderDebugRecentHistory();
                 const initDbgId = '{{ initial_debug_job_id | default("") }}';
                 const inputEl = document.getElementById('debug-server-id');
                 if (initDbgId && inputEl) {
@@ -5394,6 +5483,266 @@
         let currentDebugData = null;
         let selectedSnapshotTs = null;
         let filterAnomaliesOnly = false;
+        let currentDebugScanData = null;
+        let currentDebugScanFilter = 'all';
+
+        const DEBUG_HISTORY_KEY = 'rbwr_admin_debug_recent_servers';
+
+        function recordDebugHistory(jobId) {
+            if (!jobId || jobId === 'Custom Payload') return;
+            try {
+                const raw = localStorage.getItem(DEBUG_HISTORY_KEY);
+                let list = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(list)) list = [];
+                list = [jobId, ...list.filter(x => x !== jobId)].slice(0, 6);
+                localStorage.setItem(DEBUG_HISTORY_KEY, JSON.stringify(list));
+                renderDebugRecentHistory();
+            } catch {
+                // ignore storage restrictions
+            }
+        }
+
+        function renderDebugRecentHistory() {
+            const container = document.getElementById('debug-recent-history');
+            const chips = document.getElementById('debug-recent-chips');
+            if (!container || !chips) return;
+            let list = [];
+            try {
+                const raw = localStorage.getItem(DEBUG_HISTORY_KEY);
+                list = raw ? JSON.parse(raw) : [];
+            } catch {
+                list = [];
+            }
+            if (!Array.isArray(list) || list.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+            container.classList.remove('hidden');
+            chips.innerHTML = list.map(jid => `
+                <button type="button" onclick="setDebugServerAndRun('${escapeHtml(jid)}')"
+                    title="${escapeHtml(jid)}"
+                    class="px-2 py-0.5 rounded bg-white/5 hover:bg-indigo-600/25 text-slate-300 hover:text-indigo-200 border border-white/10 hover:border-indigo-500/40 text-[10px] font-mono transition">
+                    ${escapeHtml(jid.slice(0, 8))}
+                </button>
+            `).join('');
+        }
+
+        async function loadDebugActiveServerList() {
+            const sel = document.getElementById('debug-quick-server-select');
+            const dl = document.getElementById('debug-active-servers-datalist');
+            if (!sel && !dl) return;
+            try {
+                const res = await fetch('/admin/debug/active_servers');
+                if (!res.ok) return;
+                const payload = await res.json();
+                const servers = payload.servers || [];
+                if (sel) {
+                    const liveCount = servers.filter(s => s.is_live).length;
+                    let html = `<option value="">Select active server (${servers.length} shown, ${liveCount} live)...</option>`;
+                    servers.forEach(s => {
+                        const tag = s.is_live ? '[LIVE]' : '[CACHE]';
+                        html += `<option value="${escapeHtml(s.job_id)}">${tag} ${escapeHtml(s.short_id)} (${s.snapshot_count} snaps) - ${escapeHtml(s.job_id)}</option>`;
+                    });
+                    sel.innerHTML = html;
+                }
+                if (dl) {
+                    dl.innerHTML = servers.map(s => `<option value="${escapeHtml(s.job_id)}">${s.is_live ? 'LIVE' : 'CACHE'} - ${s.snapshot_count} snaps</option>`).join('');
+                }
+            } catch {
+                if (sel) sel.innerHTML = '<option value="">Unable to load active servers</option>';
+            }
+        }
+
+        function handleDebugQuickSelect(jobId) {
+            if (!jobId) return;
+            setDebugServerAndRun(jobId);
+        }
+
+        function clearDebugSearchInput() {
+            const input = document.getElementById('debug-server-id');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        async function scanActiveServersForAnomalies() {
+            const panel = document.getElementById('debug-scan-panel');
+            const loading = document.getElementById('debug-scan-loading');
+            const controls = document.getElementById('debug-scan-controls');
+            const resultsEl = document.getElementById('debug-scan-results');
+            const badge = document.getElementById('debug-scan-badge');
+            const summary = document.getElementById('debug-scan-summary');
+            const btn = document.getElementById('debug-scan-active-btn');
+            const btnLabel = document.getElementById('debug-scan-active-btn-label');
+
+            if (panel) panel.classList.remove('hidden');
+            if (loading) loading.classList.remove('hidden');
+            if (controls) controls.classList.add('hidden');
+            if (resultsEl) resultsEl.innerHTML = '';
+            if (badge) {
+                badge.textContent = 'SCANNING';
+                badge.className = 'px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold uppercase';
+            }
+            if (summary) summary.textContent = 'Scanning live memory and servers.json (excluding compressed archives)...';
+            if (btn) btn.disabled = true;
+            if (btnLabel) btnLabel.textContent = 'Scanning...';
+
+            try {
+                const res = await fetch('/admin/debug/scan_active');
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+                }
+                currentDebugScanData = data;
+                currentDebugScanFilter = 'all';
+                updateDebugScanFilterButtons();
+                renderDebugScanResults();
+            } catch (err) {
+                console.error('Active server scan error:', err);
+                if (badge) {
+                    badge.textContent = 'SCAN FAILED';
+                    badge.className = 'px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold uppercase';
+                }
+                if (summary) summary.textContent = 'Error scanning non-archived servers: ' + err.message;
+                if (resultsEl) {
+                    resultsEl.innerHTML = `<div class="p-4 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs">${escapeHtml(err.message)}</div>`;
+                }
+            } finally {
+                if (loading) loading.classList.add('hidden');
+                if (btn) btn.disabled = false;
+                if (btnLabel) btnLabel.textContent = 'Scan Active Servers';
+            }
+        }
+
+        function closeDebugScanPanel() {
+            const panel = document.getElementById('debug-scan-panel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function setDebugScanFilter(filter) {
+            currentDebugScanFilter = filter;
+            updateDebugScanFilterButtons();
+            renderDebugScanResults();
+        }
+
+        function updateDebugScanFilterButtons() {
+            ['all', 'nan', 'dict', 'live'].forEach(key => {
+                const el = document.getElementById('debug-scan-filter-' + key);
+                if (!el) return;
+                if (key === currentDebugScanFilter) {
+                    el.className = 'px-2.5 py-1 rounded-md bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold uppercase transition';
+                } else {
+                    el.className = 'px-2.5 py-1 rounded-md bg-white/5 text-slate-400 hover:text-white border border-white/10 text-[10px] font-bold uppercase transition';
+                }
+            });
+        }
+
+        function renderDebugScanResults() {
+            if (!currentDebugScanData) return;
+            const data = currentDebugScanData;
+            const badge = document.getElementById('debug-scan-badge');
+            const summary = document.getElementById('debug-scan-summary');
+            const controls = document.getElementById('debug-scan-controls');
+            const resultsEl = document.getElementById('debug-scan-results');
+            const searchEl = document.getElementById('debug-scan-search');
+            const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+
+            const affectedCount = data.affected_servers_count || 0;
+            if (badge) {
+                if (affectedCount > 0) {
+                    badge.textContent = `${affectedCount} AFFECTED SERVER${affectedCount === 1 ? '' : 'S'}`;
+                    badge.className = 'px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold uppercase';
+                } else {
+                    badge.textContent = 'ALL HEALTHY';
+                    badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold uppercase';
+                }
+            }
+            if (summary) {
+                summary.textContent = `Scanned ${data.scanned_servers || 0} non-archived servers (${data.scanned_snapshots || 0} snapshots, ${data.live_servers_count || 0} live) in ${data.scan_duration_ms || 0}ms - ${data.total_anomalies || 0} total anomalies found.`;
+            }
+
+            const allServers = data.servers || [];
+            if (allServers.length === 0) {
+                if (controls) controls.classList.add('hidden');
+                if (resultsEl) {
+                    resultsEl.innerHTML = `
+                        <div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 text-emerald-300 text-xs flex items-center justify-between gap-3">
+                            <span>All ${data.scanned_servers || 0} active (non-archived) servers passed validation. No NaN, Infinity, dict/list, or unparseable parameter values were found.</span>
+                        </div>
+                    `;
+                }
+                return;
+            }
+
+            if (controls) controls.classList.remove('hidden');
+
+            const filtered = allServers.filter(s => {
+                if (currentDebugScanFilter === 'nan' && !(s.has_roblox_nan || s.has_non_finite)) return false;
+                if (currentDebugScanFilter === 'dict' && !(s.anomaly_types || []).some(t => t.includes('dict') || t === 'list')) return false;
+                if (currentDebugScanFilter === 'live' && !s.is_live) return false;
+                if (query) {
+                    const hay = `${s.job_id} ${(s.affected_fields || []).join(' ')} ${(s.anomaly_types || []).join(' ')} ${s.sample_message || ''}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (!resultsEl) return;
+            if (filtered.length === 0) {
+                resultsEl.innerHTML = '<div class="p-4 text-center text-slate-500 text-xs">No flagged servers match the active filter.</div>';
+                return;
+            }
+
+            resultsEl.innerHTML = filtered.map(s => {
+                const rawPreview = typeof s.sample_raw_value === 'object' && s.sample_raw_value !== null
+                    ? JSON.stringify(s.sample_raw_value)
+                    : String(s.sample_raw_value ?? '');
+                const shortRaw = rawPreview.length > 90 ? rawPreview.slice(0, 90) + '...' : rawPreview;
+                const fieldsHtml = (s.affected_fields || []).slice(0, 6).map(f =>
+                    `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px]">${escapeHtml(f)}</span>`
+                ).join('') + ((s.affected_fields || []).length > 6 ? `<span class="text-slate-500 text-[10px]">+${s.affected_fields.length - 6} more</span>` : '');
+
+                return `
+                    <div class="p-3.5 rounded-xl border border-rose-500/25 bg-rose-500/5 hover:border-rose-400/50 transition flex flex-col gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded ${s.is_live ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-300 border border-white/10'} text-[10px] font-bold uppercase">${s.is_live ? 'LIVE' : 'CACHE'}</span>
+                                <span class="text-white font-bold text-xs">${escapeHtml(s.job_id)}</span>
+                                <span class="text-rose-300 text-[10px] font-bold">${s.anomalous_snapshots_count}/${s.total_snapshots} bad snaps (${s.total_anomalies} anomalies)</span>
+                                ${(s.has_roblox_nan || s.has_non_finite) ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-500/50 text-[10px] font-bold uppercase">NAN / INF</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="inspectFromScanResult('${escapeHtml(s.job_id)}', '${escapeHtml(s.first_anomaly_timestamp || '')}')"
+                                    class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition">
+                                    Inspect Bad Snapshot
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] text-slate-500 uppercase font-bold">Fields:</span>
+                            ${fieldsHtml}
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                            <span class="truncate max-w-full">Sample <code class="text-rose-300">${escapeHtml(s.sample_field || '')}</code> = <code class="text-amber-300">${escapeHtml(shortRaw)}</code></span>
+                            <span class="text-slate-500 whitespace-nowrap">First bad: ${escapeHtml(s.first_anomaly_timestamp || '--')}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function inspectFromScanResult(jobId, anomalyTs) {
+            const input = document.getElementById('debug-server-id');
+            if (input) input.value = jobId;
+            await runServerDebug(jobId);
+            if (anomalyTs) {
+                inspectSnapshotAt(anomalyTs);
+            } else {
+                const resultsEl = document.getElementById('debug-results');
+                if (resultsEl) resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
 
         function setDebugServerAndRun(jobId) {
             const input = document.getElementById('debug-server-id');
@@ -5417,6 +5766,17 @@
             if (jobId) {
                 runServerDebug(jobId);
             }
+        }
+
+        function copyDebugJobId(btn) {
+            const jobId = currentDebugData && currentDebugData.job_id ? currentDebugData.job_id : '';
+            if (!jobId) return;
+            navigator.clipboard.writeText(jobId).then(() => {
+                if (!btn) return;
+                const prev = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(() => { btn.textContent = prev; }, 1400);
+            }).catch(() => {});
         }
 
         function toggleDebugSimulator() {
@@ -5539,23 +5899,37 @@
 
         function renderDebugResults(data) {
             currentDebugData = data;
+            if (data && data.job_id && data.source !== 'Custom Injected State Payload') {
+                recordDebugHistory(data.job_id);
+            }
             const notFound = document.getElementById('debug-not-found');
             const results = document.getElementById('debug-results');
             if (notFound) notFound.classList.add('hidden');
             if (results) results.classList.remove('hidden');
+
+            const isRealServer = data && data.job_id && data.source !== 'Custom Injected State Payload';
+            const headerActionsHtml = `
+                <div class="flex items-center gap-2 flex-wrap font-mono text-[11px] shrink-0">
+                    ${data.job_id ? `<span class="px-2 py-1 rounded bg-black/50 border border-white/10 text-slate-300 select-all">${escapeHtml(data.job_id)}</span>` : ''}
+                    ${data.job_id ? `<button type="button" onclick="copyDebugJobId(this)" class="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition">Copy ID</button>` : ''}
+                    ${isRealServer ? `<a href="/server/${encodeURIComponent(data.job_id)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 transition">Open Server Page</a>` : ''}
+                    ${data.first_anomalous_snapshot ? `<button type="button" onclick="jumpToFirstAnomalySnapshot()" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 font-bold transition">Inspect First Anomaly</button>` : ''}
+                </div>
+            `;
 
             const banner = document.getElementById('debug-verdict-banner');
             if (banner) {
                 if (data.has_dict_demand) {
                     banner.className = "cyber-panel p-5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex flex-col gap-3";
                     banner.innerHTML = `
-                        <div class="flex items-start gap-3">
+                        <div class="flex items-start justify-between flex-wrap gap-3">
                             <div class="flex flex-col gap-1">
                                 <h3 class="text-sm font-bold font-mono text-rose-300 uppercase tracking-wide">Critical Anomaly: Dictionary Object Detected in Demand Setpoint</h3>
                                 <p class="text-xs font-mono text-slate-300 leading-relaxed">
                                     ${data.first_anomaly ? escapeHtml(data.first_anomaly.message) : 'A snapshot in this server received a dictionary instead of a numeric value for electrical demand.'}
                                 </p>
                             </div>
+                            ${headerActionsHtml}
                         </div>
                         <div class="p-3 bg-black/40 rounded-lg border border-rose-500/20 text-[11px] font-mono text-slate-300 flex flex-col gap-1.5">
                             <span class="text-rose-400 font-bold uppercase tracking-wider text-[10px]">Root Cause & Mitigation:</span>
@@ -5566,21 +5940,23 @@
                 } else if (data.total_anomalies > 0) {
                     banner.className = "cyber-panel p-5 rounded-xl border border-amber-500/40 bg-amber-500/10 flex flex-col gap-3";
                     banner.innerHTML = `
-                        <div class="flex items-start gap-3">
+                        <div class="flex items-start justify-between flex-wrap gap-3">
                             <div class="flex flex-col gap-1">
                                 <h3 class="text-sm font-bold font-mono text-amber-300 uppercase tracking-wide">Anomalies Detected (${data.total_anomalies})</h3>
-                                <p class="text-xs font-mono text-slate-300 leading-relaxed">Found non-standard or unparseable field structures in this server's snapshots.</p>
+                                <p class="text-xs font-mono text-slate-300 leading-relaxed">${data.first_anomaly ? escapeHtml(data.first_anomaly.message) : 'Found non-standard or unparseable field structures in this server\'s snapshots.'}</p>
                             </div>
+                            ${headerActionsHtml}
                         </div>
                     `;
                 } else {
                     banner.className = "cyber-panel p-5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col gap-3";
                     banner.innerHTML = `
-                        <div class="flex items-start gap-3">
+                        <div class="flex items-start justify-between flex-wrap gap-3">
                             <div class="flex flex-col gap-1">
                                 <h3 class="text-sm font-bold font-mono text-emerald-300 uppercase tracking-wide">All Snapshot Structures Valid</h3>
                                 <p class="text-xs font-mono text-slate-400 leading-relaxed">All evaluated snapshots contained valid numeric values for demand, output, APRM, and core operational stats.</p>
                             </div>
+                            ${headerActionsHtml}
                         </div>
                     `;
                 }
@@ -5737,6 +6113,7 @@
             if (selectedSnapshotTs) {
                 renderSnapshotDetails(selectedSnapshotTs);
             }
+            setDebugSubTab((data.total_anomalies || 0) > 0 ? 'anomalies' : 'snapshot-json');
 
             const timelineBody = document.getElementById('debug-timeline-body');
             if (timelineBody) {
@@ -5922,9 +6299,14 @@
             if (anomBanner) {
                 if (summaryEntry.has_anomaly && summaryEntry.anomalies && summaryEntry.anomalies.length > 0) {
                     anomBanner.classList.remove('hidden');
-                    const firstAnom = summaryEntry.anomalies[0];
-                    if (anomTag) anomTag.textContent = firstAnom.field ? `${firstAnom.unit}.${firstAnom.field}` : "Snapshot Field";
-                    if (anomText) anomText.textContent = firstAnom.message || "Non-numeric data structure encountered.";
+                    const fieldsSummary = summaryEntry.anomalies.map(a => a.field ? `${a.unit}.${a.field}` : 'Snapshot Field').join(', ');
+                    if (anomTag) anomTag.textContent = `${summaryEntry.anomalies.length} issue${summaryEntry.anomalies.length === 1 ? '' : 's'}: ${fieldsSummary}`;
+                    if (anomText) {
+                        anomText.innerHTML = summaryEntry.anomalies.map(a => {
+                            const rawStr = typeof a.raw_value === 'object' && a.raw_value !== null ? JSON.stringify(a.raw_value) : String(a.raw_value ?? '');
+                            return `<div class="py-0.5"><span class="text-rose-300 font-bold">${escapeHtml(a.unit)}.${escapeHtml(a.field)}</span> = <code class="text-amber-300">${escapeHtml(rawStr)}</code> — ${escapeHtml(a.message || 'Invalid field value')}</div>`;
+                        }).join('');
+                    }
                 } else {
                     anomBanner.classList.add('hidden');
                 }
@@ -5942,15 +6324,21 @@
                 } else if (typeof val === 'object') {
                     el.textContent = JSON.stringify(val);
                     el.className = 'font-bold text-rose-400 font-mono text-[10px] break-all';
+                } else if (typeof val === 'string' && ['nan', '+nan', '-nan', 'inf', '+inf', '-inf', 'infinity', '-infinity'].includes(val.trim().toLowerCase())) {
+                    el.textContent = val;
+                    el.className = 'font-bold text-rose-400 font-mono';
                 } else {
                     el.textContent = `${val}${suffix}`;
                     el.className = 'font-bold text-slate-200';
                 }
             };
 
+            const u1OutVal = u1['Output (MW)'] !== undefined ? u1['Output (MW)'] : (u1.Output !== undefined ? u1.Output : u1.ElectricOutputMW);
+            const u2OutVal = u2['Output (MW)'] !== undefined ? u2['Output (MW)'] : (u2.Output !== undefined ? u2.Output : u2.ElectricOutputMW);
+
             setField('debug-snap-u1-demand', u1.DemandU1 !== undefined ? u1.DemandU1 : u1.Demand);
             setField('debug-snap-u1-next-demand', u1.NextDemandU1 !== undefined ? u1.NextDemandU1 : u1.NextDemand);
-            setField('debug-snap-u1-output', u1.Output !== undefined ? u1.Output : u1.ElectricOutputMW, ' MW');
+            setField('debug-snap-u1-output', u1OutVal, ' MW');
             setField('debug-snap-u1-aprm', u1.APRM, '%');
             setField('debug-snap-u1-temp', u1['Reactor Temp'], ' °C');
             setField('debug-snap-u1-pps', u1.PointsPerSecond, ' pts/s');
@@ -5962,7 +6350,7 @@
 
             setField('debug-snap-u2-demand', u2.DemandU2 !== undefined ? u2.DemandU2 : u2.Demand);
             setField('debug-snap-u2-next-demand', u2.NextDemandU2 !== undefined ? u2.NextDemandU2 : u2.NextDemand);
-            setField('debug-snap-u2-output', u2.Output !== undefined ? u2.Output : u2.ElectricOutputMW, ' MW');
+            setField('debug-snap-u2-output', u2OutVal, ' MW');
             setField('debug-snap-u2-aprm', u2.APRM, '%');
             setField('debug-snap-u2-temp', u2['Reactor Temp'], ' °C');
             setField('debug-snap-u2-pps', u2.PointsPerSecond, ' pts/s');
@@ -5983,6 +6371,13 @@
             const nextBtn = document.getElementById('debug-snap-next-btn');
             if (prevBtn) prevBtn.disabled = (idx <= 0);
             if (nextBtn) nextBtn.disabled = (idx < 0 || idx >= snaps.length - 1);
+
+            const anomSnaps = (currentDebugData.snapshots_summary || []).filter(s => s.has_anomaly);
+            const anomIdx = anomSnaps.findIndex(s => s.timestamp === timestamp);
+            const prevAnomBtn = document.getElementById('debug-prev-anomaly-btn');
+            const nextAnomBtn = document.getElementById('debug-next-anomaly-btn');
+            if (prevAnomBtn) prevAnomBtn.disabled = anomSnaps.length === 0 || (anomIdx === 0);
+            if (nextAnomBtn) nextAnomBtn.disabled = anomSnaps.length === 0 || (anomIdx === anomSnaps.length - 1);
         }
 
         function handleDebugSnapshotSelect(timestamp) {
@@ -6010,6 +6405,30 @@
                 if (!stillValid) {
                     renderSnapshotDetails(snaps[0].timestamp);
                 }
+            }
+        }
+
+        function navigateAnomalySnapshot(direction) {
+            if (!currentDebugData) return;
+            const anomSnaps = (currentDebugData.snapshots_summary || []).filter(s => s.has_anomaly);
+            if (anomSnaps.length === 0) return;
+            const curIdx = anomSnaps.findIndex(s => s.timestamp === selectedSnapshotTs);
+            let targetIdx;
+            if (curIdx === -1) {
+                targetIdx = direction > 0 ? 0 : anomSnaps.length - 1;
+            } else {
+                targetIdx = Math.max(0, Math.min(anomSnaps.length - 1, curIdx + direction));
+            }
+            setDebugSubTab('snapshot-json');
+            renderSnapshotDetails(anomSnaps[targetIdx].timestamp);
+        }
+
+        function jumpToLatestSnapshot() {
+            if (!currentDebugData) return;
+            const snaps = getActiveSnapshotsList();
+            if (snaps.length > 0) {
+                setDebugSubTab('snapshot-json');
+                renderSnapshotDetails(snaps[snaps.length - 1].timestamp);
             }
         }
 
@@ -6052,9 +6471,14 @@
 
         function copyDebugRawJson() {
             const rawContent = document.getElementById('debug-raw-snap-content');
+            const btn = document.getElementById('debug-copy-json-btn');
             if (rawContent && rawContent.textContent) {
                 navigator.clipboard.writeText(rawContent.textContent).then(() => {
-                    alert('Raw snapshot JSON copied to clipboard.');
+                    if (btn) {
+                        const prev = btn.textContent;
+                        btn.textContent = 'Copied';
+                        setTimeout(() => { btn.textContent = prev; }, 1400);
+                    }
                 }).catch(() => {
                     alert('Could not copy JSON to clipboard.');
                 });
