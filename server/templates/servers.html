@@ -178,7 +178,7 @@
             <h2 id="serverSectionHeading" class="text-xl sm:text-2xl font-display font-semibold text-white">Active
                 Server Instances</h2>
             <p id="serverCountLabel" class="text-xs text-gray-400 font-mono mt-0.5">Showing {{ servers |
-                rejectattr('is_private') | list | length }}
+                rejectattr('is_private') | rejectattr('is_historical') | list | length }}
                 active servers</p>
         </div>
 
@@ -186,9 +186,9 @@
             <div
                 class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono shrink-0">
                 <button type="button" onclick="setStatusFilter('all', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-300 transition-all cursor-pointer active bg-white/10 text-white font-semibold">All</button>
+                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">All</button>
                 <button type="button" onclick="setStatusFilter('active', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">Active</button>
+                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-300 transition-all cursor-pointer active bg-white/10 text-white font-semibold">Active</button>
                 <button type="button" onclick="setStatusFilter('historical', this)"
                     class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">Historical</button>
                 <button type="button" onclick="setStatusFilter('persistent', this)"
@@ -520,7 +520,7 @@
     let matchingCards = [];
     let serverCountLabel = null;
     let noResultsNotice = null;
-    let currentStatusFilter = 'all';
+    let currentStatusFilter = 'active';
     let currentSort = 'top_servers';
     let currentArchiveSort = 'newest';
     let lookupDebounceTimer = null;
@@ -572,7 +572,7 @@
             clearTimeout(urlUpdateDebounceTimer);
             const url = new URL(window.location);
 
-            if (currentStatusFilter && currentStatusFilter !== 'all') {
+            if (currentStatusFilter && currentStatusFilter !== 'active') {
                 url.searchParams.set('tab', currentStatusFilter);
                 url.searchParams.delete('status');
             } else {
@@ -768,7 +768,7 @@
                 if (currentStatusFilter === 'historical') heading.textContent = 'Historical Server Instances';
                 else if (currentStatusFilter === 'persistent') heading.textContent = 'Persistent Server Instances';
                 else if (currentStatusFilter === 'active') heading.textContent = 'Active Server Instances';
-                else heading.textContent = 'Active Server Instances';
+                else heading.textContent = 'All Server Instances';
             }
             if (searchInput) searchInput.placeholder = 'Search by Job ID or Server ID...';
 
@@ -1332,7 +1332,7 @@
                 matchesStatus = isPersistent;
             }
 
-            const showPrivate = (query.length > 0) || (currentSort === 'private_first') || (currentSort === 'public_first');
+            const showPrivate = (currentStatusFilter === 'all') || (query.length > 0) || (currentSort === 'private_first') || (currentSort === 'public_first');
             let isVisible = false;
 
             if (isArchived) {
@@ -1441,15 +1441,19 @@
             if (totalItems === 0) {
                 serverCountLabel.textContent = 'Showing 0 servers';
             } else if (totalItems <= PAGE_SIZE) {
-                if (query.length === 0 && currentStatusFilter === 'all') {
+                if (query.length === 0 && currentStatusFilter === 'active') {
                     serverCountLabel.textContent = `Showing ${totalItems} active server${totalItems === 1 ? '' : 's'}`;
+                } else if (query.length === 0 && currentStatusFilter === 'all') {
+                    serverCountLabel.textContent = `Showing ${totalItems} server${totalItems === 1 ? '' : 's'} (including private)`;
                 } else {
                     serverCountLabel.textContent = `Showing ${totalItems} matching server${totalItems === 1 ? '' : 's'}`;
                 }
             } else {
                 const rangeText = `${startIdx + 1}–${Math.min(endIdx, totalItems)}`;
-                if (query.length === 0 && currentStatusFilter === 'all') {
+                if (query.length === 0 && currentStatusFilter === 'active') {
                     serverCountLabel.textContent = `Showing ${rangeText} of ${totalItems} active servers`;
+                } else if (query.length === 0 && currentStatusFilter === 'all') {
+                    serverCountLabel.textContent = `Showing ${rangeText} of ${totalItems} servers (including private)`;
                 } else {
                     serverCountLabel.textContent = `Showing ${rangeText} of ${totalItems} matching servers`;
                 }
@@ -1608,9 +1612,9 @@
         const pageParam = parseInt(urlParams.get('page'), 10);
         currentPage = (!isNaN(pageParam) && pageParam > 0) ? pageParam : 1;
 
-        const tabParam = (urlParams.get('tab') || urlParams.get('status') || 'all').toLowerCase();
+        const tabParam = (urlParams.get('tab') || urlParams.get('status') || 'active').toLowerCase();
         const validStatuses = ['all', 'active', 'historical', 'persistent', 'archives'];
-        const effectiveStatus = validStatuses.includes(tabParam) ? tabParam : 'all';
+        const effectiveStatus = validStatuses.includes(tabParam) ? tabParam : 'active';
 
         const matchingBtn = Array.from(document.querySelectorAll('.status-filter-btn')).find(b => {
             return b.textContent.trim().toLowerCase() === effectiveStatus;
@@ -1669,9 +1673,9 @@
             });
         }
 
-        const initialStatus = (urlParams.get('tab') || urlParams.get('status') || 'all').toLowerCase();
+        const initialStatus = (urlParams.get('tab') || urlParams.get('status') || 'active').toLowerCase();
         const validStatuses = ['all', 'active', 'historical', 'persistent', 'archives'];
-        const effectiveStatus = validStatuses.includes(initialStatus) ? initialStatus : 'all';
+        const effectiveStatus = validStatuses.includes(initialStatus) ? initialStatus : 'active';
 
         const matchingBtn = Array.from(document.querySelectorAll('.status-filter-btn')).find(b => {
             return b.textContent.trim().toLowerCase() === effectiveStatus;
