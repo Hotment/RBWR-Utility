@@ -5954,7 +5954,7 @@
             setField('debug-snap-u1-aprm', u1.APRM, '%');
             setField('debug-snap-u1-temp', u1['Reactor Temp'], ' °C');
             setField('debug-snap-u1-pps', u1.PointsPerSecond, ' pts/s');
-            const u1Fa = data.fuel_assessment && data.fuel_assessment.unit1 ? data.fuel_assessment.unit1 : null;
+            const u1Fa = currentDebugData.fuel_assessment && currentDebugData.fuel_assessment.unit1 ? currentDebugData.fuel_assessment.unit1 : null;
             const u1FuelVal = u1Fa
                 ? (u1Fa.kalman_fuel ?? u1Fa.projected_fuel ?? u1Fa.weighted_fuel ?? u1Fa.median_fuel ?? u1.EstimatedFuel ?? null)
                 : (u1.EstimatedFuel !== undefined ? u1.EstimatedFuel : null);
@@ -5966,7 +5966,7 @@
             setField('debug-snap-u2-aprm', u2.APRM, '%');
             setField('debug-snap-u2-temp', u2['Reactor Temp'], ' °C');
             setField('debug-snap-u2-pps', u2.PointsPerSecond, ' pts/s');
-            const u2Fa = data.fuel_assessment && data.fuel_assessment.unit2 ? data.fuel_assessment.unit2 : null;
+            const u2Fa = currentDebugData.fuel_assessment && currentDebugData.fuel_assessment.unit2 ? currentDebugData.fuel_assessment.unit2 : null;
             const u2FuelVal = u2Fa
                 ? (u2Fa.kalman_fuel ?? u2Fa.projected_fuel ?? u2Fa.weighted_fuel ?? u2Fa.median_fuel ?? u2.EstimatedFuel ?? null)
                 : (u2.EstimatedFuel !== undefined ? u2.EstimatedFuel : null);
