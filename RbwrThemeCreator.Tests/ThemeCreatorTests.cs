@@ -1409,4 +1409,28 @@ public class ThemeCreatorTests : IDisposable
         vm.RemoveAssetCommand.Execute(vm.Assets.First());
         Assert.Null(vm.GetElementOverride("PowerBanner"));
     }
+
+    [Fact]
+    public void ElementOverrides_AutoRaiseMinAppVersion_To240()
+    {
+        var vm = new MainViewModel();
+        vm.MinAppVersion = "2.3.0";
+
+        string? toastTitle = null;
+        vm.RequestWarningToast += (title, _) => toastTitle = title;
+
+        vm.SetElementBrushOverride("GenLoadCard", ElementPropertyKind.Background, new ElementBrushValue(Color.Parse("#221133")));
+        Assert.Equal(MainViewModel.ElementOverridesMinOverlay, vm.MinAppVersion);
+        Assert.Equal("2.4.0", vm.MinAppVersion);
+        Assert.Equal("MIN. OVERLAY RAISED", toastTitle);
+
+        // Higher Min. overlay stays intact
+        vm.MinAppVersion = "2.5.0";
+        Assert.Equal("2.5.0", vm.MinAppVersion);
+
+        // Clearing overrides allows targeting an older overlay again
+        vm.ResetAllElementOverrides();
+        vm.MinAppVersion = "2.3.0";
+        Assert.Equal("2.3.0", vm.MinAppVersion);
+    }
 }

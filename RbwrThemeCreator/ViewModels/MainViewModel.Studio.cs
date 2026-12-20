@@ -270,6 +270,7 @@ public partial class MainViewModel
     private void OnElementOverridesChanged()
     {
         SyncElementOverrideIndicators();
+        EnsureMinOverlayForElementOverrides();
         Inspector.RefreshOverrideStatus();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
         OnEdited();

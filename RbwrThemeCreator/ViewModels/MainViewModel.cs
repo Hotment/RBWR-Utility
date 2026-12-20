@@ -1115,10 +1115,26 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     public const string AnimatedColoursMinOverlay = "2.3.1";
 
+    /// <summary>
+    /// First overlay version supporting Theme Creator v2.0 per-element overrides (<c>El_*</c> dynamic
+    /// bindings, cross-NameScope <c>#ControlName</c> selectors, and <c>ImageBrush</c> inside style setters).
+    /// </summary>
+    public const string ElementOverridesMinOverlay = "2.4.0";
+
     public bool HasAnimatedColours => _tokens.Values.Any(t => t.IsAnimated);
+    public bool HasElementOverrides => _elementOverrides.Count > 0;
 
     /// <summary>Asks the window to show a warning toast (bottom-right): title, message.</summary>
     public event Action<string, string>? RequestWarningToast;
+
+    private (string? MinVersion, string? Reason) GetRequiredMinOverlay()
+    {
+        if (HasElementOverrides)
+            return (ElementOverridesMinOverlay, "per-element overrides");
+        if (HasAnimatedColours)
+            return (AnimatedColoursMinOverlay, "animated colours");
+        return (null, null);
+    }
 
     /// <summary>Raises Min. overlay to <see cref="AnimatedColoursMinOverlay"/> when the theme has animated colours.</summary>
     private void EnsureMinOverlayForAnimations()
@@ -1132,26 +1148,49 @@ public partial class MainViewModel : ObservableObject
             $"Animated colours need overlay {AnimatedColoursMinOverlay} or newer (older overlays can crash), so Min. overlay is now {AnimatedColoursMinOverlay}.");
     }
 
+    /// <summary>Raises Min. overlay to <see cref="ElementOverridesMinOverlay"/> when the theme has per-element overrides.</summary>
+    internal void EnsureMinOverlayForElementOverrides()
+    {
+        OnPropertyChanged(nameof(HasElementOverrides));
+        if (_suppressChanges || !HasElementOverrides || IsVersionAtLeast(MinAppVersion, ElementOverridesMinOverlay))
+            return;
+        MinAppVersion = ElementOverridesMinOverlay;
+        SetStatus($"Min. overlay set to {ElementOverridesMinOverlay}: per-element overrides need overlay v{ElementOverridesMinOverlay} or newer.");
+        RequestWarningToast?.Invoke("MIN. OVERLAY RAISED",
+            $"Per-element overrides need overlay {ElementOverridesMinOverlay} or newer, so Min. overlay is now {ElementOverridesMinOverlay}.");
+    }
+
     /// <summary>
-    /// A theme with animated colours cannot target an older overlay: a lower Min. overlay typed by hand
-    /// goes straight back to <see cref="AnimatedColoursMinOverlay"/>, with a warning toast.
+    /// Themes using newer features cannot target an older overlay: a lower Min. overlay typed by hand
+    /// goes straight back to the required minimum version, with a warning toast.
     /// </summary>
     partial void OnMinAppVersionChanged(string value)
     {
         foreach (var token in _tokens.Values)
             token.NotifyAnimationAllowed();
-        if (_suppressChanges || !HasAnimatedColours || IsVersionAtLeast(value, AnimatedColoursMinOverlay))
+        var (required, reason) = GetRequiredMinOverlay();
+        if (_suppressChanges || required == null || IsVersionAtLeast(value, required))
             return;
         // After the text box has finished writing, so it shows the corrected value.
         Dispatcher.UIThread.Post(() =>
         {
-            if (!HasAnimatedColours || IsVersionAtLeast(MinAppVersion, AnimatedColoursMinOverlay)) return;
-            MinAppVersion = AnimatedColoursMinOverlay;
-            SetStatus($"Min. overlay can't be lower than {AnimatedColoursMinOverlay} while the theme has animated colours.", isError: true);
+            var (curReq, curReason) = GetRequiredMinOverlay();
+            if (curReq == null || IsVersionAtLeast(MinAppVersion, curReq)) return;
+            MinAppVersion = curReq;
+            SetStatus($"Min. overlay can't be lower than {curReq} while the theme uses {curReason}.", isError: true);
         });
-        RequestWarningToast?.Invoke("NOT POSSIBLE WITH ANIMATED COLOURS",
-            $"Overlays older than {AnimatedColoursMinOverlay} can't use animated colours (they can crash), so Min. overlay stays at {AnimatedColoursMinOverlay}. "
-            + "Set every colour to SOLID or GRADIENT to target an older overlay.");
+        if (required == ElementOverridesMinOverlay)
+        {
+            RequestWarningToast?.Invoke("NOT POSSIBLE WITH PER-ELEMENT OVERRIDES",
+                $"Overlays older than {ElementOverridesMinOverlay} don't support v2.0 per-element overrides, so Min. overlay stays at {ElementOverridesMinOverlay}. "
+                + "Clear all per-element overrides to target an older overlay.");
+        }
+        else
+        {
+            RequestWarningToast?.Invoke("NOT POSSIBLE WITH ANIMATED COLOURS",
+                $"Overlays older than {AnimatedColoursMinOverlay} can't use animated colours (they can crash), so Min. overlay stays at {AnimatedColoursMinOverlay}. "
+                + "Set every colour to SOLID or GRADIENT to target an older overlay.");
+        }
     }
 
     /// <summary>"2.4" >= "2.3.1"; empty or unreadable counts as too old.</summary>

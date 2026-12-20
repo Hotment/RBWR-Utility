@@ -207,7 +207,7 @@ public partial class MainViewModel
                 ("author", Str("Theme author name"), false),
                 ("version", Str("Semantic version string, e.g. 1.0.0"), false),
                 ("description", Str("Theme description"), false),
-                ("min_app_version", Str("Minimum RBWR Overlay version, e.g. 2.3.0 (auto-raised to 2.3.1 if animated colours are used)"), false),
+                ("min_app_version", Str("Minimum RBWR Overlay version, e.g. 2.3.0 (auto-raised to 2.3.1 for animated colours, or 2.4.0 for per-element overrides)"), false),
                 ("font_family", Str("Main UI font family list"), false),
                 ("mono_font_family", Str("Numeric/monospace font family list"), false)),
             a => OnUi(() => SetThemeInfoTool(a))),
