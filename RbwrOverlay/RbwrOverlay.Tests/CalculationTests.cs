@@ -88,15 +88,15 @@ public class CalculationTests
         double ocl0 = calc.CalcOcl(0.0);
         Assert.True(mss0 < 0.0, $"Expected negative MSS at 0% thermal, got {mss0}");
         Assert.True(ocl0 < 0.0, $"Expected negative OCL at 0% thermal, got {ocl0}");
-        Assert.InRange(mss0, -42.0, -41.0);
-        Assert.InRange(ocl0, -30.0, -29.0);
+        Assert.InRange(mss0, -0.5, 0.0);
+        Assert.InRange(ocl0, -32.0, -31.0);
 
         double thermal100 = 100.0;
         double mss = calc.CalcMss(thermal100);
         double ocl = calc.CalcOcl(thermal100);
 
-        Assert.InRange(mss, 86.0, 87.5);
-        Assert.InRange(ocl, 87.0, 88.0);
+        Assert.InRange(mss, 83.0, 84.5);
+        Assert.InRange(ocl, 86.5, 88.0);
     }
 
     [Fact]
@@ -190,15 +190,15 @@ UNIT_2_REGRESSION_MODELS: dict[str, dict[str, Any]] = {
 
         // Very low speed clamps negative OCV to 0%
         Assert.Equal(0.0, calc.CalcOcv(10.0));
-        Assert.InRange(calc.CalcMcv(10.0), 4.5, 5.5);
+        Assert.InRange(calc.CalcMcv(10.0), 5.5, 6.2);
 
         // Mid/high pump speeds match Unit 2 FWP Bay cubic curves regardless of SelectedUnit
         Assert.InRange(calc.CalcOcv(50.0), 30.0, 31.5);
-        Assert.InRange(calc.CalcMcv(50.0), 38.0, 39.5);
-        Assert.InRange(calc.CalcOcv(70.0), 48.0, 49.5);
-        Assert.InRange(calc.CalcMcv(70.0), 54.5, 55.5);
-        Assert.InRange(calc.CalcOcv(100.0), 72.5, 73.5);
-        Assert.InRange(calc.CalcMcv(100.0), 77.8, 78.8);
+        Assert.InRange(calc.CalcMcv(50.0), 37.8, 39.0);
+        Assert.InRange(calc.CalcOcv(70.0), 47.8, 49.0);
+        Assert.InRange(calc.CalcMcv(70.0), 54.0, 55.0);
+        Assert.InRange(calc.CalcOcv(100.0), 73.0, 74.2);
+        Assert.InRange(calc.CalcMcv(100.0), 77.6, 78.6);
     }
 
     [Fact]

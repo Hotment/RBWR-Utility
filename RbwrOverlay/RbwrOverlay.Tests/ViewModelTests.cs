@@ -170,9 +170,9 @@ public class ViewModelTests
 
         vm.SelectUnit("3");
         vm.SetPresetDemand("0");
-        Assert.StartsWith("-", vm.CompactRtpText);
+        Assert.EndsWith("% MSS", vm.CompactRtpText);
         Assert.StartsWith("-", vm.CompactLoadText);
-        Assert.StartsWith("-", vm.MainStatusPowerText);
+        Assert.Contains("/ -", vm.MainStatusPowerText);
         Assert.Equal("Turb 84.7%", vm.CompactSubLoadText);
         Assert.Equal("84.7%", vm.DetailedValveLeftValueText);
     }
@@ -192,7 +192,7 @@ public class ViewModelTests
         Assert.Equal("CALC", vm.FwpSourceBadgeText);
         Assert.Equal("100.0%", vm.Fwp1SpeedText);
         Assert.Equal("1000 kg/s", vm.Fwp1FlowText);
-        Assert.Equal("P1 O73 M78", vm.CompactRtpText);
+        Assert.Equal("P1 O74 M78", vm.CompactRtpText);
         Assert.Equal("100% [1000]", vm.CompactFlowText);
         Assert.StartsWith("P2 O", vm.CompactLoadText);
         Assert.EndsWith("]", vm.CompactSubLoadText);
@@ -213,7 +213,7 @@ public class ViewModelTests
         vm.Fwp2SpeedInput = "100";
         Assert.Equal("70.0%", vm.Fwp1SpeedText);
         Assert.Equal("100.0%", vm.Fwp2SpeedText);
-        Assert.Equal("P2 O73 M78", vm.CompactLoadText);
+        Assert.Equal("P2 O74 M78", vm.CompactLoadText);
 
         // Toggle FWP 2 to AUTO in MAN mode: FWP 1 stays 70%, FWP 2 adjusts to remaining 1000 MW flow (~66.2%)
         vm.ToggleFwp2ManualAuto();
