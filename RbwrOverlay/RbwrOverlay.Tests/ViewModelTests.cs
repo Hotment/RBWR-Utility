@@ -449,7 +449,7 @@ public class ViewModelTests
         var proc = new DummyProcessMonitor
         {
             IsRobloxRunning = true,
-            CurrentPlaceId = 11765852158,
+            CurrentPlaceId = 87965778250086,
             CurrentJobId = "new-joined-job-12345"
         };
         var vm = CreateTestVm(processMonitor: proc);

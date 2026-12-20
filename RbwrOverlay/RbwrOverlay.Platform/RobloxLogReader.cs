@@ -6,7 +6,7 @@ public readonly record struct RobloxJoinInfo(string JobId, long PlaceId);
 
 public static class RobloxLogReader
 {
-    public const long RbwrPlaceId = 11765852158;
+    public const long RbwrPlaceId = 87965778250086;
 
     private static readonly Regex JoinRegex = new(@"Joining game '([^']*)' place (\d+)", RegexOptions.Compiled);
     private static readonly Regex LeaveRegex = new(
