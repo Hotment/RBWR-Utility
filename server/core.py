@@ -68,7 +68,6 @@ ARCHIVES_INDEX_FILE = os.path.join(DATA_DIR, "archives_index.json")
 PERSISTENT_SERVERS_FILE = os.path.join(DATA_DIR, "persistent_servers.json")
 SUGGESTIONS_FILE = os.path.join(BASE_DIR, "suggestions.json")
 LATEST_SERVERS_CACHE_FILE = "latest_servers.json"
-PUBLIC_SERVERS_CACHE_FILE = "public_servers_cache.json"
 ENV_FILE = os.path.join(BASE_DIR, ".env")
 
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -351,15 +350,11 @@ SERVER_CHECKER_PURGE_KEYS = [
     "NextDemandU2",
     "RPS Trip State B",
     "RPS Trip State A",
-    "Reactor Scram State",
-    "SCRAMreason",
     "Startup XFMR",
     "StartupUnit1",
     "StartupUnit2",
-    "TRIPreason",
     "TotalPowerGenerated",
     "Turbine RPM",
-    "TurbineTrip",
     "Vibrations",
 ]
 
@@ -394,8 +389,6 @@ def save_persistent_servers(data: dict) -> None:
         json.dump(data, f, indent=4)
 
 _sc_lock = threading.RLock()
-_sc_public_server_ids: list[str] = []
-_sc_public_servers_info: dict[str, dict] = {}
 _sc_latest_data: dict[str, Any] = {}
 _sc_server_meta: dict[str, dict] = {}
 
@@ -503,15 +496,8 @@ def format_total_demand(u1: Any, u2: Any) -> str:
     return f"{int(total)} MW" if total.is_integer() else f"{total:.2f} MW"
 
 def sync_cross_process_caches() -> None:
-    """Refresh in-memory public server info and server_meta from disk when modified by another process."""
-    global _sc_public_server_ids, _sc_public_servers_info, _sc_server_meta
-    pub_cache = get_sc_data(PUBLIC_SERVERS_CACHE_FILE)
-    if isinstance(pub_cache, dict) and pub_cache:
-        ids = pub_cache.get("ids")
-        info = pub_cache.get("info")
-        if isinstance(ids, list) and isinstance(info, dict):
-            _sc_public_server_ids = ids
-            _sc_public_servers_info = info
+    """Refresh in-memory server_meta from disk when modified by another process."""
+    global _sc_server_meta
     meta_disk = get_sc_data("server_meta.json")
     if isinstance(meta_disk, dict) and meta_disk and len(meta_disk) != len(_sc_server_meta):
         _sc_server_meta = dict(meta_disk)
@@ -524,23 +510,47 @@ def get_latest_servers_data() -> dict[str, Any]:
         _sc_latest_data = disk_latest
     return _sc_latest_data
 
+def _extract_explicit_is_private(obj: Any) -> Optional[bool]:
+    if not isinstance(obj, dict):
+        return None
+    if "isPrivate" in obj and obj["isPrivate"] is not None:
+        return bool(obj["isPrivate"])
+    if "IsPrivate" in obj and obj["IsPrivate"] is not None:
+        return bool(obj["IsPrivate"])
+    if "is_private" in obj and obj["is_private"] is not None:
+        return bool(obj["is_private"])
+    return None
+
 def get_server_visibility(job_id: str, snapshots: Any = None, latest_state: Any = None, is_active: bool = False) -> bool:
-    if job_id in _sc_public_server_ids:
-        return False
+    explicit_latest = _extract_explicit_is_private(latest_state)
+    if explicit_latest is not None:
+        return explicit_latest
+
+    if isinstance(snapshots, dict):
+        valid_ts = [k for k in safe_dict_keys(snapshots) if not str(k).startswith("_")]
+        for ts in sorted(valid_ts, reverse=True):
+            snap = snapshots.get(ts)
+            explicit_snap = _extract_explicit_is_private(snap)
+            if explicit_snap is not None:
+                return explicit_snap
+        snap_meta = snapshots.get("_meta")
+        explicit_snap_meta = _extract_explicit_is_private(snap_meta)
+        if explicit_snap_meta is not None:
+            return explicit_snap_meta
+
     meta = _sc_server_meta.get(job_id)
-    if meta is not None:
-        if (meta.get("last_player_count") or 0) > 0 and meta.get("privateServerOwnerId") in (None, "", "private"):
-            return False
-        if "is_private" in meta:
-            return bool(meta["is_private"])
-    if latest_state and "IsPrivate" in latest_state:
-        return bool(latest_state["IsPrivate"])
-    if snapshots:
-        for snap in safe_dict_values(snapshots):
-            if isinstance(snap, dict) and "IsPrivate" in snap:
-                return bool(snap["IsPrivate"])
-    if is_active and _sc_public_server_ids:
-        return job_id not in _sc_public_server_ids
+    explicit_meta = _extract_explicit_is_private(meta)
+    if explicit_meta is not None:
+        return explicit_meta
+
+    if isinstance(latest_state, dict):
+        owner_id = latest_state.get("privateServerOwnerId")
+        if owner_id not in (None, "", 0, "0", "None", "null", False):
+            return True
+    if isinstance(meta, dict):
+        owner_id = meta.get("privateServerOwnerId")
+        if owner_id not in (None, "", 0, "0", "None", "null", False):
+            return True
     return False
 
 def get_server_player_count(job_id: str, snapshots: Any = None, latest_state: Any = None, is_private: Optional[bool] = None) -> Optional[int]:
@@ -548,22 +558,28 @@ def get_server_player_count(job_id: str, snapshots: Any = None, latest_state: An
         return None
     if is_private is None and get_server_visibility(job_id, snapshots, latest_state):
         return None
-    if job_id in _sc_public_servers_info:
-        return int(_sc_public_servers_info[job_id].get("playing", 0))
-    if latest_state and latest_state.get("PlayerCount", 0) > 0:
-        return int(latest_state["PlayerCount"])
+    if isinstance(latest_state, dict):
+        raw_p = latest_state.get("PlayerCount")
+        if raw_p is None:
+            raw_p = latest_state.get("playerCount")
+        if isinstance(raw_p, (int, float)) and not isinstance(raw_p, bool) and raw_p > 0:
+            return int(raw_p)
     meta = _sc_server_meta.get(job_id)
-    if meta and meta.get("last_player_count", 0) > 0:
-        return int(meta["last_player_count"])
-    if snapshots:
-        valid_ts = [k for k in safe_dict_keys(snapshots) if not k.startswith("_")]
+    if isinstance(meta, dict):
+        raw_m = meta.get("last_player_count")
+        if isinstance(raw_m, (int, float)) and not isinstance(raw_m, bool) and raw_m > 0:
+            return int(raw_m)
+    if isinstance(snapshots, dict):
+        valid_ts = [k for k in safe_dict_keys(snapshots) if not str(k).startswith("_")]
         for ts in sorted(valid_ts, reverse=True):
             snap = snapshots.get(ts)
             if isinstance(snap, dict):
-                p = snap.get("PlayerCount", 0)
-                if p > 0:
+                p = snap.get("PlayerCount")
+                if p is None:
+                    p = snap.get("playerCount")
+                if isinstance(p, (int, float)) and not isinstance(p, bool) and p > 0:
                     return int(p)
-    return 0
+    return None
 
 _sc_file_cache: dict[str, tuple[float, Any]] = {}
 _sc_archive_cache: OrderedDict[str, tuple[float, Any]] = OrderedDict()
@@ -1341,40 +1357,40 @@ def build_server_metadata(
                     raw_owner_id = str(snap_owner).strip()
                     break
 
-    is_priv = False
-    if raw_owner_id is not None:
-        is_priv = True
-    elif _sc_public_server_ids and job_id in _sc_public_server_ids:
-        is_priv = False
-    elif (existing.get("last_player_count") or 0) > 0 or existing.get("server_type") == "Public Server" or existing.get("is_private") is False:
-        is_priv = False
-    elif existing.get("is_private") is True:
-        is_priv = True
-    else:
-        found_in_snaps = False
+    is_priv: Optional[bool] = _extract_explicit_is_private(server_info)
+    if is_priv is None:
         for ts_k in reversed(valid_ts[-5:]):
             st = snaps.get(ts_k)
-            if isinstance(st, dict) and "IsPrivate" in st:
-                is_priv = bool(st["IsPrivate"])
-                found_in_snaps = True
+            snap_priv = _extract_explicit_is_private(st)
+            if snap_priv is not None:
+                is_priv = snap_priv
                 break
-        if not found_in_snaps and _sc_public_server_ids:
-            is_priv = job_id not in _sc_public_server_ids
+    if is_priv is None and raw_owner_id is not None:
+        is_priv = True
+    if is_priv is None:
+        existing_priv = _extract_explicit_is_private(existing)
+        if existing_priv is not None:
+            is_priv = existing_priv
+    if is_priv is None:
+        is_priv = False
 
     if is_priv:
         is_private_val = True
         owner_id_val = raw_owner_id or existing.get("privateServerOwnerId")
-        owner_str_val = str(owner_id_val).strip() if owner_id_val not in (None, "", "None", "null") else "private"
+        owner_str_val = str(owner_id_val).strip() if owner_id_val not in (None, "", "None", "null", "private") else None
         server_type_str = "Private Server"
         player_count_val = None
         max_players_val = None
     else:
-        is_private_val = None
+        is_private_val = False
         owner_str_val = None
         server_type_str = "Public Server"
-        pub_info = _sc_public_servers_info.get(job_id, {})
-        player_count_val = server_info.get("playerCount", pub_info.get("playing", existing.get("player_count", existing.get("last_player_count", 0))))
-        max_players_val = server_info.get("maxPlayers", pub_info.get("maxPlayers", existing.get("max_players", 50)))
+        raw_pc = server_info.get("playerCount")
+        if raw_pc is None:
+            raw_pc = existing.get("player_count") if (existing.get("player_count") or 0) > 0 else (existing.get("last_player_count") if (existing.get("last_player_count") or 0) > 0 else None)
+        player_count_val = int(raw_pc) if isinstance(raw_pc, (int, float)) and not isinstance(raw_pc, bool) and raw_pc > 0 else None
+        raw_mp = server_info.get("maxPlayers")
+        max_players_val = int(raw_mp) if isinstance(raw_mp, (int, float)) and not isinstance(raw_mp, bool) and raw_mp > 0 else (existing.get("max_players") if player_count_val is not None else None)
 
     place_id = server_info.get("placeId") or existing.get("place_id") or 11765852158
     fps = server_info.get("fps", existing.get("fps"))
@@ -2054,55 +2070,6 @@ def prune_and_archive_servers_data(current_data: dict, persistent_ids: set) -> b
     compress_finalized_archives(current_data)
     return servers_dirty
 
-def update_public_roblox_servers() -> bool:
-    base_url = "https://games.roblox.com/v1/games/11765852158/servers/Public?limit=100&excludeFullGames=false"
-    cursor = ""
-    public_ids: list[str] = []
-    public_info: dict[str, dict] = {}
-
-    try:
-        for _ in range(5):
-            url = f"{base_url}&cursor={cursor}" if cursor else base_url
-            response = requests.get(url, headers={"User-Agent": "RBWR-Server-Checker/1.0 (RBWR Utilities)"}, timeout=10)
-            if response.status_code != 200:
-                break
-            data = response.json()
-            for server in data.get("data", []):
-                s_id = server.get("id")
-                if s_id:
-                    public_ids.append(s_id)
-                    public_info[s_id] = {
-                        "playing": int(server.get("playing", 0)),
-                        "maxPlayers": int(server.get("maxPlayers", 12)),
-                    }
-            cursor = data.get("nextPageCursor")
-            if not cursor:
-                break
-
-        if public_ids or public_info:
-            with _sc_lock:
-                global _sc_public_server_ids, _sc_public_servers_info
-                _sc_public_server_ids = list(public_ids)
-                _sc_public_servers_info = dict(public_info)
-                save_sc_data({"ids": _sc_public_server_ids, "info": _sc_public_servers_info}, PUBLIC_SERVERS_CACHE_FILE)
-
-                meta_dirty = False
-                for s_id in public_ids:
-                    if s_id not in _sc_server_meta or _sc_server_meta[s_id].get("is_private") is not False:
-                        _sc_server_meta.setdefault(s_id, {})["is_private"] = False
-                        meta_dirty = True
-                    p_num = public_info.get(s_id, {}).get("playing", 0)
-                    if p_num > 0:
-                        _sc_server_meta.setdefault(s_id, {})["last_player_count"] = p_num
-                        meta_dirty = True
-                if meta_dirty:
-                    save_server_meta()
-            return True
-        return False
-    except Exception as e:
-        logger.error(f"Error updating public Roblox servers: {e}")
-        return False
-
 def pull_server_checker_data() -> bool:
     urls = [
         "https://hydrogen.realisticbwr.org/api/public/servers",
@@ -2128,8 +2095,6 @@ def pull_server_checker_data() -> bool:
     except Exception as e:
         logger.error(f"Failed to decode server response JSON: {e}")
         return False
-
-    update_public_roblox_servers()
 
     with _sc_lock:
         raw_current = get_sc_data("servers.json") or {}
@@ -2181,63 +2146,77 @@ def pull_server_checker_data() -> bool:
             state.pop("Misc", None)
 
             owner_id = server.get("privateServerOwnerId")
-            owner_id = str(owner_id).strip() if owner_id not in (None, "", 0, "0", "None", "null", False) else None
+            owner_id = str(owner_id).strip() if owner_id not in (None, "", 0, "0", "None", "null", False, "private") else None
 
-            if owner_id is not None:
-                state["IsPrivate"] = True
-                state["privateServerOwnerId"] = owner_id
-                if server.get("id"):
-                    state["ServerId"] = server.get("id")
-                if job_id not in _sc_server_meta or _sc_server_meta[job_id].get("is_private") is not True or _sc_server_meta[job_id].get("privateServerOwnerId") != owner_id:
-                    _sc_server_meta.setdefault(job_id, {})["is_private"] = True
-                    _sc_server_meta[job_id]["privateServerOwnerId"] = owner_id
-                    if server.get("id"):
-                        _sc_server_meta[job_id]["id"] = server.get("id")
-                    meta_dirty = True
-            elif _sc_public_server_ids:
-                existing_meta = _sc_server_meta.get(job_id, {})
-                was_public = (
-                    existing_meta.get("server_type") == "Public Server"
-                    or existing_meta.get("is_private") is False
-                    or (existing_meta.get("last_player_count") or 0) > 0
-                    or (existing_meta.get("is_private") is None and (existing_meta.get("snapshot_count") or 0) > 0)
-                )
-                is_priv = False if (job_id in _sc_public_server_ids or was_public) else True
-                state["IsPrivate"] = is_priv
-                state["privateServerOwnerId"] = (existing_meta.get("privateServerOwnerId") or "private") if is_priv else None
-                target_meta_priv = True if is_priv else None
-                if job_id not in _sc_server_meta or _sc_server_meta[job_id].get("is_private") != target_meta_priv:
-                    _sc_server_meta.setdefault(job_id, {})["is_private"] = target_meta_priv
-                    if not is_priv:
-                        _sc_server_meta[job_id]["privateServerOwnerId"] = None
-                    if server.get("id"):
-                        _sc_server_meta[job_id]["id"] = server.get("id")
-                    meta_dirty = True
-            elif job_id in _sc_server_meta and "is_private" in _sc_server_meta[job_id]:
+            explicit_priv = _extract_explicit_is_private(server)
+            if explicit_priv is None:
+                explicit_priv = _extract_explicit_is_private(state)
+            if explicit_priv is not None:
+                is_priv = explicit_priv
+            elif owner_id is not None:
+                is_priv = True
+            elif job_id in _sc_server_meta and _sc_server_meta[job_id].get("is_private") is not None:
                 is_priv = bool(_sc_server_meta[job_id]["is_private"])
-                state["IsPrivate"] = is_priv
-                state["privateServerOwnerId"] = (_sc_server_meta[job_id].get("privateServerOwnerId") or "private") if is_priv else None
             else:
                 is_priv = False
-                state["IsPrivate"] = False
-                state["privateServerOwnerId"] = None
 
-            info = _sc_public_servers_info.get(job_id, {})
-            if state["IsPrivate"]:
+            state["IsPrivate"] = is_priv
+            state["privateServerOwnerId"] = owner_id if (is_priv and owner_id is not None) else None
+            if server.get("id"):
+                state["ServerId"] = server.get("id")
+
+            existing_meta = _sc_server_meta.setdefault(job_id, {})
+            if (
+                existing_meta.get("is_private") is not is_priv
+                or existing_meta.get("privateServerOwnerId") != state["privateServerOwnerId"]
+                or (server.get("id") and existing_meta.get("id") != server.get("id"))
+            ):
+                existing_meta["is_private"] = is_priv
+                existing_meta["privateServerOwnerId"] = state["privateServerOwnerId"]
+                existing_meta["server_type"] = "Private Server" if is_priv else "Public Server"
+                if server.get("id"):
+                    existing_meta["id"] = server.get("id")
+                meta_dirty = True
+
+            if is_priv:
                 state.pop("PlayerCount", None)
             else:
-                player_count = info.get("playing", 0) if job_id in _sc_public_servers_info else 0
-                state["PlayerCount"] = player_count
-                if player_count > 0:
-                    _sc_server_meta.setdefault(job_id, {})["last_player_count"] = player_count
-                    meta_dirty = True
+                upstream_pc = server.get("playerCount")
+                if upstream_pc is None:
+                    upstream_pc = raw_state.get("PlayerCount")
+                if isinstance(upstream_pc, (int, float)) and not isinstance(upstream_pc, bool) and upstream_pc >= 0:
+                    player_count = int(upstream_pc)
+                    state["PlayerCount"] = player_count
+                    if player_count > 0:
+                        existing_meta["last_player_count"] = player_count
+                        meta_dirty = True
+                else:
+                    state.pop("PlayerCount", None)
 
             for unit in ("Unit1", "Unit2"):
                 unit_state = state.get(unit)
                 if isinstance(unit_state, dict):
                     unit_dict = {}
+                    scram_active = bool(unit_state.get("Reactor Scram State") or unit_state.get("SCRAM"))
+                    trip_active = bool(unit_state.get("TurbineTrip") or unit_state.get("Turbine Trip"))
                     for k, v in unit_state.items():
                         if k in SERVER_CHECKER_PURGE_KEYS:
+                            continue
+                        if k in ("Reactor Scram State", "SCRAM"):
+                            if scram_active:
+                                unit_dict["Reactor Scram State"] = True
+                            continue
+                        if k in ("TurbineTrip", "Turbine Trip"):
+                            if trip_active:
+                                unit_dict["TurbineTrip"] = True
+                            continue
+                        if k == "SCRAMreason":
+                            if scram_active and isinstance(v, str) and v.strip():
+                                unit_dict["SCRAMreason"] = v.strip()
+                            continue
+                        if k == "TRIPreason":
+                            if trip_active and isinstance(v, str) and v.strip():
+                                unit_dict["TRIPreason"] = v.strip()
                             continue
                         if isinstance(v, (int, float)) and not isinstance(v, bool):
                             prec = SERVER_CHECKER_FIELD_PRECISION.get(k, 2)
@@ -2252,6 +2231,7 @@ def pull_server_checker_data() -> bool:
 
             heartbeat = server.get("lastHeartbeat", datetime.now(timezone.utc).isoformat())
             _sc_server_meta.setdefault(job_id, {}).setdefault("start_timestamp", heartbeat)
+            current_data[job_id].pop("_is_archived", None)
             current_data[job_id][heartbeat] = state
 
             meta_record = build_server_metadata(
@@ -2371,6 +2351,8 @@ def get_server_uptime_seconds(snapshots: Any, is_historical: bool, age_sec: Opti
     except Exception:
         return 0
 
+SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS = 300
+
 def is_server_historical(job_id: str, snapshots: Any = None, latest_state: Any = None, is_private: Optional[bool] = None, age_sec: Optional[float] = None) -> bool:
     if age_sec is None:
         if snapshots and isinstance(snapshots, dict):
@@ -2379,26 +2361,7 @@ def is_server_historical(job_id: str, snapshots: Any = None, latest_state: Any =
         else:
             age_sec = 0
 
-    if latest_state is None and snapshots and isinstance(snapshots, dict):
-        valid_ts = [k for k in safe_dict_keys(snapshots) if not k.startswith("_")]
-        if valid_ts:
-            latest_state = snapshots.get(max(valid_ts), {})
-    if latest_state is None:
-        latest_state = {}
-
-    if is_private is None:
-        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= 600))
-
-    if is_private:
-        return age_sec > 600
-
-    info = _sc_public_servers_info.get(job_id)
-    if _sc_public_server_ids:
-        if info is None or job_id not in _sc_public_servers_info:
-            return True
-        return info.get("playing", 0) == 0 or age_sec > 600
-
-    return (age_sec > 600) or (latest_state.get("PlayerCount", 0) == 0)
+    return age_sec > SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS
 
 def get_sc_latest_pps_map() -> dict[str, float]:
     pps_map: dict[str, float] = {}
@@ -2521,7 +2484,7 @@ def _build_unit_card_summary(snapshots: dict, unit_key: str, unit_dict: dict, is
 def get_active_cards_base(servers_data: dict, persistent_ids: set) -> list[dict]:
     global _sc_active_cards_base, _sc_active_cards_key
     sync_cross_process_caches()
-    cache_key = (id(servers_data), len(servers_data), len(persistent_ids), len(_sc_public_server_ids))
+    cache_key = (id(servers_data), len(servers_data), len(persistent_ids), int(time.time() // 30))
     with _sc_active_lock:
         if _sc_active_cards_base is not None and _sc_active_cards_key == cache_key:
             return _sc_active_cards_base
@@ -2541,17 +2504,17 @@ def get_active_cards_base(servers_data: dict, persistent_ids: set) -> list[dict]
         latest_state = snapshots.get(latest_timestamp)
         if not latest_state or not isinstance(latest_state, dict):
             continue
-        info = _sc_public_servers_info.get(job_id, {})
         age_sec = convert_ISO_to_secs(latest_timestamp, now=now_utc)
         is_persistent = job_id in persistent_ids
-        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= 600))
+        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS))
         is_historical = is_server_historical(job_id, snapshots, latest_state, is_private=is_private, age_sec=age_sec)
 
         meta = (snapshots.get("_meta") or _sc_server_meta.get(job_id, {})) if isinstance(snapshots, dict) else (_sc_server_meta.get(job_id, {}) or {})
-        card_owner_id = (
+        raw_card_owner = (
             meta.get("privateServerOwnerId")
             or (latest_state.get("privateServerOwnerId") if isinstance(latest_state, dict) else None)
         ) if is_private else None
+        card_owner_id = raw_card_owner if raw_card_owner not in (None, "", "private", "None", "null") else None
 
         if is_historical and not is_persistent:
             continue
@@ -2561,7 +2524,7 @@ def get_active_cards_base(servers_data: dict, persistent_ids: set) -> list[dict]
             max_players = None
         else:
             player_count = get_server_player_count(job_id, snapshots, latest_state, is_private=False)
-            max_players = info.get("maxPlayers", 12) if info else 12
+            max_players = 12 if player_count is not None else None
 
         first_timestamp = min(valid_ts_keys)
         uptime_sec = get_server_uptime_seconds(snapshots, is_historical, age_sec)
@@ -2608,7 +2571,7 @@ def get_active_cards_base(servers_data: dict, persistent_ids: set) -> list[dict]
 def get_historical_cards_base(servers_data: dict, persistent_ids: set) -> list[dict]:
     global _sc_historical_cards_base, _sc_historical_cards_key
     sync_cross_process_caches()
-    cache_key = (id(servers_data), len(servers_data), len(persistent_ids), len(_sc_public_server_ids))
+    cache_key = (id(servers_data), len(servers_data), len(persistent_ids), int(time.time() // 30))
     with _sc_historical_lock:
         if _sc_historical_cards_base is not None and _sc_historical_cards_key == cache_key:
             return _sc_historical_cards_base
@@ -2628,9 +2591,8 @@ def get_historical_cards_base(servers_data: dict, persistent_ids: set) -> list[d
             continue
         age_sec = convert_ISO_to_secs(latest_timestamp, now=now_utc)
 
-        info = _sc_public_servers_info.get(job_id, {})
         is_persistent = job_id in persistent_ids
-        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= 600))
+        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS))
         is_historical = is_server_historical(job_id, snapshots, latest_state, is_private=is_private, age_sec=age_sec)
         if not is_historical:
             continue
@@ -2640,7 +2602,7 @@ def get_historical_cards_base(servers_data: dict, persistent_ids: set) -> list[d
             max_players = None
         else:
             player_count = get_server_player_count(job_id, snapshots, latest_state, is_private=False)
-            max_players = info.get("maxPlayers", 12) if info else 12
+            max_players = 12 if player_count is not None else None
 
         j_parts = [p for p in job_id.split("-") if p]
         short_id = f"{j_parts[1]}-{j_parts[2]}" if len(j_parts) >= 3 else ""
@@ -2739,16 +2701,16 @@ def build_server_cards(data: dict, search_query: Optional[str] = None, is_archiv
         unit1 = latest_state.get("Unit1", {})
         unit2 = latest_state.get("Unit2", {})
 
-        info = _sc_public_servers_info.get(job_id, {})
         age_sec = convert_ISO_to_secs(latest_timestamp, now=now_utc)
         is_persistent = job_id in persistent_ids
-        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= 600))
+        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS))
 
         meta = (snapshots.get("_meta") or _sc_server_meta.get(job_id, {})) if isinstance(snapshots, dict) else (_sc_server_meta.get(job_id, {}) or {})
-        card_owner_id = (
+        raw_card_owner = (
             meta.get("privateServerOwnerId")
             or (latest_state.get("privateServerOwnerId") if isinstance(latest_state, dict) else None)
         ) if is_private else None
+        card_owner_id = raw_card_owner if raw_card_owner not in (None, "", "private", "None", "null") else None
 
         server_is_archived = is_archived or (isinstance(snapshots, dict) and bool(snapshots.get("_is_archived", False)))
         is_historical = is_server_historical(job_id, snapshots, latest_state, is_private=is_private, age_sec=age_sec) or server_is_archived
@@ -2757,7 +2719,7 @@ def build_server_cards(data: dict, search_query: Optional[str] = None, is_archiv
             max_players = None
         else:
             player_count = get_server_player_count(job_id, snapshots, latest_state, is_private=False)
-            max_players = info.get("maxPlayers", 12) if info else 12
+            max_players = 12 if player_count is not None else None
 
         if (is_historical or server_is_archived) and not is_persistent:
             if exact_search_only:
@@ -2956,7 +2918,7 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
     ordered_snapshots = []
 
     if not snapshots:
-        return {"job_id": job_id, "last_heartbeat_age": 0, "snapshots": [], "charts": []}
+        return {"job_id": job_id, "last_heartbeat_age": 0, "snapshots": [], "charts": [], "incident_markers": []}
 
     valid_items = safe_dict_items(snapshots)
     valid_items.sort(key=lambda x: str(x[0]))
@@ -2983,14 +2945,10 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
                 p_val = st.get("Players")
             if p_val is None:
                 p_val = st.get("playing")
-            if p_val is not None and isinstance(p_val, (int, float)):
+            if p_val is not None and isinstance(p_val, (int, float)) and not isinstance(p_val, bool):
                 player_points.append((sec_ago, float(p_val)))
 
-        if not player_points and ordered_snapshots:
-            cur_p = _sc_public_servers_info.get(job_id, {}).get("playing", 0)
-            player_points.append((ordered_snapshots[-1]["seconds_ago"], float(cur_p)))
-
-        if player_points:
+        if player_points and any(v > 0 for _, v in player_points):
             chart_payload.append({
                 "metric": "Player Count",
                 "datasets": [{
@@ -3057,12 +3015,73 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
             "total_points": max(len(u1_points), len(u2_points)) if (u1_points or u2_points) else 0,
         })
 
+    incident_markers: list[dict[str, Any]] = []
+    prev_incident_state: dict[int, tuple[bool, bool]] = {1: (False, False), 2: (False, False)}
+    last_marker_by_key: dict[tuple[int, str], dict[str, Any]] = {}
+
+    def _clean_incident_reason(raw_val: Any) -> str:
+        if not isinstance(raw_val, str):
+            return ""
+        cleaned = raw_val.strip()
+        if cleaned.lower() in ("", "none", "no reason given", "n/a", "null"):
+            return ""
+        return cleaned
+
+    for entry in ordered_snapshots:
+        sec_ago = entry["seconds_ago"]
+        ts_iso = entry["timestamp"]
+        st = entry["state"]
+        for unit_num in (1, 2):
+            u = st.get(f"Unit{unit_num}")
+            if not isinstance(u, dict) or not u:
+                continue
+            scram_now = bool(u.get("Reactor Scram State") or u.get("SCRAM") or u.get("Scram"))
+            trip_now = bool(u.get("TurbineTrip") or u.get("Turbine Trip"))
+            scram_reason = _clean_incident_reason(u.get("SCRAMreason"))
+            trip_reason = _clean_incident_reason(u.get("TRIPreason"))
+            prev_scram, prev_trip = prev_incident_state[unit_num]
+
+            if scram_now and not prev_scram:
+                marker = {
+                    "x": sec_ago,
+                    "timestamp": ts_iso,
+                    "unit": unit_num,
+                    "kind": "scram",
+                    "label": f"U{unit_num} SCRAM",
+                    "reason": scram_reason,
+                }
+                incident_markers.append(marker)
+                last_marker_by_key[(unit_num, "scram")] = marker
+            elif scram_now and prev_scram and scram_reason:
+                last_m = last_marker_by_key.get((unit_num, "scram"))
+                if last_m and not last_m.get("reason"):
+                    last_m["reason"] = scram_reason
+
+            if trip_now and not prev_trip:
+                marker = {
+                    "x": sec_ago,
+                    "timestamp": ts_iso,
+                    "unit": unit_num,
+                    "kind": "turbine_trip",
+                    "label": f"U{unit_num} TRIP",
+                    "reason": trip_reason,
+                }
+                incident_markers.append(marker)
+                last_marker_by_key[(unit_num, "turbine_trip")] = marker
+            elif trip_now and prev_trip and trip_reason:
+                last_m = last_marker_by_key.get((unit_num, "turbine_trip"))
+                if last_m and not last_m.get("reason"):
+                    last_m["reason"] = trip_reason
+
+            prev_incident_state[unit_num] = (scram_now, trip_now)
+
     last_heartbeat_age = ordered_snapshots[-1]["seconds_ago"] if ordered_snapshots else 0
     return {
         "job_id": job_id,
         "last_heartbeat_age": last_heartbeat_age,
         "snapshots": ordered_snapshots,
         "charts": chart_payload,
+        "incident_markers": incident_markers,
     }
 
 def build_global_chart_payload(snapshots: dict, max_history_seconds: Optional[int] = 7 * 24 * 3600) -> dict:
@@ -3114,17 +3133,26 @@ def get_public_servers_payload(public_only: bool = False) -> dict:
             jid = s.get("jobId")
             if not jid:
                 continue
-            is_priv = get_server_visibility(jid, is_active=True)
+            explicit_priv = _extract_explicit_is_private(s)
+            if explicit_priv is None and isinstance(s.get("state"), dict):
+                explicit_priv = _extract_explicit_is_private(s.get("state"))
             owner_id = s.get("privateServerOwnerId")
-            if not is_priv and owner_id not in (None, "", 0, "0", "None", "null", False):
+            clean_owner = str(owner_id).strip() if owner_id not in (None, "", 0, "0", "None", "null", False, "private") else None
+            if explicit_priv is not None:
+                is_priv = explicit_priv
+            elif clean_owner is not None:
                 is_priv = True
+            else:
+                is_priv = get_server_visibility(jid, is_active=True)
+
             s_copy = dict(s)
+            s_copy["isPrivate"] = is_priv
+            s_copy["is_private"] = is_priv
             if is_priv:
-                s_copy["is_private"] = True
-                clean_oid = str(owner_id).strip() if owner_id not in (None, "", 0, "0", "None", "null", False) else (_sc_server_meta.get(jid, {}).get("privateServerOwnerId") or "private")
+                meta_owner = _sc_server_meta.get(jid, {}).get("privateServerOwnerId")
+                clean_oid = clean_owner or (meta_owner if meta_owner not in (None, "", "private", "None", "null") else None)
                 s_copy["privateServerOwnerId"] = clean_oid
             else:
-                s_copy["is_private"] = None
                 s_copy["privateServerOwnerId"] = None
             if not is_priv:
                 p_count = get_server_player_count(jid, is_private=False)

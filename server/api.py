@@ -379,9 +379,10 @@ class PublicServerEntry(BaseModel):
 
     jobId: str
     id: Optional[str] = None
-    playerCount: int = 0
+    playerCount: Optional[int] = None
     lastHeartbeat: Optional[str] = None
     privateServerOwnerId: Optional[str] = None
+    isPrivate: Optional[bool] = None
     is_private: Optional[bool] = None
     top_score: Optional[float] = None
     state: Optional[PublicServerState] = None
@@ -1236,7 +1237,7 @@ def get_server_detail(
     latest_ts, latest_state = _get_latest_snapshot_from_dict(clean_snaps)
     now_utc = datetime.now(timezone.utc)
     age_sec = core.convert_ISO_to_secs(latest_ts, now=now_utc) if latest_ts else 0
-    is_private = core.get_server_visibility(matched_job_id, snapshots, latest_state, is_active=(age_sec <= 600))
+    is_private = core.get_server_visibility(matched_job_id, snapshots, latest_state, is_active=(age_sec <= core.SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS))
     is_historical = core.is_server_historical(matched_job_id, snapshots, latest_state, is_private=is_private, age_sec=age_sec)
     player_count = None if is_private else core.get_server_player_count(matched_job_id, snapshots, latest_state, is_private=False)
 

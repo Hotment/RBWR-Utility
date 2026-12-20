@@ -2097,31 +2097,65 @@ def server_detail_page(job_id):
                 server = s
                 break
 
+    if server and isinstance(server.get('state'), dict):
+        live_ts = server.get('lastHeartbeat') or datetime.now(timezone.utc).isoformat()
+        live_sec_ago = convert_ISO_to_secs(live_ts)
+        markers_list = payload.setdefault("incident_markers", [])
+        for unit_num in (1, 2):
+            live_u = server['state'].get(f"Unit{unit_num}")
+            if not isinstance(live_u, dict):
+                continue
+            for kind, is_active, reason_key, label_suffix in (
+                ("scram", bool(live_u.get("Reactor Scram State") or live_u.get("SCRAM")), "SCRAMreason", "SCRAM"),
+                ("turbine_trip", bool(live_u.get("TurbineTrip") or live_u.get("Turbine Trip")), "TRIPreason", "TRIP"),
+            ):
+                if not is_active:
+                    continue
+                already_present = any(
+                    m.get("unit") == unit_num and m.get("kind") == kind and abs(float(m.get("x", 0)) - live_sec_ago) <= 120
+                    for m in markers_list
+                )
+                if not already_present:
+                    raw_reason = str(live_u.get(reason_key) or "").strip()
+                    if raw_reason.lower() in ("", "none", "no reason given", "n/a", "null"):
+                        raw_reason = ""
+                    markers_list.append({
+                        "x": live_sec_ago,
+                        "timestamp": live_ts,
+                        "unit": unit_num,
+                        "kind": kind,
+                        "label": f"U{unit_num} {label_suffix}",
+                        "reason": raw_reason,
+                    })
+
     persistent_data = load_persistent_servers()
     is_persistent = job_id in persistent_data.get("persistent", {})
 
-    info = core._sc_public_servers_info.get(job_id, {})
     valid_detail_ts = [k for k in safe_dict_keys(snapshots) if not k.startswith('_')] if isinstance(snapshots, dict) else []
     latest_ts = max(valid_detail_ts) if valid_detail_ts else None
     latest_state = snapshots.get(latest_ts, {}) if latest_ts else {}
     age_sec = convert_ISO_to_secs(latest_ts) if latest_ts else 0
 
-    is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= 600 and not is_archived))
+    if isinstance(server, dict) and server.get("isPrivate") is not None:
+        is_private = bool(server.get("isPrivate"))
+    else:
+        is_private = get_server_visibility(job_id, snapshots, latest_state, is_active=(age_sec <= core.SERVER_HEARTBEAT_ACTIVE_THRESHOLD_SECONDS and not is_archived))
     is_historical = is_server_historical(job_id, snapshots, latest_state, is_private=is_private, age_sec=age_sec) or is_archived
 
     meta = (snapshots.get("_meta") or core._sc_server_meta.get(job_id, {})) if isinstance(snapshots, dict) else (core._sc_server_meta.get(job_id, {}) or {})
-    private_server_owner_id = (
+    raw_owner = (
         meta.get("privateServerOwnerId")
         or (latest_state.get("privateServerOwnerId") if isinstance(latest_state, dict) else None)
         or (server.get("privateServerOwnerId") if isinstance(server, dict) else None)
     ) if is_private else None
+    private_server_owner_id = raw_owner if raw_owner not in (None, "", "private", "None", "null") else None
 
     if is_private:
         player_count = None
         max_players = None
     else:
         player_count = get_server_player_count(job_id, snapshots, latest_state, is_private=False)
-        max_players = info.get("maxPlayers", 12) if info else 12
+        max_players = 12 if player_count is not None else None
     is_admin = bool(get_authenticated_user())
 
     first_ts = min(valid_detail_ts) if valid_detail_ts else None
@@ -2158,6 +2192,11 @@ def server_detail_page(job_id):
             next_demand = None
 
         pts_info = calculate_server_points_rate(unit1_st, unit2_st, job_id=job_id, latest_state=latest_st)
+        clean_snaps = {k: v for k, v in snapshots.items() if not str(k).startswith("_")} if isinstance(snapshots, dict) else {}
+        fuel_eval_dict = evaluate_server_fuel(clean_snaps).to_dict() if clean_snaps else {}
+        misc_st = latest_st.get("Misc") if isinstance(latest_st.get("Misc"), dict) else {}
+        if not misc_st and latest_st.get("Total points/second") is not None:
+            misc_st = {"Total points/second": latest_st.get("Total points/second")}
 
         summary = {
             "is_private": is_private,
@@ -2181,6 +2220,8 @@ def server_detail_page(job_id):
             "dmand_next2": dmand_next2 if dmand_next2 is not None else "N/A",
             "dmandU1_formatted": format_demand_value(raw_u1_dem),
             "dmandU2_formatted": format_demand_value(raw_u2_dem),
+            "dmand_next1_formatted": format_demand_value(raw_next1),
+            "dmand_next2_formatted": format_demand_value(raw_next2),
             "u1_running": pts_info["u1_running"],
             "u2_running": pts_info["u2_running"],
             "u1_aprm": pts_info["u1_aprm"],
@@ -2193,6 +2234,10 @@ def server_detail_page(job_id):
             "u2_rate": pts_info["u2_rate"],
             "demand_rate": pts_info["demand_rate"],
             "last_refreshed": latest_ts or datetime.now(timezone.utc).isoformat(),
+            "latest_unit1": _sanitize_debug_json(unit1_st),
+            "latest_unit2": _sanitize_debug_json(unit2_st),
+            "latest_misc": _sanitize_debug_json(misc_st),
+            "fuel_assessment": _sanitize_debug_json(fuel_eval_dict),
         }
         return render_template("server_detail.html", **payload, **summary)
 
@@ -2233,6 +2278,8 @@ def server_detail_page(job_id):
         elapsed = 0
 
     dmand_left = max(0.0, dmand_left_data - elapsed)
+    clean_snaps = {k: v for k, v in snapshots.items() if not str(k).startswith("_")} if isinstance(snapshots, dict) else {}
+    fuel_eval_dict = evaluate_server_fuel(clean_snaps).to_dict() if clean_snaps else {}
 
     summary = {
         "is_private": is_private,
@@ -2256,6 +2303,8 @@ def server_detail_page(job_id):
         "dmand_next2": dmand_next2 if dmand_next2 is not None else "N/A",
         "dmandU1_formatted": format_demand_value(raw_u1_live),
         "dmandU2_formatted": format_demand_value(raw_u2_live),
+        "dmand_next1_formatted": format_demand_value(raw_next1),
+        "dmand_next2_formatted": format_demand_value(raw_next2),
         "u1_running": pts_info["u1_running"],
         "u2_running": pts_info["u2_running"],
         "u1_aprm": pts_info["u1_aprm"],
@@ -2268,6 +2317,10 @@ def server_detail_page(job_id):
         "u2_rate": pts_info["u2_rate"],
         "demand_rate": pts_info["demand_rate"],
         "last_refreshed": server.get('lastHeartbeat') or latest_ts or datetime.now(timezone.utc).isoformat(),
+        "latest_unit1": _sanitize_debug_json(unit1_state),
+        "latest_unit2": _sanitize_debug_json(unit2_state),
+        "latest_misc": _sanitize_debug_json(server_misc),
+        "fuel_assessment": _sanitize_debug_json(fuel_eval_dict),
     }
 
     return render_template("server_detail.html", **payload, **summary)

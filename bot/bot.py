@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 import traceback
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import aiohttp
 import disnake
@@ -82,6 +82,8 @@ def is_server_public(server: dict[str, Any]) -> bool:
     if not isinstance(server, dict):
         return False
 
+    if server.get("isPrivate") is True:
+        return False
     if server.get("is_private") is True:
         return False
     if server.get("IsPrivate") is True:
@@ -93,7 +95,7 @@ def is_server_public(server: dict[str, Any]) -> bool:
 
     st = server.get("state")
     if isinstance(st, dict):
-        if st.get("IsPrivate") is True:
+        if st.get("IsPrivate") is True or st.get("isPrivate") is True:
             return False
 
     return True
@@ -3039,6 +3041,17 @@ def get_unit_demand(u_state: dict[str, Any] | None, s_state: dict[str, Any] | No
 def make_roblox_join_url(job_id: str) -> str:
     return f"https://www.roblox.com/games/start?placeId={ROBLOX_PLACE_ID}&gameInstanceId={job_id}"
 
+def make_disabled_join_button(label: str = "Join in Roblox", row: Optional[int] = None, custom_id: str = "rbwr_join_disabled") -> disnake.ui.Button:
+    kwargs: dict[str, Any] = {
+        "label": label,
+        "style": disnake.ButtonStyle.secondary,
+        "disabled": True,
+        "custom_id": custom_id,
+    }
+    if row is not None:
+        kwargs["row"] = row
+    return disnake.ui.Button(**kwargs)
+
 def make_web_server_url(job_id: str) -> str:
     return f"{DEFAULT_SERVER_BASE_URL}/servers/{job_id}"
 
@@ -3342,10 +3355,10 @@ class ServerBrowserView(disnake.ui.View):
             selected_server = next((s for s in self.raw_servers if str(s.get("jobId", "")) == jid), None)
             is_pub = is_server_public(selected_server) if selected_server else True
             if is_pub:
-                self.add_item(disnake.ui.Button(
+                self.add_item(make_disabled_join_button(
                     label="Join in Roblox",
-                    url=make_roblox_join_url(jid),
                     row=0,
+                    custom_id=f"rbwr_join_disabled_browser_{jid[:16]}",
                 ))
             self.add_item(disnake.ui.Button(
                 label="Open Web View",
@@ -3820,9 +3833,9 @@ def register_bot_events_and_commands(b: commands.InteractionBot):
 
         view = disnake.ui.View(timeout=180)
         if is_pub:
-            view.add_item(disnake.ui.Button(
+            view.add_item(make_disabled_join_button(
                 label="Join in Roblox",
-                url=make_roblox_join_url(job_id),
+                custom_id=f"rbwr_join_disabled_srv_{job_id[:16]}",
             ))
         view.add_item(disnake.ui.Button(
             label="Open Web View",
@@ -4064,7 +4077,10 @@ def register_bot_events_and_commands(b: commands.InteractionBot):
 
         buttons = []
         if is_pub:
-            buttons.append(disnake.ui.Button(label="Join in Roblox", url=make_roblox_join_url(job_id)))
+            buttons.append(make_disabled_join_button(
+                label="Join in Roblox",
+                custom_id=f"rbwr_join_disabled_score_{job_id[:16]}",
+            ))
         buttons.append(disnake.ui.Button(label="Open Score Breakdown", url=make_web_server_url(job_id)))
         c_items.append(disnake.ui.ActionRow(*buttons))
 
@@ -4227,7 +4243,10 @@ def register_bot_events_and_commands(b: commands.InteractionBot):
         buttons = [disnake.ui.Button(label="Open Web Calculator", url=f"{DEFAULT_SERVER_BASE_URL}/calculator")]
         if synced_server and is_server_public(synced_server):
             s_jid = str(synced_server.get("jobId", ""))
-            buttons.append(disnake.ui.Button(label="Join Synced Server", url=make_roblox_join_url(s_jid)))
+            buttons.append(make_disabled_join_button(
+                label="Join Synced Server",
+                custom_id=f"rbwr_join_disabled_calc_{s_jid[:16]}",
+            ))
         c_items.append(disnake.ui.ActionRow(*buttons))
 
         container = disnake.ui.Container(*c_items, accent_colour=color)
@@ -4503,7 +4522,10 @@ def register_bot_events_and_commands(b: commands.InteractionBot):
         if top_server and is_server_public(top_server):
             top_jid = str(top_server.get("jobId", ""))
             if top_jid:
-                buttons.append(disnake.ui.Button(label="Join Flagship Server", url=make_roblox_join_url(top_jid)))
+                buttons.append(make_disabled_join_button(
+                    label="Join Flagship Server",
+                    custom_id=f"rbwr_join_disabled_top_{top_jid[:16]}",
+                ))
         c_items.append(disnake.ui.ActionRow(*buttons))
 
         container = disnake.ui.Container(*c_items, accent_colour=disnake.Color.teal())

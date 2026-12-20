@@ -15,7 +15,7 @@
 {% set embed_title = "RBWR Server: " ~ job_id %}
 {% set embed_theme = "#a855f7" if is_private else ("#06b6d4" if is_archived else ("#64748b" if is_historical else "#10b981")) %}
 {% set server_status_text = "Private Server" if is_private else ("Archived Server" if is_archived else ("Historical Server" if is_historical else "Active Live Server")) %}
-{% set players_text = "Private Server" if is_private else ((player_count | default(0) | string) ~ "/" ~ (max_players | default(12) | string) ~ " Players") %}
+{% set players_text = "Private Server" if is_private else (((player_count | string) ~ "/" ~ (max_players | default(12, true) | string) ~ " Players") if player_count is not none else "Public Server") %}
 {% set demand_text = next_demand_formatted | default(next_demand ~ ' MW') if next_demand else 'N/A' %}
 {% set u1_status = "Unit 1: Running" if u1_running else "Unit 1: Offline" %}
 {% set u2_status = "Unit 2: Running" if u2_running else "Unit 2: Offline" %}
@@ -82,6 +82,25 @@
         color: #fde68a !important;
         border-color: rgba(245, 158, 11, 0.5) !important;
     }
+
+    .unit-view-btn.active {
+        background-color: rgba(255, 255, 255, 0.12) !important;
+        color: #ffffff !important;
+        border-color: rgba(255, 255, 255, 0.2) !important;
+    }
+
+    .metric-row-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.45rem 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .metric-row-item:last-child {
+        border-bottom: none;
+    }
 </style>
 {% endblock %}
 
@@ -100,7 +119,7 @@
                     Back to Server Inventory
                 </a>
                 <span class="text-gray-600">/</span>
-                <span class="text-xs font-mono text-gray-400">Live Server Graphs</span>
+                <span class="text-xs font-mono text-gray-400">Server Diagnostics &amp; Graphs</span>
             </div>
             <div class="flex items-center gap-3 flex-wrap">
                 <h1 class="text-2xl sm:text-3xl md:text-4xl font-mono font-bold tracking-tight text-white truncate"
@@ -108,10 +127,16 @@
                     {{ job_id }}
                 </h1>
                 {% if is_private %}
+                {% set clean_owner = privateServerOwnerId if (privateServerOwnerId and privateServerOwnerId != 'private') else none %}
                 <span
                     class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-mono font-bold"
-                    {% if privateServerOwnerId %}title="Owner ID: {{ privateServerOwnerId }}"{% endif %}>
-                    Private Server{% if privateServerOwnerId %} (Owner ID: {{ privateServerOwnerId }}){% endif %}
+                    {% if clean_owner %}title="Owner ID: {{ clean_owner }}"{% endif %}>
+                    Private Server{% if clean_owner %} (Owner ID: {{ clean_owner }}){% endif %}
+                </span>
+                {% else %}
+                <span
+                    class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-bold">
+                    Public Server
                 </span>
                 {% endif %}
                 {% if is_persistent %}
@@ -136,10 +161,10 @@
                     Active Server
                 </span>
                 {% endif %}
-                {% if not is_private %}
+                {% if not is_private and player_count is not none %}
                 <span
-                    class="px-2.5 py-1 rounded-full {% if player_count and player_count > 0 %}bg-emerald-500/15 border border-emerald-500/30 text-emerald-300{% else %}bg-slate-500/15 border border-slate-500/30 text-slate-400{% endif %} text-xs font-mono font-bold flex items-center gap-1.5">
-                    {{ player_count }}/{{ max_players }} Players
+                    class="px-2.5 py-1 rounded-full {% if player_count > 0 %}bg-emerald-500/15 border border-emerald-500/30 text-emerald-300{% else %}bg-slate-500/15 border border-slate-500/30 text-slate-400{% endif %} text-xs font-mono font-bold flex items-center gap-1.5">
+                    {{ player_count }}{% if max_players %}/{{ max_players }}{% endif %} Players
                 </span>
                 {% endif %}
                 <span
@@ -189,11 +214,19 @@
                 </svg>
                 <span>RTP Calculator</span>
             </button>
+            <a href="/operator-tablet?jobId={{ job_id }}"
+                class="px-4 py-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md group"
+                title="Open this server in the Operator Tablet HUD">
+                <svg class="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                </svg>
+                <span>Operator Tablet</span>
+            </a>
             {% if (not is_private) and (not is_archived) and (not is_historical or is_persistent) %}
-            <a href="roblox://experiences/start?placeId=11765852158&gameInstanceId={{ job_id }}"
-                class="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md group"
-                title="Launch Roblox and join this server instance">
-                <svg class="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" fill="none"
+            <button type="button" disabled
+                class="px-4 py-2.5 rounded-xl bg-white/5 text-gray-500 border border-white/10 text-xs font-semibold font-display flex items-center gap-2 opacity-60 cursor-not-allowed"
+                title="Direct server join is temporarily unavailable">
+                <svg class="w-4 h-4 text-gray-500" fill="none"
                     stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z">
@@ -202,7 +235,7 @@
                         d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
                 <span>Join Server</span>
-            </a>
+            </button>
             {% endif %}
             <button type="button" onclick="refreshPage()" id="refreshBtn"
                 class="px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md">
@@ -222,7 +255,7 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
         <div class="premium-glass rounded-2xl p-5 shadow-xl border border-white/10 flex flex-col justify-between gap-3">
             <div class="flex items-center justify-between">
                 {% if is_private %}
@@ -233,7 +266,7 @@
                         d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
                     </path>
                 </svg>
-                {% else %}
+                {% elif player_count is not none %}
                 <span class="text-xs uppercase tracking-wider font-mono text-emerald-400 font-semibold">Active
                     Players</span>
                 <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,19 +274,32 @@
                         d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z">
                     </path>
                 </svg>
+                {% else %}
+                <span class="text-xs uppercase tracking-wider font-mono text-emerald-400 font-semibold">Instance
+                    Visibility</span>
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                    </path>
+                </svg>
                 {% endif %}
             </div>
-            <div class="flex flex-col items-center justify-center py-2">
+            <div class="flex flex-col items-center justify-center py-1">
                 {% if is_private %}
                 <span class="text-xs text-gray-400 font-mono">Server Access</span>
                 <span class="text-2xl sm:text-3xl font-mono font-bold text-purple-300 tracking-tight mt-0.5">
                     Private Server
                 </span>
-                {% else %}
+                {% elif player_count is not none %}
                 <span class="text-xs text-gray-400 font-mono">Current Players Online</span>
                 <span
-                    class="text-3xl sm:text-4xl font-mono font-bold {% if player_count and player_count > 0 %}text-emerald-300{% else %}text-slate-400{% endif %} tracking-tight mt-0.5">
-                    {{ player_count }} / {{ max_players }}
+                    class="text-3xl sm:text-4xl font-mono font-bold tabular-nums {% if player_count > 0 %}text-emerald-300{% else %}text-slate-400{% endif %} tracking-tight mt-0.5">
+                    {{ player_count }}{% if max_players %} / {{ max_players }}{% endif %}
+                </span>
+                {% else %}
+                <span class="text-xs text-gray-400 font-mono">Server Access</span>
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-emerald-300 tracking-tight mt-0.5">
+                    Public Server
                 </span>
                 {% endif %}
             </div>
@@ -262,13 +308,37 @@
                 {% if is_archived %}Archived{% elif is_persistent and is_historical %}Persistent Server (Historical ·
                 Saved permanently){% elif
                 is_persistent %}Persistent Server (Active · Saved permanently){% elif is_historical %}Historical
-                (Retained
-                up to 48 hours){% else %}Live Server Instance{% endif %}
+                (Retained up to 48 hours){% else %}Live Server Instance{% endif %}
             </div>
             <div
                 class="text-[11px] font-mono text-center text-blue-300/90 pt-2 border-t border-white/5 flex items-center justify-center gap-1.5">
                 <span class="text-gray-400">Server Uptime:</span>
                 <span class="font-bold text-blue-300">{{ uptime_str }}</span>
+            </div>
+        </div>
+
+        <div class="premium-glass rounded-2xl p-5 shadow-xl border border-cyan-500/20 bg-cyan-950/10 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider font-mono text-cyan-400 font-semibold">Plant Generation</span>
+                <span id="sd-plant-pps-badge" class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-mono font-bold text-cyan-300 tabular-nums">
+                    {{ points_rate_str | default('0.00 pts/s') }}
+                </span>
+            </div>
+            <div class="flex flex-col items-center justify-center py-1">
+                <span class="text-xs text-gray-400 font-mono">Combined Plant Output</span>
+                <span id="sd-plant-total-mw" class="text-3xl sm:text-4xl font-mono font-bold tabular-nums text-white tracking-tight mt-0.5">
+                    {{ ((u1_output_mw | default(0, true)) + (u2_output_mw | default(0, true))) | round(1) }} <span class="text-lg text-gray-400 font-medium">MW</span>
+                </span>
+            </div>
+            <div class="space-y-1.5">
+                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div id="sd-plant-pps-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full transition-all duration-500"
+                        style="width: {{ ([(((points_rate | default(0, true)) / 2.9) * 100), 100] | min) | round(1) }}%;"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
+                    <span>U1: <span id="sd-plant-u1-mw" class="text-blue-300 font-semibold">{{ u1_output_mw | default(0, true) }} MW</span></span>
+                    <span>U2: <span id="sd-plant-u2-mw" class="text-amber-300 font-semibold">{{ u2_output_mw | default(0, true) }} MW</span></span>
+                </div>
             </div>
         </div>
 
@@ -282,22 +352,22 @@
                         d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
             </div>
-            <div class="flex flex-col items-center justify-center py-2">
+            <div class="flex flex-col items-center justify-center py-1">
                 <span class="text-xs text-gray-400 font-mono">Time to next demand shift</span>
                 <span id="demand-timer"
-                    class="text-3xl sm:text-4xl font-mono font-bold text-amber-300 tracking-tight mt-0.5">
+                    class="text-3xl sm:text-4xl font-mono font-bold tabular-nums text-amber-300 tracking-tight mt-0.5">
                     {{ time_to_next_demand | round | int }}s
                 </span>
             </div>
             <div class="text-[11px] font-mono text-center text-gray-400">
-                Live dynamic countdown based on heartbeat timestamp
+                Live dynamic countdown synced to heartbeat
             </div>
         </div>
 
         <div class="premium-glass rounded-2xl p-5 shadow-xl border border-white/10 flex flex-col justify-between gap-3">
             <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider font-mono text-purple-400 font-semibold">Next Demand
-                    Info</span>
+                <span class="text-xs uppercase tracking-wider font-mono text-purple-400 font-semibold">Demand
+                    Targets</span>
                 <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
@@ -306,16 +376,16 @@
             <div class="space-y-2 pt-1 text-xs">
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
                     <span class="text-gray-300 font-medium">Total Next Demand</span>
-                    <span class="font-mono font-bold text-sm text-white">{{ next_demand_formatted | default(next_demand
+                    <span id="sd-summary-total-next" class="font-mono font-bold text-sm text-white">{{ next_demand_formatted | default(next_demand
                         ~ ' MW') }}</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
                     <div class="p-2 rounded-lg bg-white/5 border border-white/5 text-center">
-                        <span class="text-blue-400">U1:</span> <span class="text-gray-200 font-semibold">{{
+                        <span class="text-blue-400">U1:</span> <span id="sd-summary-u1-dem" class="text-gray-200 font-semibold">{{
                             dmandU1_formatted | default(dmandU1 ~ ' MW') }}</span>
                     </div>
                     <div class="p-2 rounded-lg bg-white/5 border border-white/5 text-center">
-                        <span class="text-amber-400">U2:</span> <span class="text-gray-200 font-semibold">{{
+                        <span class="text-amber-400">U2:</span> <span id="sd-summary-u2-dem" class="text-gray-200 font-semibold">{{
                             dmandU2_formatted | default(dmandU2 ~ ' MW') }}</span>
                     </div>
                 </div>
@@ -323,7 +393,59 @@
         </div>
     </div>
 
-    <div class="flex flex-col gap-5 relative">
+    <!-- Live Unit Operational Metrics Board (above historical graphs) -->
+    <section id="unitOperationalSection" class="flex flex-col gap-4">
+        <div class="premium-glass rounded-2xl p-4 sm:p-5 shadow-xl border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h2 class="text-lg sm:text-xl font-display font-semibold text-white">Reactor Unit Operational State</h2>
+                    <span id="sd-live-state-badge"
+                        class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider {% if is_archived %}bg-cyan-500/15 border border-cyan-500/30 text-cyan-300{% elif is_historical %}bg-slate-500/15 border border-slate-500/30 text-slate-300{% else %}bg-emerald-500/15 border border-emerald-500/30 text-emerald-300{% endif %}">
+                        {% if is_archived %}Archived Snapshot{% elif is_historical %}Last Recorded Snapshot{% else %}Live Heartbeat Sync{% endif %}
+                    </span>
+                </div>
+                <p id="sd-live-state-subtitle" class="text-xs text-gray-400 font-mono">
+                    Categorized core, feedwater, turbine, and electrical status for Unit 1 and Unit 2
+                </p>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap w-full md:w-auto justify-between md:justify-end">
+                <div class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono">
+                    <button type="button" id="unit-view-btn-both" onclick="setUnitOverviewMode('both')"
+                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap">
+                        Side by Side
+                    </button>
+                    <button type="button" id="unit-view-btn-1" onclick="setUnitOverviewMode('unit1')"
+                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-sm bg-blue-400 inline-block"></span>
+                        <span>Unit 1</span>
+                    </button>
+                    <button type="button" id="unit-view-btn-2" onclick="setUnitOverviewMode('unit2')"
+                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-sm bg-amber-400 inline-block"></span>
+                        <span>Unit 2</span>
+                    </button>
+                </div>
+                <a href="#reactorGraphsSection"
+                    class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
+                    <span>Jump to Graphs</span>
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <div id="unitOperationalGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            <!-- Populated by renderUnitOperationalBoard() -->
+        </div>
+
+        <div id="plantMiscStrip" class="hidden premium-glass rounded-2xl p-4 shadow-lg border border-white/10">
+            <!-- Populated when plant-wide Misc operational fields exist -->
+        </div>
+    </section>
+
+    <div id="reactorGraphsSection" class="flex flex-col gap-5 relative">
         <div id="tabPausedOverlay"
             class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6 rounded-2xl cursor-pointer transition-all"
             onclick="resumePageSync()">
@@ -368,6 +490,15 @@
                         class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer active">All</button>
                 </div>
 
+                <button type="button" onclick="toggleIncidentMarkers()" id="btnToggleIncidentMarkers"
+                    class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-200 hover:text-white transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                    title="Show or hide Reactor SCRAM and Turbine Trip markers on all graphs">
+                    <span id="incidentMarkersToggleDot" class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span>Incident Markers</span>
+                    <span id="incidentMarkersCountBadge"
+                        class="px-1.5 py-0.25 rounded bg-black/30 text-[10px] text-gray-200 font-semibold">0</span>
+                </button>
+
                 <button type="button" onclick="resetAllZooms()"
                     class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                     title="Reset pan and zoom across all charts">
@@ -379,6 +510,15 @@
                     <span>Reset View</span>
                 </button>
             </div>
+        </div>
+
+        <div id="incidentMarkersBar"
+            class="hidden premium-glass rounded-2xl px-4 py-3 border border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400">Recorded Incidents</span>
+                <span id="incidentMarkersSummaryPills" class="flex items-center gap-1.5 text-[10px] font-mono"></span>
+            </div>
+            <div id="incidentMarkersChipList" class="flex flex-wrap items-center gap-1.5 flex-1"></div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -749,14 +889,187 @@
     }
 
     const chartsData = {{ charts | tojson }};
+    const incidentMarkersData = {{ incident_markers | default ([]) | tojson }};
     const lastHeartbeatAge = {{ last_heartbeat_age | default (0) | tojson }};
     const currentJobId = {{ job_id | tojson }};
     const ZOOM_STORAGE_KEY = 'rbwr_server_zoom_' + (currentJobId || 'detail');
+    const MARKERS_VISIBILITY_KEY = 'rbwr_show_incident_markers';
 
     const chartInstances = [];
     let currentWindowSeconds = null;
     let currentHoveredX = null;
     let isSyncingZoom = false;
+    let showIncidentMarkers = true;
+    try {
+        const storedMarkersPref = localStorage.getItem(MARKERS_VISIBILITY_KEY);
+        if (storedMarkersPref === '0' || storedMarkersPref === 'false') {
+            showIncidentMarkers = false;
+        }
+    } catch (e) { }
+
+    function getIncidentStyle(kind) {
+        if (kind === 'scram') {
+            return {
+                line: 'rgba(244, 63, 94, 0.78)',
+                band: 'rgba(244, 63, 94, 0.10)',
+                pillBg: 'rgba(136, 19, 55, 0.92)',
+                pillBorder: 'rgba(251, 113, 133, 0.80)',
+                pillText: '#ffe4e6',
+                dot: '#f43f5e',
+                dash: [5, 3],
+                shortName: 'SCRAM'
+            };
+        }
+        return {
+            line: 'rgba(251, 146, 60, 0.82)',
+            band: 'rgba(251, 146, 60, 0.10)',
+            pillBg: 'rgba(124, 45, 18, 0.92)',
+            pillBorder: 'rgba(253, 186, 116, 0.82)',
+            pillText: '#ffedd5',
+            dot: '#fb923c',
+            dash: [3, 3],
+            shortName: 'TRIP'
+        };
+    }
+
+    function getChartIncidentMarkers(chart) {
+        if (!showIncidentMarkers || !Array.isArray(incidentMarkersData) || incidentMarkersData.length === 0) {
+            return [];
+        }
+        const allowed = chart && Array.isArray(chart._allowedMarkerUnits) ? chart._allowedMarkerUnits : [1, 2];
+        return incidentMarkersData.filter(m => m && allowed.includes(m.unit) && typeof m.x === 'number' && !isNaN(m.x));
+    }
+
+    function renderIncidentMarkersControls() {
+        const total = Array.isArray(incidentMarkersData) ? incidentMarkersData.length : 0;
+        const scramCount = total ? incidentMarkersData.filter(m => m && m.kind === 'scram').length : 0;
+        const tripCount = total ? incidentMarkersData.filter(m => m && m.kind === 'turbine_trip').length : 0;
+
+        const btn = document.getElementById('btnToggleIncidentMarkers');
+        const dot = document.getElementById('incidentMarkersToggleDot');
+        const badge = document.getElementById('incidentMarkersCountBadge');
+
+        if (badge) badge.textContent = String(total);
+        if (btn) {
+            if (showIncidentMarkers) {
+                btn.className = total > 0
+                    ? 'px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-200 hover:text-white transition-all flex items-center gap-2 cursor-pointer shrink-0'
+                    : 'px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-mono text-gray-200 hover:text-white transition-all flex items-center gap-2 cursor-pointer shrink-0';
+            } else {
+                btn.className = 'px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-400 hover:text-gray-200 transition-all flex items-center gap-2 cursor-pointer shrink-0 opacity-75';
+            }
+        }
+        if (dot) {
+            dot.className = showIncidentMarkers
+                ? (total > 0 ? 'w-2 h-2 rounded-full bg-rose-400' : 'w-2 h-2 rounded-full bg-gray-400')
+                : 'w-2 h-2 rounded-full bg-gray-600';
+        }
+
+        const bar = document.getElementById('incidentMarkersBar');
+        const summaryEl = document.getElementById('incidentMarkersSummaryPills');
+        const listEl = document.getElementById('incidentMarkersChipList');
+        if (!bar || !summaryEl || !listEl) return;
+
+        if (total === 0) {
+            bar.classList.add('hidden');
+            return;
+        }
+
+        bar.classList.remove('hidden');
+        const summaryParts = [];
+        if (scramCount > 0) {
+            summaryParts.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25">${scramCount} SCRAM${scramCount === 1 ? '' : 's'}</span>`);
+        }
+        if (tripCount > 0) {
+            summaryParts.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/25">${tripCount} Trip${tripCount === 1 ? '' : 's'}</span>`);
+        }
+        summaryEl.innerHTML = summaryParts.join('');
+
+        const orderedNewestFirst = incidentMarkersData
+            .map((m, idx) => ({ m, idx }))
+            .sort((a, b) => a.m.x - b.m.x);
+
+        listEl.innerHTML = orderedNewestFirst.map(({ m, idx }) => {
+            const isScram = m.kind === 'scram';
+            const chipCls = isScram
+                ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border-rose-500/30'
+                : 'bg-orange-500/10 hover:bg-orange-500/20 text-orange-200 border-orange-500/30';
+            const dotCls = isScram ? 'bg-rose-400' : 'bg-orange-400';
+            const timeLabel = formatTimeAgo(m.x);
+            const reasonText = (m.reason && String(m.reason).trim()) ? String(m.reason).trim() : '';
+            const safeReason = reasonText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const safeLabel = String(m.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const titleAttr = safeReason ? `${safeLabel} (${timeLabel}) - ${safeReason}` : `${safeLabel} (${timeLabel})`;
+            const shortReason = safeReason ? `<span class="text-gray-400 truncate max-w-[160px] hidden md:inline">· ${safeReason}</span>` : '';
+            return `
+                <button type="button" onclick="focusIncidentMarker(${idx})" title="${titleAttr}"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer ${chipCls}">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}"></span>
+                    <span class="font-semibold">${safeLabel}</span>
+                    <span class="text-gray-400">${timeLabel}</span>
+                    ${shortReason}
+                </button>
+            `;
+        }).join('');
+    }
+
+    function toggleIncidentMarkers() {
+        showIncidentMarkers = !showIncidentMarkers;
+        try {
+            localStorage.setItem(MARKERS_VISIBILITY_KEY, showIncidentMarkers ? '1' : '0');
+        } catch (e) { }
+        renderIncidentMarkersControls();
+        for (let i = 0; i < chartInstances.length; i++) {
+            chartInstances[i].draw();
+        }
+    }
+
+    function focusIncidentMarker(markerIdx) {
+        const marker = incidentMarkersData[markerIdx];
+        if (!marker || typeof marker.x !== 'number' || isNaN(marker.x)) return;
+
+        if (!showIncidentMarkers) {
+            showIncidentMarkers = true;
+            try { localStorage.setItem(MARKERS_VISIBILITY_KEY, '1'); } catch (e) { }
+            renderIncidentMarkersControls();
+        }
+
+        const halfWindow = 300;
+        currentWindowSeconds = null;
+        document.querySelectorAll('.time-range-btn').forEach(btn => btn.classList.remove('active'));
+
+        let savedMin = null;
+        let savedMax = null;
+        for (let i = 0; i < chartInstances.length; i++) {
+            const chart = chartInstances[i];
+            if (!chart.options?.scales?.x) continue;
+            const limitMin = chart._minAvailableX !== undefined ? chart._minAvailableX : 0;
+            const limitMax = chart._maxAvailableX !== undefined ? chart._maxAvailableX : (limitMin + 60);
+            const span = Math.max(60, limitMax - limitMin);
+            const effectiveHalf = Math.min(halfWindow, span / 2);
+            let targetMin = Math.max(limitMin, marker.x - effectiveHalf);
+            let targetMax = Math.min(limitMax, marker.x + effectiveHalf);
+            if (targetMax - targetMin < 30 && limitMax > limitMin) {
+                targetMin = limitMin;
+                targetMax = limitMax;
+            }
+            chart.options.scales.x.min = targetMin;
+            chart.options.scales.x.max = targetMax;
+            if (savedMin === null) {
+                savedMin = targetMin;
+                savedMax = targetMax;
+            }
+            if (isChartInViewport(chart)) {
+                chart.update('none');
+            } else {
+                chart._needsScaleUpdate = true;
+            }
+        }
+        if (savedMin !== null && savedMax !== null) {
+            saveZoomState(savedMin, savedMax, null, true);
+        }
+        scheduleSyncHover(marker.x);
+    }
 
     function getMetricUnit(metricName) {
         if (!metricName) return '';
@@ -890,24 +1203,59 @@
         }
     }
 
-    function drawTooltipBox(ctx, chart, xPixel, timeStr, items) {
-        if (!items || items.length === 0) return;
+    function drawTooltipBox(ctx, chart, xPixel, timeStr, items, nearbyIncidents) {
+        const hasIncidents = Array.isArray(nearbyIncidents) && nearbyIncidents.length > 0;
+        if ((!items || items.length === 0) && !hasIncidents) return;
 
         ctx.save();
         ctx.setLineDash([]);
         ctx.font = '10px JetBrains Mono, monospace';
 
+        const truncateReason = (str) => {
+            if (!str) return '';
+            return str.length > 34 ? (str.slice(0, 31) + '...') : str;
+        };
+
         let maxWidth = ctx.measureText(timeStr).width;
-        items.forEach(item => {
+        (items || []).forEach(item => {
             const text = `${item.label}: ${item.value}`;
-            const w = ctx.measureText(text).width + 16;
+            const w = ctx.measureText(text).width + 18;
             if (w > maxWidth) maxWidth = w;
         });
 
-        const boxWidth = Math.max(110, Math.ceil(maxWidth + 18));
+        const incidentRows = [];
+        if (hasIncidents) {
+            nearbyIncidents.forEach(ev => {
+                const evTime = formatTimeAgo(ev.x);
+                const headText = `${ev.label} (${evTime})`;
+                const reasonStr = ev.reason ? truncateReason(String(ev.reason)) : '';
+                const hw = ctx.measureText(headText).width + 18;
+                if (hw > maxWidth) maxWidth = hw;
+                if (reasonStr) {
+                    const rw = ctx.measureText(reasonStr).width + 18;
+                    if (rw > maxWidth) maxWidth = rw;
+                }
+                incidentRows.push({
+                    ev,
+                    headText,
+                    reasonStr,
+                    style: getIncidentStyle(ev.kind)
+                });
+            });
+        }
+
+        const boxWidth = Math.max(120, Math.ceil(maxWidth + 18));
         const headerHeight = 15;
         const rowHeight = 14;
-        const boxHeight = headerHeight + (items.length * rowHeight) + 8;
+        const itemCount = items ? items.length : 0;
+        let incidentsHeight = 0;
+        if (incidentRows.length > 0) {
+            incidentsHeight += (itemCount > 0 ? 8 : 2);
+            incidentRows.forEach(r => {
+                incidentsHeight += 14 + (r.reasonStr ? 12 : 0);
+            });
+        }
+        const boxHeight = headerHeight + (itemCount * rowHeight) + incidentsHeight + 8;
 
         let boxX = xPixel + 10;
         if (boxX + boxWidth > chart.chartArea.right) {
@@ -931,10 +1279,10 @@
         } else {
             ctx.rect(boxX, boxY, boxWidth, boxHeight);
         }
-        ctx.fillStyle = 'rgba(18, 18, 23, 0.94)';
+        ctx.fillStyle = 'rgba(18, 18, 23, 0.95)';
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.strokeStyle = hasIncidents ? 'rgba(244, 63, 94, 0.45)' : 'rgba(255, 255, 255, 0.15)';
         ctx.stroke();
 
         ctx.shadowBlur = 0;
@@ -952,7 +1300,7 @@
         ctx.stroke();
 
         let curY = boxY + 28;
-        items.forEach(item => {
+        (items || []).forEach(item => {
             ctx.beginPath();
             ctx.arc(boxX + 11, curY - 3, 3, 0, Math.PI * 2);
             ctx.fillStyle = item.color || '#3b82f6';
@@ -970,8 +1318,157 @@
             curY += rowHeight;
         });
 
+        if (incidentRows.length > 0) {
+            if (itemCount > 0) {
+                ctx.beginPath();
+                ctx.moveTo(boxX + 6, curY - 7);
+                ctx.lineTo(boxX + boxWidth - 6, curY - 7);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                curY += 4;
+            }
+
+            incidentRows.forEach(r => {
+                ctx.fillStyle = r.style.dot;
+                ctx.fillRect(boxX + 8, curY - 7, 6, 6);
+
+                ctx.fillStyle = r.style.pillText;
+                ctx.font = 'bold 10px JetBrains Mono, monospace';
+                ctx.fillText(r.headText, boxX + 18, curY);
+                curY += 14;
+
+                if (r.reasonStr) {
+                    ctx.fillStyle = '#9ca3af';
+                    ctx.font = '9.5px JetBrains Mono, monospace';
+                    ctx.fillText(r.reasonStr, boxX + 18, curY - 2);
+                    curY += 12;
+                }
+            });
+        }
+
         ctx.restore();
     }
+
+    const incidentMarkersPlugin = {
+        id: 'incidentMarkersPlugin',
+        beforeDatasetsDraw: (chart) => {
+            const markers = getChartIncidentMarkers(chart);
+            if (!markers.length || !chart.scales?.x || !chart.chartArea) return;
+
+            const { left, right, top, bottom, width, height } = chart.chartArea;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(left, top, width, height);
+            ctx.clip();
+
+            for (let i = 0; i < markers.length; i++) {
+                const m = markers[i];
+                const xPixel = chart.scales.x.getPixelForValue(m.x);
+                if (isNaN(xPixel) || xPixel < left - 2 || xPixel > right + 2) continue;
+                const st = getIncidentStyle(m.kind);
+
+                ctx.fillStyle = st.band;
+                ctx.fillRect(xPixel - 2, top, 4, height);
+
+                ctx.beginPath();
+                ctx.moveTo(xPixel, top);
+                ctx.lineTo(xPixel, bottom);
+                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = st.line;
+                ctx.setLineDash(st.dash);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        },
+        afterDatasetsDraw: (chart) => {
+            const markers = getChartIncidentMarkers(chart);
+            if (!markers.length || !chart.scales?.x || !chart.chartArea) return;
+
+            const { left, right, top, bottom, width, height } = chart.chartArea;
+            const ctx = chart.ctx;
+
+            const visible = [];
+            for (let i = 0; i < markers.length; i++) {
+                const m = markers[i];
+                const xPixel = chart.scales.x.getPixelForValue(m.x);
+                if (isNaN(xPixel) || xPixel < left - 1 || xPixel > right + 1) continue;
+                visible.push({ m, xPixel });
+            }
+            if (!visible.length) return;
+
+            visible.sort((a, b) => a.xPixel - b.xPixel);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(left, top, width, height);
+            ctx.clip();
+
+            ctx.font = 'bold 9.5px JetBrains Mono, monospace';
+            const pillH = 15;
+            const rowSpacing = 17;
+            const maxRows = 3;
+            const rowRightEdges = new Array(maxRows).fill(-Infinity);
+
+            for (let i = 0; i < visible.length; i++) {
+                const { m, xPixel } = visible[i];
+                const st = getIncidentStyle(m.kind);
+                const label = m.label || `U${m.unit} ${st.shortName}`;
+                const textW = ctx.measureText(label).width;
+                const pillW = Math.ceil(textW + 14);
+
+                let pillX = Math.round(xPixel - pillW / 2);
+                if (pillX < left + 2) pillX = left + 2;
+                if (pillX + pillW > right - 2) pillX = Math.max(left + 2, right - 2 - pillW);
+
+                let chosenRow = 0;
+                for (let r = 0; r < maxRows; r++) {
+                    if (pillX > rowRightEdges[r] + 3) {
+                        chosenRow = r;
+                        break;
+                    }
+                    chosenRow = r;
+                }
+                const pillY = top + 4 + (chosenRow * rowSpacing);
+                if (pillY + pillH > bottom - 10) continue;
+                rowRightEdges[chosenRow] = pillX + pillW;
+
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+                } else {
+                    ctx.rect(pillX, pillY, pillW, pillH);
+                }
+                ctx.fillStyle = st.pillBg;
+                ctx.fill();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = st.pillBorder;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(pillX + 5.5, pillY + pillH / 2, 2.2, 0, Math.PI * 2);
+                ctx.fillStyle = st.dot;
+                ctx.fill();
+
+                ctx.fillStyle = st.pillText;
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, pillX + 10, pillY + pillH / 2 + 0.5);
+
+                ctx.beginPath();
+                ctx.moveTo(xPixel, bottom - 6);
+                ctx.lineTo(xPixel - 4, bottom);
+                ctx.lineTo(xPixel + 4, bottom);
+                ctx.closePath();
+                ctx.fillStyle = st.dot;
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+    };
 
     const crosshairPlugin = {
         id: 'sharedCrosshairPlugin',
@@ -1031,9 +1528,19 @@
                 ctx.shadowBlur = 0;
             });
 
-            if (readoutItems.length > 0) {
+            const chartMarkers = getChartIncidentMarkers(chart);
+            const nearbyIncidents = [];
+            for (let i = 0; i < chartMarkers.length; i++) {
+                const m = chartMarkers[i];
+                const mx = chart.scales.x.getPixelForValue(m.x);
+                if (!isNaN(mx) && Math.abs(mx - xPixel) <= 12) {
+                    nearbyIncidents.push(m);
+                }
+            }
+
+            if (readoutItems.length > 0 || nearbyIncidents.length > 0) {
                 const timeStr = formatTimeAgo(currentHoveredX);
-                drawTooltipBox(ctx, chart, xPixel, timeStr, readoutItems);
+                drawTooltipBox(ctx, chart, xPixel, timeStr, readoutItems, nearbyIncidents);
             }
 
             ctx.restore();
@@ -1237,10 +1744,14 @@
         }
         let effectiveMaxX = chartMaxX > effectiveMinX ? chartMaxX : (effectiveMinX + 60);
 
+        const hasU1Ds = datasets.some(ds => ds.label && ds.label.includes('1'));
+        const hasU2Ds = datasets.some(ds => ds.label && ds.label.includes('2'));
+        const allowedMarkerUnits = (hasU1Ds && !hasU2Ds) ? [1] : ((hasU2Ds && !hasU1Ds) ? [2] : [1, 2]);
+
         const chartInstance = new Chart(ctx, {
             type: 'line',
             data: { datasets: datasets },
-            plugins: [crosshairPlugin],
+            plugins: [incidentMarkersPlugin, crosshairPlugin],
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -1363,8 +1874,11 @@
         chartInstance._metricName = metricName;
         chartInstance._isDemandMetric = isDemandMetric;
         chartInstance._badgeEl = pointsLabel;
+        chartInstance._allowedMarkerUnits = allowedMarkerUnits;
         chartInstances.push(chartInstance);
     });
+
+    renderIncidentMarkersControls();
 
     function setTimeWindow(seconds, btnElement, shouldSave = true) {
         currentWindowSeconds = seconds;
@@ -1895,20 +2409,436 @@
         return dem + " MWe";
     }
 
+    function formatCountdownText(seconds) {
+        const s = Math.max(0, Math.round(seconds || 0));
+        if (s < 60) return `${s}s`;
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${m}m ${rem < 10 ? '0' : ''}${rem}s`;
+    }
+
+    function escapeSdHtml(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    const sdLatestState = {
+        unit1: {{ latest_unit1 | default({}) | tojson }},
+        unit2: {{ latest_unit2 | default({}) | tojson }},
+        misc: {{ latest_misc | default({}) | tojson }},
+        fuel: {{ fuel_assessment | default({}) | tojson }}
+    };
+
+    const UNIT_VIEW_STORAGE_KEY = 'rbwr_sd_unit_view_mode';
+    let currentUnitOverviewMode = (() => {
+        try {
+            const saved = localStorage.getItem(UNIT_VIEW_STORAGE_KEY);
+            if (saved === 'both' || saved === 'unit1' || saved === 'unit2') return saved;
+        } catch { }
+        return window.innerWidth >= 1280 ? 'both' : (({{ u2_running | tojson }} && !{{ u1_running | tojson }}) ? 'unit2' : 'unit1');
+    })();
+
+    function setUnitOverviewMode(mode) {
+        currentUnitOverviewMode = mode;
+        try { localStorage.setItem(UNIT_VIEW_STORAGE_KEY, mode); } catch { }
+        updateUnitViewButtons();
+        renderUnitOperationalBoard();
+    }
+
+    function updateUnitViewButtons() {
+        const map = { both: 'unit-view-btn-both', unit1: 'unit-view-btn-1', unit2: 'unit-view-btn-2' };
+        Object.entries(map).forEach(([k, id]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle('active', k === currentUnitOverviewMode);
+        });
+    }
+
+    function sdNum(v) {
+        if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function fmtNum(v, decimals = 1, useGrouping = false) {
+        const n = sdNum(v);
+        if (n === null) return null;
+        return n.toLocaleString(undefined, {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+            useGrouping: useGrouping
+        });
+    }
+
+    function getUnitOutputMwJs(u) {
+        if (!u || typeof u !== 'object') return null;
+        const cand = u['Output (MW)'] ?? u.Output ?? u.ElectricOutputMW ?? u.PradDoSieci;
+        return sdNum(cand);
+    }
+
+    function getUnitOperationalBadge(u) {
+        const scram = u['Reactor Scram State'] === true || u.SCRAM === true;
+        const trip = u.TurbineTrip === true;
+        const offsite = u['Offsite Power'];
+        const dem = sdNum(u.DemandU1 ?? u.DemandU2 ?? u.Demand);
+        const aprm = sdNum(u.APRM) ?? 0;
+        const out = getUnitOutputMwJs(u) ?? 0;
+
+        if (scram) return { label: 'SCRAM', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', dot: 'bg-rose-400' };
+        if (offsite === false || dem === -2) return { label: 'LOOP', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', dot: 'bg-rose-400' };
+        if (trip) return { label: 'Turbine Trip', cls: 'bg-amber-500/20 border-amber-500/40 text-amber-300', dot: 'bg-amber-400' };
+        if (out > 15 && aprm >= 5) return { label: 'Generating', cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', dot: 'bg-emerald-400' };
+        if (aprm >= 2 || (sdNum(u['Turbine RPM']) ?? 0) > 100) return { label: 'Startup / Syncing', cls: 'bg-amber-500/15 border-amber-500/35 text-amber-300', dot: 'bg-amber-400' };
+        return { label: 'Offline / Idle', cls: 'bg-slate-500/15 border-slate-500/30 text-slate-300', dot: 'bg-slate-400' };
+    }
+
+    function renderMetricRow(label, valueHtml, tooltip = '') {
+        return `
+            <div class="metric-row-item text-xs" ${tooltip ? `title="${escapeSdHtml(tooltip)}"` : ''}>
+                <span class="text-gray-400 font-sans truncate">${escapeSdHtml(label)}</span>
+                <span class="font-mono font-semibold text-gray-100 tabular-nums whitespace-nowrap shrink-0 text-right">${valueHtml}</span>
+            </div>
+        `;
+    }
+
+    function renderNumericRow(label, rawVal, unit = '', decimals = 1, useGrouping = false, highlightFn = null, tooltip = '') {
+        const formatted = fmtNum(rawVal, decimals, useGrouping);
+        if (formatted === null) return '';
+        const n = sdNum(rawVal);
+        const colorCls = highlightFn ? highlightFn(n) : 'text-gray-100';
+        const unitHtml = unit ? `<span class="text-gray-500 font-normal ml-1">${escapeSdHtml(unit)}</span>` : '';
+        return renderMetricRow(label, `<span class="${colorCls}">${formatted}</span>${unitHtml}`, tooltip);
+    }
+
+    function renderBoolRow(label, rawVal, trueText = 'On', falseText = 'Off', invertAlert = false) {
+        if (typeof rawVal !== 'boolean') return '';
+        const dotCls = rawVal
+            ? (invertAlert ? 'bg-rose-400 shadow-sm shadow-rose-400/50' : 'bg-emerald-400 shadow-sm shadow-emerald-400/50')
+            : (invertAlert ? 'bg-slate-500' : 'bg-slate-600');
+        const textCls = rawVal
+            ? (invertAlert ? 'text-rose-300' : 'text-emerald-300')
+            : (invertAlert ? 'text-gray-300' : 'text-gray-400');
+        return renderMetricRow(
+            label,
+            `<span class="inline-flex items-center gap-1.5 whitespace-nowrap ${textCls}"><span class="w-2 h-2 rounded-full ${dotCls} inline-block shrink-0"></span><span>${escapeSdHtml(rawVal ? trueText : falseText)}</span></span>`
+        );
+    }
+
+    function renderTextRow(label, rawVal) {
+        if (rawVal === null || rawVal === undefined || String(rawVal).trim() === '') return '';
+        const txt = String(rawVal).trim();
+        const isWarn = txt.toLowerCase() !== 'no reason given';
+        return `
+            <div class="metric-row-item text-xs">
+                <span class="text-gray-400 font-sans shrink-0">${escapeSdHtml(label)}</span>
+                <span class="font-mono font-medium ${isWarn ? 'text-amber-300' : 'text-gray-300'} text-right truncate max-w-[60%]" title="${escapeSdHtml(txt)}">${escapeSdHtml(txt)}</span>
+            </div>
+        `;
+    }
+
+    function renderUnitOperationalCard(unitNum, u, fuelInfo, isSideBySide) {
+        const accentText = unitNum === 1 ? 'text-blue-400' : 'text-amber-400';
+        const accentDot = unitNum === 1 ? 'bg-blue-400' : 'bg-amber-400';
+        const accentBorder = unitNum === 1 ? 'border-blue-500/20' : 'border-amber-500/20';
+        const barFillDefault = unitNum === 1 ? 'bg-blue-500' : 'bg-amber-500';
+        const badge = getUnitOperationalBadge(u);
+
+        const outMw = getUnitOutputMwJs(u);
+        const aprm = sdNum(u.APRM);
+        const rtp = sdNum(u.RTP);
+        const pressure = sdNum(u.Pressure);
+        const temp = sdNum(u['Reactor Temp']);
+        const waterLvl = sdNum(u.ReactorLevel);
+        const rpm = sdNum(u['Turbine RPM']);
+        const pps = sdNum(u.PointsPerSecond);
+
+        const fuelEst = sdNum(
+            (fuelInfo && (fuelInfo.kalman_fuel ?? fuelInfo.projected_fuel ?? fuelInfo.weighted_fuel ?? fuelInfo.median_fuel))
+            ?? u.EstimatedFuel
+        );
+
+        const rawDem = unitNum === 1 ? (u.DemandU1 ?? u.Demand) : (u.DemandU2 ?? u.Demand);
+        const rawNextDem = unitNum === 1 ? (u.NextDemandU1 ?? rawDem) : (u.NextDemandU2 ?? rawDem);
+        const demNum = sdNum(rawDem);
+        const nextDemNum = sdNum(rawNextDem);
+
+        let demandRightHtml = '<span class="text-gray-500">No active demand</span>';
+        let barPct = 0;
+        let barColorCls = barFillDefault;
+        let showTargetMarker = false;
+
+        if (demNum !== null && demNum < 0) {
+            demandRightHtml = `<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold text-[10px] uppercase">${escapeSdHtml(formatSdDemandLabel(demNum))}</span>`;
+            barPct = 0;
+            barColorCls = 'bg-rose-500';
+        } else if (demNum !== null && demNum > 0) {
+            const safeOut = Math.max(0, outMw ?? 0);
+            const matchPct = Math.round((safeOut / demNum) * 100);
+            barPct = Math.max(0, Math.min(100, (safeOut / demNum) * 100));
+            const diff = Math.abs(safeOut - demNum);
+            const inDeadband = diff <= 40;
+            showTargetMarker = true;
+            if (inDeadband) {
+                barColorCls = 'bg-emerald-400';
+            } else if (safeOut > demNum + 40) {
+                barColorCls = 'bg-amber-400';
+            }
+            demandRightHtml = `
+                <span class="tabular-nums text-gray-200 font-semibold">${fmtNum(safeOut, 0, true)} / ${fmtNum(demNum, 0, true)} MW</span>
+                <span class="text-gray-600 mx-1">·</span>
+                <span class="${inDeadband ? 'text-emerald-400 font-bold' : 'text-gray-400'}">${matchPct}% match${inDeadband ? ' (In Band)' : ''}</span>
+            `;
+        } else if (demNum === 0) {
+            demandRightHtml = `<span class="text-gray-400">${fmtNum(outMw ?? 0, 1, true)} / 0 MW · Standby</span>`;
+        }
+
+        const nextDemDisplay = nextDemNum !== null
+            ? (nextDemNum < 0 ? formatSdDemandLabel(nextDemNum) : `${fmtNum(nextDemNum, 0, true)} MW`)
+            : 'N/A';
+
+        const coreRows = [
+            renderNumericRow('APRM (Reactor Power)', aprm, '%', 2, false, n => n > 105 ? 'text-rose-400' : 'text-gray-100'),
+            renderNumericRow('APRM Setpoint', u['APRM Setpoint'], '%', 2),
+            unitNum === 2 ? renderNumericRow('RTP (Thermal Power)', rtp, '%', 2) : '',
+            renderNumericRow('Average Rod Withdrawal', u['Avg. Rod'], '%', 1),
+            renderNumericRow('Reactor Temperature', temp, '°C', 1, false, n => n > 305 ? 'text-rose-400' : (n > 292 ? 'text-amber-300' : 'text-gray-100')),
+            renderNumericRow('Steam Pressure', pressure, 'kPa', 0, true),
+            renderNumericRow('Reactor Water Level', waterLvl, 'm', 2, false, n => Math.abs(n) > 1.5 ? 'text-amber-300' : 'text-gray-100'),
+            unitNum === 2 ? renderNumericRow('Diff. Pressure', u.DiffPressure, 'MPa', 3) : '',
+            renderNumericRow('Xenon', u.Xenon, '', 3),
+            renderNumericRow('Iodine', u.Iodine, '', 3),
+            renderNumericRow('Fuel Burn Rate', u['Fuel Burn (default 0.54)'], '', 2),
+            fuelEst !== null && fuelEst > 0 ? renderNumericRow('Estimated Fuel Level', Math.min(100, fuelEst), '%', 1, false, n => n < 15 ? 'text-rose-400' : (n < 30 ? 'text-amber-300' : 'text-emerald-300')) : ''
+        ].filter(Boolean).join('');
+
+        const waterRows = [
+            renderNumericRow('Recirc Pump 1', u.Recirc1, '%', 1),
+            renderNumericRow('Recirc Pump 2', u.Recirc2, '%', 1),
+            renderNumericRow('Est. Next Recirc', u.estimated_next_recirc, '%', 1, false, () => 'text-cyan-300'),
+            renderNumericRow('Feedwater Pump 1', u.FWP1, '%', 1),
+            renderNumericRow('Feedwater Pump 2', u.FWP2, '%', 1),
+            unitNum === 2 ? renderNumericRow('FWP 1 Temperature', u['FWP1 Temp'], '°C', 1, false, n => n > 95 ? 'text-rose-400' : (n > 85 ? 'text-amber-300' : 'text-gray-100')) : '',
+            unitNum === 2 ? renderNumericRow('FWP 2 Temperature', u['FWP2 Temp'], '°C', 1, false, n => n > 95 ? 'text-rose-400' : (n > 85 ? 'text-amber-300' : 'text-gray-100')) : '',
+            renderNumericRow('Hotwell Level', u['Hotwell Level'], 'm', 2),
+            renderNumericRow('Deaerator Level', u['Deareator Level'], 'm', 2)
+        ].filter(Boolean).join('');
+
+        const turbineRows = [
+            renderNumericRow('Turbine Speed', rpm, 'rpm', 0, true),
+            renderNumericRow('Net Output', outMw, 'MW', 1, true),
+            unitNum === 2 ? renderNumericRow('Grid Power (PradDoSieci)', u.PradDoSieci, 'MW', 1, true) : '',
+            renderNumericRow('Total Power Generated', u.TotalPowerGenerated, 'MWh', 1, true),
+            renderNumericRow('Turbine Vibration', u.Vibrations, '', 2, false, n => n > 0.8 ? 'text-amber-300' : 'text-gray-100'),
+            unitNum === 2 ? renderNumericRow('Turbine Health', u.TurbineHealth, '%', 0, false, n => n < 50 ? 'text-rose-400' : (n < 80 ? 'text-amber-300' : 'text-emerald-300')) : '',
+            unitNum === 2 ? renderNumericRow('Generator Temperature', u.GeneratorTemperature, '°C', 1) : '',
+            unitNum === 2 ? renderNumericRow('Casing Temperature', u.CasingTemperature, '°C', 1) : '',
+            renderBoolRow('Turbine Tripped', u.TurbineTrip, 'Yes', 'No', true),
+            renderTextRow('Last Trip Reason', u.TRIPreason),
+            renderBoolRow('Reactor SCRAM', u['Reactor Scram State'], 'Active', 'No', true),
+            renderTextRow('Last SCRAM Reason', u.SCRAMreason)
+        ].filter(Boolean).join('');
+
+        const electricalRows = [
+            renderBoolRow('Offsite Power', u['Offsite Power'], 'Available', 'Lost', false),
+            renderBoolRow('Bus A', u.BusA, 'On', 'Off', false),
+            renderBoolRow('Bus B', u.BusB, 'On', 'Off', false),
+            unitNum === 2 ? renderBoolRow('DC Bus', u.DCBus, 'On', 'Off', false) : '',
+            renderBoolRow('Startup Transformer', u['Startup XFMR'], 'On', 'Off', false),
+            renderNumericRow('Emergency Diesel Gen (EDG)', u.DieselRPM, 'rpm', 0, true),
+            renderBoolRow('Auto SCRAM', unitNum === 1 ? u.DoAutoScramU1 : u.DoAutoScramU2, 'Enabled', 'Disabled', false),
+            renderBoolRow('Auto Pressure', u.AutoPressure, 'Enabled', 'Off', false),
+            renderBoolRow('Bypass Turbine Auto-Trip', u.BypassTurbineAutoTrip, 'Bypassed', 'Armed', true),
+            unitNum === 2 ? renderBoolRow('RPS Trip State A', u['RPS Trip State A'], 'Tripped', 'Normal', true) : '',
+            unitNum === 2 ? renderBoolRow('RPS Trip State B', u['RPS Trip State B'], 'Tripped', 'Normal', true) : '',
+            unitNum === 2 ? renderBoolRow('Rupture Disk', u['Disk Ruptured'], 'Ruptured', 'Intact', true) : ''
+        ].filter(Boolean).join('');
+
+        const heroCols = isSideBySide ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+
+        const renderHeroTile = (label, formattedVal, unitStr, subVal = '') => `
+            <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5 flex flex-col gap-0.5">
+                <span class="text-[11px] text-gray-400 font-sans truncate">${escapeSdHtml(label)}</span>
+                <div class="flex items-baseline gap-1 mt-0.5">
+                    <span class="text-xl sm:text-2xl font-mono font-bold text-white tabular-nums tracking-tight">${formattedVal !== null ? formattedVal : '--'}</span>
+                    ${unitStr && formattedVal !== null ? `<span class="text-xs font-mono text-gray-500">${escapeSdHtml(unitStr)}</span>` : ''}
+                </div>
+                ${subVal ? `<span class="text-[10px] font-mono text-gray-500">${subVal}</span>` : ''}
+            </div>
+        `;
+
+        const renderGroupBlock = (title, rowsHtml) => {
+            if (!rowsHtml) return '';
+            return `
+                <div class="flex flex-col">
+                    <div class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400 pb-2 mb-1 border-b border-white/10">
+                        ${escapeSdHtml(title)}
+                    </div>
+                    <div class="flex flex-col">
+                        ${rowsHtml}
+                    </div>
+                </div>
+            `;
+        };
+
+        return `
+            <div class="premium-glass rounded-2xl p-5 shadow-xl border ${accentBorder} flex flex-col gap-5">
+                <div class="flex items-center justify-between flex-wrap gap-3 border-b border-white/5 pb-3.5">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="w-2.5 h-2.5 rounded-sm ${accentDot} inline-block"></span>
+                        <h3 class="text-base sm:text-lg font-display font-bold text-white">Unit ${unitNum}</h3>
+                        <span class="px-2.5 py-0.5 rounded-full border ${badge.cls} text-[11px] font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <span class="w-1.5 h-1.5 rounded-full ${badge.dot} inline-block"></span>
+                            <span>${escapeSdHtml(badge.label)}</span>
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap font-mono text-[11px]">
+                        ${pps !== null ? `<span class="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-gray-200 tabular-nums">${fmtNum(pps, 2)} pts/s</span>` : ''}
+                        ${fuelEst !== null && fuelEst > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 tabular-nums">Fuel ~${fmtNum(Math.min(100, fuelEst), 1)}%</span>` : ''}
+                        <button type="button" onclick="openFloatingCalcForUnit(${unitNum})"
+                            class="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 ${accentText} transition-colors cursor-pointer whitespace-nowrap"
+                            title="Open floating RTP Calculator on Unit ${unitNum}">
+                            Calc U${unitNum}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid ${heroCols} gap-2.5">
+                    ${renderHeroTile('Output', fmtNum(outMw, outMw !== null && Math.abs(outMw) < 100 ? 1 : 0, true), 'MW')}
+                    ${renderHeroTile('APRM', fmtNum(aprm, 1), '%', unitNum === 2 && rtp !== null ? `RTP ${fmtNum(rtp, 1)}%` : '')}
+                    ${renderHeroTile('Pressure', fmtNum(pressure, 0, true), 'kPa')}
+                    ${renderHeroTile('Reactor Temp', fmtNum(temp, 1), '°C')}
+                    ${renderHeroTile('Water Level', fmtNum(waterLvl, 2), 'm')}
+                    ${renderHeroTile('Turbine', fmtNum(rpm, 0, true), 'rpm')}
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between flex-wrap gap-2 text-xs font-mono">
+                        <span class="text-gray-400 font-sans font-medium">Output vs Demand</span>
+                        <div class="flex items-center flex-wrap">${demandRightHtml}</div>
+                    </div>
+                    <div class="relative w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div class="h-full ${barColorCls} rounded-full transition-all duration-500" style="width: ${barPct.toFixed(1)}%;"></div>
+                        ${showTargetMarker ? '<div class="absolute right-0 top-0 bottom-0 w-0.5 bg-white/80"></div>' : ''}
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
+                        <span>Next demand: <span class="text-gray-200 font-semibold">${escapeSdHtml(nextDemDisplay)}</span> in <span class="sd-unit-dtl-text text-amber-300 font-semibold">--</span></span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-7 gap-y-6">
+                    ${renderGroupBlock('Reactor Core', coreRows)}
+                    ${renderGroupBlock('Water & Feedwater', waterRows)}
+                    ${renderGroupBlock('Turbine & Generator', turbineRows)}
+                    ${renderGroupBlock('Electrical & Protection', electricalRows)}
+                </div>
+            </div>
+        `;
+    }
+
+    function openFloatingCalcForUnit(unitNum) {
+        selectSdUnit(unitNum);
+        openFloatingCalc();
+    }
+
+    function renderPlantMiscStrip(misc) {
+        const strip = document.getElementById('plantMiscStrip');
+        if (!strip) return;
+        if (!misc || typeof misc !== 'object' || Object.keys(misc).length === 0) {
+            strip.classList.add('hidden');
+            return;
+        }
+        const items = [];
+        const addChip = (label, valHtml) => {
+            items.push(`
+                <div class="flex items-center justify-between sm:justify-start gap-2.5 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/5 text-xs font-mono">
+                    <span class="text-gray-400 font-sans">${escapeSdHtml(label)}</span>
+                    <span class="font-semibold text-gray-100 tabular-nums whitespace-nowrap">${valHtml}</span>
+                </div>
+            `);
+        };
+
+        if (sdNum(misc['Total points/second']) !== null) {
+            addChip('Plant Points Rate', `<span class="text-cyan-300">${fmtNum(misc['Total points/second'], 2)}</span> <span class="text-gray-500">pts/s</span>`);
+        }
+        if (sdNum(misc['Outside Temperature']) !== null) {
+            addChip('Outside Temp', `${fmtNum(misc['Outside Temperature'], 1)} <span class="text-gray-500">°C</span>`);
+        }
+        if (sdNum(misc['EDG Diesel Storage']) !== null) {
+            addChip('EDG Diesel Storage', `${fmtNum(misc['EDG Diesel Storage'], 0, true)} <span class="text-gray-500">L</span>`);
+        }
+        if (sdNum(misc['Evacuation Cooldown']) !== null) {
+            const evCd = sdNum(misc['Evacuation Cooldown']);
+            addChip('Evac Cooldown', evCd > 0 ? `<span class="text-amber-300">${formatCountdownText(evCd)}</span>` : '<span class="text-gray-400">Ready</span>');
+        }
+        if (typeof misc['FSS Smoke Detected'] === 'boolean') {
+            const smoke = misc['FSS Smoke Detected'];
+            addChip('FSS Smoke', `<span class="inline-flex items-center gap-1.5 ${smoke ? 'text-rose-300' : 'text-emerald-300'}"><span class="w-2 h-2 rounded-full ${smoke ? 'bg-rose-400' : 'bg-emerald-400'}"></span>${smoke ? 'Detected' : 'Clear'}</span>`);
+        }
+        if (typeof misc['U2 FSS Force Repair'] === 'boolean') {
+            const rep = misc['U2 FSS Force Repair'];
+            addChip('U2 FSS Force Repair', `<span class="${rep ? 'text-amber-300' : 'text-gray-400'}">${rep ? 'Active' : 'Off'}</span>`);
+        }
+
+        if (items.length === 0) {
+            strip.classList.add('hidden');
+            return;
+        }
+        strip.classList.remove('hidden');
+        strip.innerHTML = `
+            <div class="flex flex-col gap-2.5">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400">Plant-Wide Systems</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
+                    ${items.join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderUnitOperationalBoard() {
+        const grid = document.getElementById('unitOperationalGrid');
+        if (!grid) return;
+
+        const isSideBySide = currentUnitOverviewMode === 'both';
+        grid.className = isSideBySide ? 'grid grid-cols-1 xl:grid-cols-2 gap-5' : 'grid grid-cols-1 gap-5';
+
+        const f1 = sdLatestState.fuel && sdLatestState.fuel.unit1 ? sdLatestState.fuel.unit1 : null;
+        const f2 = sdLatestState.fuel && sdLatestState.fuel.unit2 ? sdLatestState.fuel.unit2 : null;
+
+        let html = '';
+        if (currentUnitOverviewMode === 'both' || currentUnitOverviewMode === 'unit1') {
+            html += renderUnitOperationalCard(1, sdLatestState.unit1 || {}, f1, isSideBySide);
+        }
+        if (currentUnitOverviewMode === 'both' || currentUnitOverviewMode === 'unit2') {
+            html += renderUnitOperationalCard(2, sdLatestState.unit2 || {}, f2, isSideBySide);
+        }
+        grid.innerHTML = html;
+        renderPlantMiscStrip(sdLatestState.misc);
+        updateAllTimers();
+    }
+
     function updateAllTimers() {
         if (!isTabFocused) return;
         const elapsed = (Date.now() - sdHeartbeatStartTime) / 1000.0;
         const liveDTL = Math.max(0, sdHeartbeatInitialDtl - elapsed + sdDtlCalibrationOffset);
+        const formatted = formatCountdownText(liveDTL);
 
         const topTimerElem = document.getElementById('demand-timer');
         if (topTimerElem) {
-            topTimerElem.textContent = Math.round(liveDTL) + 's';
+            topTimerElem.textContent = formatted;
         }
 
         const calcCountdownVal = document.getElementById('sd-calc-countdown-val');
         if (calcCountdownVal) {
             calcCountdownVal.textContent = Math.round(liveDTL) + 's';
         }
+
+        document.querySelectorAll('.sd-unit-dtl-text').forEach(el => {
+            el.textContent = formatted;
+        });
 
         if (liveDTL < 60 && !sdNextDemandSwitched) {
             sdNextDemandSwitched = true;
@@ -1943,6 +2873,7 @@
                 if (srv && srv.state) {
                     const u1 = srv.state.Unit1 || {};
                     const u2 = srv.state.Unit2 || {};
+                    const misc = srv.state.Misc || {};
                     const dtlRaw = parseFloat(u1['Demand Time Left'] || u2['Demand Time Left']) || 0;
                     const d1 = u1.DemandU1 ?? u1.Demand;
                     const d2 = u2.DemandU2 ?? u2.Demand;
@@ -1956,8 +2887,32 @@
                     sdServerState.lastHeartbeat = srv.lastHeartbeat;
                     sdServerState.dtl = dtlRaw;
 
+                    sdLatestState.unit1 = u1;
+                    sdLatestState.unit2 = u2;
+                    sdLatestState.misc = misc;
+
                     sdHeartbeatStartTime = Date.now();
                     sdHeartbeatInitialDtl = dtlRaw;
+
+                    const u1Out = getUnitOutputMwJs(u1) ?? 0;
+                    const u2Out = getUnitOutputMwJs(u2) ?? 0;
+                    const totMwEl = document.getElementById('sd-plant-total-mw');
+                    if (totMwEl) totMwEl.innerHTML = `${fmtNum(u1Out + u2Out, 1)} <span class="text-lg text-gray-400 font-medium">MW</span>`;
+                    const u1MwEl = document.getElementById('sd-plant-u1-mw');
+                    if (u1MwEl) u1MwEl.textContent = `${fmtNum(u1Out, 1)} MW`;
+                    const u2MwEl = document.getElementById('sd-plant-u2-mw');
+                    if (u2MwEl) u2MwEl.textContent = `${fmtNum(u2Out, 1)} MW`;
+                    const totPps = sdNum(misc['Total points/second']) ?? ((sdNum(u1.PointsPerSecond) ?? 0) + (sdNum(u2.PointsPerSecond) ?? 0));
+                    const ppsBadge = document.getElementById('sd-plant-pps-badge');
+                    if (ppsBadge) ppsBadge.textContent = `${fmtNum(totPps, 2)} pts/s`;
+                    const ppsBar = document.getElementById('sd-plant-pps-bar');
+                    if (ppsBar) ppsBar.style.width = `${Math.min(100, Math.max(0, (totPps / 2.9) * 100)).toFixed(1)}%`;
+                    const sumU1 = document.getElementById('sd-summary-u1-dem');
+                    if (sumU1 && d1 !== undefined) sumU1.textContent = formatSdDemandLabel(d1);
+                    const sumU2 = document.getElementById('sd-summary-u2-dem');
+                    if (sumU2 && d2 !== undefined) sumU2.textContent = formatSdDemandLabel(d2);
+
+                    renderUnitOperationalBoard();
 
                     const curDem = sdSelectedUnit === 1 ? d1 : d2;
                     const nowLiveDTL = Math.max(0, dtlRaw + sdDtlCalibrationOffset);
@@ -1983,6 +2938,8 @@
     }
 
     const initialCalcUnit = ({{ u2_running | tojson }} && !{{ u1_running | tojson }}) ? 2 : 1;
+    updateUnitViewButtons();
+    renderUnitOperationalBoard();
     selectSdUnit(initialCalcUnit);
     updateSdCalibrationDisplay();
     updateAllTimers();
