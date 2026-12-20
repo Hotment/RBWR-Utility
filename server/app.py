@@ -4157,7 +4157,10 @@ _DEBUG_TEXT_METADATA_FIELDS = frozenset({
     "mode", "reactormode", "status", "state", "name", "version",
     "jobid", "privateserverownerid", "region", "servertype",
     "lastheartbeat", "placeid", "id", "owner", "ownername",
+    "scramreason", "tripreason",
 })
+
+_DEBUG_SECTION_KEYS = ("Unit1", "Unit2", "Misc")
 
 _DEBUG_FIELD_DESCRIPTIONS = {
     "DemandU1": "Active electrical demand setpoint",
@@ -4418,20 +4421,20 @@ def analyze_server_state_anomalies(snapshots: dict[str, Any], include_summary: b
             anomalous_snapshots_set.add(ts)
             continue
 
-        for unit_key in ("Unit1", "Unit2"):
-            ust = st.get(unit_key)
+        for section_key in _DEBUG_SECTION_KEYS:
+            ust = st.get(section_key)
             if ust is None:
                 continue
             if not isinstance(ust, dict):
                 anom = {
                     "timestamp": ts,
-                    "unit": unit_key,
-                    "field": unit_key,
+                    "unit": section_key,
+                    "field": section_key,
                     "type": type(ust).__name__,
                     "severity": "CRITICAL",
                     "keys": [],
                     "raw_value": str(ust),
-                    "message": f"{unit_key} state is of type '{type(ust).__name__}' instead of a dictionary."
+                    "message": f"{section_key} state is of type '{type(ust).__name__}' instead of a dictionary."
                 }
                 anomalies.append(anom)
                 snap_anomalies.append(anom)
@@ -4441,14 +4444,14 @@ def analyze_server_state_anomalies(snapshots: dict[str, Any], include_summary: b
             for field_name, val in ust.items():
                 if str(field_name).startswith('_'):
                     continue
-                anom = _inspect_debug_field(ts, unit_key, str(field_name), val, expect_numeric=True)
+                anom = _inspect_debug_field(ts, section_key, str(field_name), val, expect_numeric=True)
                 if anom is not None:
                     anomalies.append(anom)
                     snap_anomalies.append(anom)
                     anomalous_snapshots_set.add(ts)
 
         for rf_name, rval in st.items():
-            if rf_name in ("Unit1", "Unit2") or str(rf_name).startswith('_'):
+            if rf_name in _DEBUG_SECTION_KEYS or str(rf_name).startswith('_'):
                 continue
             anom = _inspect_debug_field(
                 ts,
