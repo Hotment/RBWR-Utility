@@ -304,6 +304,16 @@
                 </svg>
                 <span class="whitespace-nowrap">Debug Inspector</span>
             </a>
+            <a href="/admin/data" id="nav-data"
+                class="flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider transition group {% if active_view == 'data' %}bg-cyan-600/10 text-cyan-400 border border-cyan-500/20{% else %}text-slate-400 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400 transition shrink-0" fill="none"
+                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4">
+                    </path>
+                </svg>
+                <span class="whitespace-nowrap">Data Editor</span>
+            </a>
             {% endif %}
 
             {% if permissions.dms %}
@@ -2208,6 +2218,222 @@
                 </div>
             </div>
         </main>
+
+        <main id="view-data"
+            class="view-section grow p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto max-h-screen {% if active_view != 'data' %}hidden{% endif %}">
+            <header class="cyber-panel glow-cyan p-4 sm:p-6 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="text-xl font-bold tracking-wide text-white font-display whitespace-nowrap">Data &amp; Chart Editor</h2>
+                    <p class="text-xs text-slate-400 font-mono mt-1">Inspect, clean poisoned outlier snapshots from global.json, and edit global.json or individual servers.json entries.</p>
+                </div>
+                <div class="flex items-center gap-2 font-mono text-xs flex-wrap">
+                    <button type="button" id="data-tab-btn-global" onclick="setDataEditorTab('global')"
+                        class="px-3.5 py-2 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/40 font-bold transition">Global Chart (global.json)</button>
+                    <button type="button" id="data-tab-btn-global-raw" onclick="setDataEditorTab('global-raw')"
+                        class="px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 font-medium transition">Raw global.json</button>
+                    <button type="button" id="data-tab-btn-servers" onclick="setDataEditorTab('servers')"
+                        class="px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 font-medium transition">Servers Cache (servers.json)</button>
+                </div>
+            </header>
+
+            <div id="data-status-banner" class="hidden px-4 py-2.5 rounded-lg border font-mono text-xs"></div>
+
+            <!-- Subtab 1: Global Chart Snapshots -->
+            <div id="data-pane-global" class="flex flex-col gap-4">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase">Total Snapshots</div>
+                        <div id="data-g-stat-total" class="text-lg font-bold text-white mt-0.5">--</div>
+                    </div>
+                    <div class="cyber-panel p-3.5 rounded-xl border border-rose-500/20">
+                        <div class="text-[10px] text-rose-400 uppercase">Flagged Outliers</div>
+                        <div id="data-g-stat-outliers" class="text-lg font-bold text-rose-400 mt-0.5">--</div>
+                    </div>
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase">Max Total MW</div>
+                        <div id="data-g-stat-max-mw" class="text-lg font-bold text-amber-300 mt-0.5">--</div>
+                    </div>
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase">Median Total MW</div>
+                        <div id="data-g-stat-med-mw" class="text-lg font-bold text-cyan-300 mt-0.5">--</div>
+                    </div>
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase">Max Total PPS</div>
+                        <div id="data-g-stat-max-pps" class="text-lg font-bold text-amber-300 mt-0.5">--</div>
+                    </div>
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase">File Size</div>
+                        <div id="data-g-stat-size" class="text-lg font-bold text-slate-300 mt-0.5">--</div>
+                    </div>
+                </div>
+
+                <div class="cyber-panel p-4 rounded-xl border border-white/10 flex flex-col gap-3 font-mono text-xs">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] text-slate-500 uppercase">Sort</label>
+                            <select id="data-g-sort" onchange="loadGlobalDataSnapshots()"
+                                class="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white">
+                                <option value="total_mw_desc">Highest Total MW First</option>
+                                <option value="total_pps_desc">Highest Total PPS First</option>
+                                <option value="ts_desc">Newest First</option>
+                                <option value="ts_asc">Oldest First</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] text-slate-500 uppercase">MW Outlier Threshold</label>
+                            <input type="number" id="data-g-mw-thresh" value="200000" step="1000"
+                                class="w-36 bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] text-slate-500 uppercase">PPS Outlier Threshold</label>
+                            <input type="number" id="data-g-pps-thresh" value="500" step="10"
+                                class="w-32 bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white">
+                        </div>
+                        <div class="flex flex-col gap-1 grow min-w-[180px]">
+                            <label class="text-[10px] text-slate-500 uppercase">Timestamp Filter</label>
+                            <input type="text" id="data-g-query" placeholder="e.g. 2026-12-20"
+                                onkeydown="if (event.key === 'Enter') loadGlobalDataSnapshots()"
+                                class="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-slate-600">
+                        </div>
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 cursor-pointer select-none">
+                            <input type="checkbox" id="data-g-only-outliers" onchange="loadGlobalDataSnapshots()">
+                            <span class="text-slate-300">Only Outliers</span>
+                        </label>
+                        <button type="button" onclick="loadGlobalDataSnapshots()"
+                            class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition">Refresh</button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="deleteSelectedGlobalSnapshots()"
+                                class="px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40 font-bold transition">Delete Selected</button>
+                            <button type="button" onclick="purgeAllGlobalOutliers()"
+                                class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">Purge All Flagged Outliers</button>
+                        </div>
+                        <span id="data-g-showing" class="text-[11px] text-slate-400">Showing 0 snapshots</span>
+                    </div>
+                </div>
+
+                <div class="cyber-panel rounded-xl border border-white/10 overflow-x-auto">
+                    <table class="w-full text-left border-collapse font-mono text-xs">
+                        <thead>
+                            <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-black/30">
+                                <th class="p-3 w-8"><input type="checkbox" id="data-g-select-all" onchange="toggleSelectAllGlobal(this.checked)"></th>
+                                <th class="p-3">Timestamp (UTC)</th>
+                                <th class="p-3">U1 MW</th>
+                                <th class="p-3">U2 MW</th>
+                                <th class="p-3">Total MW</th>
+                                <th class="p-3">U1 PPS</th>
+                                <th class="p-3">U2 PPS</th>
+                                <th class="p-3">Total PPS</th>
+                                <th class="p-3">Status / Flags</th>
+                                <th class="p-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-g-tbody" class="divide-y divide-white/5">
+                            <tr><td colspan="10" class="p-6 text-center text-slate-500">Open this tab or click Refresh to load global.json snapshots.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Subtab 2: Raw global.json -->
+            <div id="data-pane-global-raw" class="hidden flex flex-col gap-3 font-mono text-xs">
+                <div class="cyber-panel p-4 rounded-xl border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <span id="data-raw-meta" class="text-slate-400">Not loaded</span>
+                        <span id="data-raw-valid" class="px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10 text-[10px]">IDLE</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="loadGlobalRawJson()"
+                            class="px-3.5 py-1.5 rounded-lg border border-white/10 hover:bg-white/10 text-slate-300 font-semibold transition">Reload</button>
+                        <button type="button" onclick="formatGlobalRawJson()"
+                            class="px-3.5 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 font-semibold transition">Format JSON</button>
+                        <button type="button" onclick="saveGlobalRawJson()"
+                            class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Save global.json</button>
+                    </div>
+                </div>
+                <textarea id="data-raw-textarea" rows="24" spellcheck="false" oninput="validateGlobalRawTextarea()"
+                    class="w-full p-4 rounded-xl bg-slate-950 border border-white/10 text-slate-200 font-mono text-xs leading-relaxed focus:outline-none focus:border-cyan-500/50"></textarea>
+            </div>
+
+            <!-- Subtab 3: Servers Cache (servers.json) -->
+            <div id="data-pane-servers" class="hidden flex flex-col gap-4 font-mono text-xs">
+                <div class="cyber-panel p-4 rounded-xl border border-white/10 flex flex-wrap items-end gap-3">
+                    <div class="flex flex-col gap-1 grow min-w-[200px]">
+                        <label class="text-[10px] text-slate-500 uppercase">Search Job ID in servers.json</label>
+                        <input type="text" id="data-s-query" placeholder="Filter by Job ID..."
+                            onkeydown="if (event.key === 'Enter') loadAdminDataServersList()"
+                            class="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white placeholder-slate-600">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[10px] text-slate-500 uppercase">Sort</label>
+                        <select id="data-s-sort" onchange="loadAdminDataServersList()"
+                            class="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white">
+                            <option value="max_mw_desc">Highest MW / Bad First</option>
+                            <option value="latest_desc">Latest Activity</option>
+                            <option value="snaps_desc">Most Snapshots</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="loadAdminDataServersList()"
+                        class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition">Load Servers</button>
+                    <span id="data-s-summary" class="text-[11px] text-slate-400 ml-auto"></span>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-5 cyber-panel rounded-xl border border-white/10 overflow-hidden flex flex-col max-h-[620px]">
+                        <div class="px-3.5 py-2.5 border-b border-white/10 bg-black/30 text-[10px] uppercase text-slate-400 font-bold">Servers in servers.json</div>
+                        <div id="data-s-list" class="overflow-y-auto divide-y divide-white/5">
+                            <div class="p-4 text-slate-500 text-center">Click Load Servers to browse servers.json entries.</div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 cyber-panel rounded-xl border border-white/10 p-4 flex flex-col gap-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                            <div>
+                                <div class="text-[10px] text-slate-500 uppercase">Selected Server</div>
+                                <div id="data-s-selected-jid" class="text-sm font-bold text-white">None selected</div>
+                            </div>
+                            <div id="data-s-actions" class="hidden flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="deleteSelectedServerSnapshots()"
+                                    class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40 font-bold transition">Delete Selected Snaps</button>
+                                <button type="button" onclick="purgeBadServerSnapshots()"
+                                    class="px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 border border-amber-500/40 font-bold transition">Purge Bad Snaps</button>
+                                <button type="button" onclick="deleteEntireServerEntry()"
+                                    class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">Delete Server</button>
+                            </div>
+                        </div>
+
+                        <div id="data-s-snaps-wrap" class="max-h-[260px] overflow-y-auto border border-white/10 rounded-lg">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-black/30">
+                                        <th class="p-2 w-7"><input type="checkbox" id="data-s-select-all" onchange="toggleSelectAllServerSnaps(this.checked)"></th>
+                                        <th class="p-2">Timestamp</th>
+                                        <th class="p-2">U1 MW</th>
+                                        <th class="p-2">U2 MW</th>
+                                        <th class="p-2">Total MW</th>
+                                        <th class="p-2">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="data-s-snaps-tbody" class="divide-y divide-white/5">
+                                    <tr><td colspan="6" class="p-4 text-center text-slate-500">Select a server from the left list.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] uppercase text-slate-400 font-bold">Server Entry Raw JSON</span>
+                                <button type="button" id="data-s-save-raw-btn" onclick="saveSelectedServerRawJson()" disabled
+                                    class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold transition">Save Server JSON</button>
+                            </div>
+                            <textarea id="data-s-raw-textarea" rows="12" spellcheck="false"
+                                class="w-full p-3 rounded-lg bg-slate-950 border border-white/10 text-slate-200 font-mono text-[11px] leading-relaxed focus:outline-none focus:border-cyan-500/50"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
         {% endif %}
     </div>
 
@@ -2323,6 +2549,7 @@
             }
             if (CAN_DEBUG) {
                 bindNavLink('nav-debug', 'debug', '/admin/debug');
+                bindNavLink('nav-data', 'data', '/admin/data');
             }
 
             const initialServerTab = '{{ initial_server_tab | default("all") }}';
@@ -2396,6 +2623,9 @@
                     setDebugServerAndRun(initDbgId);
                 }
             }
+            if (CAN_DEBUG && activeView === 'data') {
+                loadGlobalDataSnapshots();
+            }
 
             if (window.AdminBot) AdminBot.show(activeView);
             updateAdminStatusTabLabels();
@@ -2451,6 +2681,12 @@
                 } else {
                     navigateToView('overview', '/admin', false);
                 }
+            } else if (path === '/admin/data') {
+                if (CAN_DEBUG) {
+                    navigateToView('data', path, false);
+                } else {
+                    navigateToView('overview', '/admin', false);
+                }
             } else {
                 navigateToView('overview', path, false);
             }
@@ -2483,6 +2719,8 @@
                     activeLink.className = "flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider bg-amber-600/10 text-amber-400 border border-amber-500/20 transition group";
                 } else if (viewName === 'debug') {
                     activeLink.className = "flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 transition group";
+                } else if (viewName === 'data') {
+                    activeLink.className = "flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider bg-cyan-600/10 text-cyan-400 border border-cyan-500/20 transition group";
                 } else {
                     activeLink.className = "flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider bg-blue-600/10 text-blue-500 border border-blue-500/20 transition group";
                 }
@@ -2505,10 +2743,13 @@
                     runServerDebug(initDbgId);
                 }
             }
+            if (viewName === 'data' && CAN_DEBUG) {
+                loadGlobalDataSnapshots();
+            }
         }
 
         function resetNavStyles() {
-            const views = ['overview', 'suggestions', 'crashes', 'contact', 'bans', 'servers', 'accounts', 'audit-logs', 'debug', 'dms', 'moderation', 'automod', 'embeds', 'autorole', 'welcome', 'faq', 'commands', 'community', 'errors'];
+            const views = ['overview', 'suggestions', 'crashes', 'contact', 'bans', 'servers', 'accounts', 'audit-logs', 'debug', 'data', 'dms', 'moderation', 'automod', 'embeds', 'autorole', 'welcome', 'faq', 'commands', 'community', 'errors'];
             views.forEach(v => {
                 const link = document.getElementById('nav-' + v);
                 if (link) {
@@ -6482,6 +6723,438 @@
                 }).catch(() => {
                     alert('Could not copy JSON to clipboard.');
                 });
+            }
+        }
+
+        // ==================== ADMIN DATA & CHART EDITOR ====================
+        let dataEditorSelectedJobId = null;
+        let dataGlobalLastOutlierCount = 0;
+
+        function showDataStatus(msg, isError = false) {
+            const el = document.getElementById('data-status-banner');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = isError
+                ? 'px-4 py-2.5 rounded-lg border font-mono text-xs bg-rose-950/50 border-rose-500/40 text-rose-300'
+                : 'px-4 py-2.5 rounded-lg border font-mono text-xs bg-emerald-950/50 border-emerald-500/40 text-emerald-300';
+            el.classList.remove('hidden');
+        }
+
+        function formatBytesShort(bytes) {
+            if (!Number.isFinite(bytes)) return '--';
+            if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return bytes + ' B';
+        }
+
+        function setDataEditorTab(tab) {
+            ['global', 'global-raw', 'servers'].forEach(t => {
+                const pane = document.getElementById('data-pane-' + t);
+                const btn = document.getElementById('data-tab-btn-' + t);
+                if (pane) pane.classList.toggle('hidden', t !== tab);
+                if (btn) {
+                    btn.className = t === tab
+                        ? 'px-3.5 py-2 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/40 font-bold transition'
+                        : 'px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 font-medium transition';
+                }
+            });
+            if (tab === 'global') loadGlobalDataSnapshots();
+            if (tab === 'global-raw') loadGlobalRawJson();
+            if (tab === 'servers') loadAdminDataServersList();
+        }
+
+        async function loadGlobalDataSnapshots() {
+            const tbody = document.getElementById('data-g-tbody');
+            if (!tbody) return;
+            const sort = document.getElementById('data-g-sort')?.value || 'total_mw_desc';
+            const mwThresh = document.getElementById('data-g-mw-thresh')?.value || '200000';
+            const ppsThresh = document.getElementById('data-g-pps-thresh')?.value || '500';
+            const q = document.getElementById('data-g-query')?.value || '';
+            const onlyOutliers = document.getElementById('data-g-only-outliers')?.checked ? '1' : '0';
+
+            tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-slate-400">Loading global.json snapshots...</td></tr>';
+            try {
+                const params = new URLSearchParams({
+                    sort,
+                    mw_threshold: mwThresh,
+                    pps_threshold: ppsThresh,
+                    only_outliers: onlyOutliers,
+                    q,
+                    limit: '200',
+                });
+                const res = await fetch('/admin/data/global?' + params.toString());
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to load global.json');
+
+                dataGlobalLastOutlierCount = data.outlier_count || 0;
+                document.getElementById('data-g-stat-total').textContent = (data.total_count ?? 0).toLocaleString();
+                document.getElementById('data-g-stat-outliers').textContent = (data.outlier_count ?? 0).toLocaleString();
+                document.getElementById('data-g-stat-max-mw').textContent = data.stats?.max_total_mw != null ? Number(data.stats.max_total_mw).toLocaleString() : '--';
+                document.getElementById('data-g-stat-med-mw').textContent = data.stats?.median_total_mw != null ? Number(data.stats.median_total_mw).toLocaleString() : '--';
+                document.getElementById('data-g-stat-max-pps').textContent = data.stats?.max_total_pps != null ? Number(data.stats.max_total_pps).toLocaleString() : '--';
+                document.getElementById('data-g-stat-size').textContent = formatBytesShort(data.file_size_bytes || 0);
+                document.getElementById('data-g-showing').textContent = `Showing ${data.snapshots.length} of ${data.filtered_count} matching snapshots`;
+
+                const selAll = document.getElementById('data-g-select-all');
+                if (selAll) selAll.checked = false;
+
+                if (!data.snapshots.length) {
+                    tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-slate-500">No snapshots match the current filter.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.snapshots.map(s => {
+                    const rowCls = s.is_outlier ? 'bg-rose-950/20 hover:bg-rose-950/35' : 'hover:bg-white/[0.03]';
+                    const badge = s.is_outlier
+                        ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold">${escapeHtml((s.reasons || ['OUTLIER']).join('; '))}</span>`
+                        : '<span class="text-slate-500 text-[10px]">OK</span>';
+                    const fmt = v => (v === null || v === undefined) ? '<span class="text-rose-400 font-bold">BAD</span>' : Number(v).toLocaleString();
+                    return `
+                        <tr class="${rowCls}">
+                            <td class="p-3"><input type="checkbox" class="data-g-row-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
+                            <td class="p-3 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp)}</td>
+                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u1_mw)}</td>
+                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u2_mw)}</td>
+                            <td class="p-3 font-bold ${s.is_outlier ? 'text-rose-300' : 'text-cyan-300'} whitespace-nowrap">${fmt(s.total_mw)}</td>
+                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u1_pps)}</td>
+                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u2_pps)}</td>
+                            <td class="p-3 text-slate-200 whitespace-nowrap">${fmt(s.total_pps)}</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
+                                <button type="button"
+                                    data-ts="${escapeHtml(s.timestamp)}"
+                                    data-u1mw="${escapeHtml(String(s.u1_mw ?? 0))}"
+                                    data-u2mw="${escapeHtml(String(s.u2_mw ?? 0))}"
+                                    data-u1pps="${escapeHtml(String(s.u1_pps ?? 0))}"
+                                    data-u2pps="${escapeHtml(String(s.u2_pps ?? 0))}"
+                                    onclick="editSingleGlobalSnapshot(this)"
+                                    class="px-2.5 py-1 rounded bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold">Edit</button>
+                                <button type="button" data-ts="${escapeHtml(s.timestamp)}" onclick="deleteSingleGlobalSnapshot(this.dataset.ts)"
+                                    class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/30 text-[10px] font-bold">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-rose-400">${escapeHtml(err.message)}</td></tr>`;
+                showDataStatus(err.message, true);
+            }
+        }
+
+        function toggleSelectAllGlobal(checked) {
+            document.querySelectorAll('.data-g-row-cb').forEach(cb => { cb.checked = checked; });
+        }
+
+        async function deleteSingleGlobalSnapshot(ts) {
+            if (!ts || !confirm(`Delete snapshot ${ts} from global.json?`)) return;
+            await postGlobalDelete({ timestamps: [ts] });
+        }
+
+        async function deleteSelectedGlobalSnapshots() {
+            const selected = Array.from(document.querySelectorAll('.data-g-row-cb:checked')).map(cb => cb.dataset.ts).filter(Boolean);
+            if (!selected.length) {
+                showDataStatus('Select at least one snapshot first.', true);
+                return;
+            }
+            if (!confirm(`Delete ${selected.length} selected snapshot(s) from global.json?`)) return;
+            await postGlobalDelete({ timestamps: selected });
+        }
+
+        async function purgeAllGlobalOutliers() {
+            const mwThresh = Number(document.getElementById('data-g-mw-thresh')?.value || 200000);
+            const ppsThresh = Number(document.getElementById('data-g-pps-thresh')?.value || 500);
+            if (!confirm(`Purge all flagged outlier snapshots (${dataGlobalLastOutlierCount} currently flagged) where Total MW > ${mwThresh}, Total PPS > ${ppsThresh}, negative, or non-finite? A backup global.json.bak will be saved.`)) return;
+            await postGlobalDelete({ delete_outliers: true, mw_threshold: mwThresh, pps_threshold: ppsThresh });
+        }
+
+        async function postGlobalDelete(body) {
+            try {
+                const res = await fetch('/admin/data/global/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Delete failed');
+                showDataStatus(data.message || 'Deleted snapshots.');
+                await loadGlobalDataSnapshots();
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function editSingleGlobalSnapshot(btn) {
+            const ts = btn.dataset.ts;
+            const u1mw = prompt(`Edit U1 Megawatts for ${ts}:`, btn.dataset.u1mw);
+            if (u1mw === null) return;
+            const u2mw = prompt(`Edit U2 Megawatts for ${ts}:`, btn.dataset.u2mw);
+            if (u2mw === null) return;
+            const u1pps = prompt(`Edit U1 Points/Sec for ${ts}:`, btn.dataset.u1pps);
+            if (u1pps === null) return;
+            const u2pps = prompt(`Edit U2 Points/Sec for ${ts}:`, btn.dataset.u2pps);
+            if (u2pps === null) return;
+
+            try {
+                const res = await fetch('/admin/data/global/snapshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        timestamp: ts,
+                        u1_mw: Number(u1mw),
+                        u2_mw: Number(u2mw),
+                        u1_pps: Number(u1pps),
+                        u2_pps: Number(u2pps),
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Update failed');
+                showDataStatus(data.message || 'Snapshot updated.');
+                await loadGlobalDataSnapshots();
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function loadGlobalRawJson() {
+            const ta = document.getElementById('data-raw-textarea');
+            const meta = document.getElementById('data-raw-meta');
+            if (!ta) return;
+            meta.textContent = 'Loading raw global.json...';
+            try {
+                const res = await fetch('/admin/data/global/raw');
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to load raw global.json');
+                ta.value = data.content || '{}';
+                meta.textContent = `${data.entry_count} snapshots (${formatBytesShort(data.byte_length)})`;
+                validateGlobalRawTextarea();
+            } catch (err) {
+                meta.textContent = 'Load failed';
+                showDataStatus(err.message, true);
+            }
+        }
+
+        function validateGlobalRawTextarea() {
+            const ta = document.getElementById('data-raw-textarea');
+            const badge = document.getElementById('data-raw-valid');
+            if (!ta || !badge) return false;
+            try {
+                const parsed = JSON.parse(ta.value);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    throw new Error('Root must be a JSON object');
+                }
+                badge.textContent = `VALID (${Object.keys(parsed).length} keys)`;
+                badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold';
+                return true;
+            } catch (e) {
+                badge.textContent = 'INVALID JSON: ' + e.message;
+                badge.className = 'px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold';
+                return false;
+            }
+        }
+
+        function formatGlobalRawJson() {
+            const ta = document.getElementById('data-raw-textarea');
+            if (!ta) return;
+            try {
+                ta.value = JSON.stringify(JSON.parse(ta.value), null, 2);
+                validateGlobalRawTextarea();
+            } catch (e) {
+                showDataStatus('Cannot format invalid JSON: ' + e.message, true);
+            }
+        }
+
+        async function saveGlobalRawJson() {
+            if (!validateGlobalRawTextarea()) {
+                showDataStatus('Fix JSON syntax errors before saving.', true);
+                return;
+            }
+            if (!confirm('Overwrite global.json with the editor contents? A backup (global.json.bak) will be created automatically.')) return;
+            const ta = document.getElementById('data-raw-textarea');
+            try {
+                const res = await fetch('/admin/data/global/raw', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: ta.value }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Save failed');
+                showDataStatus(data.message || 'Saved global.json.');
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function loadAdminDataServersList() {
+            const listEl = document.getElementById('data-s-list');
+            const summaryEl = document.getElementById('data-s-summary');
+            if (!listEl) return;
+            const q = document.getElementById('data-s-query')?.value || '';
+            const sort = document.getElementById('data-s-sort')?.value || 'max_mw_desc';
+            listEl.innerHTML = '<div class="p-4 text-slate-400 text-center">Loading servers.json index...</div>';
+            try {
+                const params = new URLSearchParams({ q, sort, limit: '150' });
+                const res = await fetch('/admin/data/servers?' + params.toString());
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to load servers.json');
+                summaryEl.textContent = `${data.total_servers} servers (${formatBytesShort(data.file_size_bytes)})`;
+                if (!data.servers.length) {
+                    listEl.innerHTML = '<div class="p-4 text-slate-500 text-center">No matching servers found.</div>';
+                    return;
+                }
+                listEl.innerHTML = data.servers.map(s => `
+                    <button type="button" data-jid="${escapeHtml(s.job_id)}" onclick="selectAdminDataServer(this.dataset.jid)"
+                        class="w-full text-left p-3 hover:bg-white/5 transition flex flex-col gap-1 ${dataEditorSelectedJobId === s.job_id ? 'bg-cyan-500/10 border-l-2 border-cyan-400' : ''}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-100 font-bold truncate">${escapeHtml(s.job_id)}</span>
+                            ${s.has_bad_values ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-bold shrink-0">BAD VALUES</span>' : ''}
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-slate-400">
+                            <span>${s.snapshot_count} snaps | Max MW: ${s.max_mw != null ? Number(s.max_mw).toLocaleString() : 'BAD'}</span>
+                            <span class="truncate ml-2">${escapeHtml((s.latest_timestamp || '').slice(0, 19))}</span>
+                        </div>
+                    </button>
+                `).join('');
+            } catch (err) {
+                listEl.innerHTML = `<div class="p-4 text-rose-400 text-center">${escapeHtml(err.message)}</div>`;
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function selectAdminDataServer(jobId) {
+            dataEditorSelectedJobId = jobId;
+            document.getElementById('data-s-selected-jid').textContent = jobId;
+            document.getElementById('data-s-actions').classList.remove('hidden');
+            const tbody = document.getElementById('data-s-snaps-tbody');
+            const ta = document.getElementById('data-s-raw-textarea');
+            const saveBtn = document.getElementById('data-s-save-raw-btn');
+            tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Loading server snapshots...</td></tr>';
+            ta.value = '';
+            saveBtn.disabled = true;
+
+            try {
+                const res = await fetch('/admin/data/servers/' + encodeURIComponent(jobId));
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to load server entry');
+
+                if (!data.snapshots.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">No snapshots recorded.</td></tr>';
+                } else {
+                    tbody.innerHTML = data.snapshots.map(s => `
+                        <tr class="${s.has_bad_values ? 'bg-rose-950/25' : 'hover:bg-white/[0.03]'}">
+                            <td class="p-2"><input type="checkbox" class="data-s-snap-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
+                            <td class="p-2 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp)}</td>
+                            <td class="p-2 text-slate-300">${s.u1_mw != null ? Number(s.u1_mw).toLocaleString() : 'BAD'}</td>
+                            <td class="p-2 text-slate-300">${s.u2_mw != null ? Number(s.u2_mw).toLocaleString() : 'BAD'}</td>
+                            <td class="p-2 font-bold ${s.has_bad_values ? 'text-rose-300' : 'text-cyan-300'}">${s.total_mw != null ? Number(s.total_mw).toLocaleString() : 'BAD'}</td>
+                            <td class="p-2">${s.has_bad_values ? '<span class="text-rose-400 font-bold text-[10px]">BAD</span>' : '<span class="text-slate-500 text-[10px]">OK</span>'}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                if (data.raw_truncated) {
+                    ta.value = `// Entry is too large for inline raw editing (${formatBytesShort(data.raw_byte_length)}). Use the snapshot table above to delete bad snapshots.`;
+                    saveBtn.disabled = true;
+                } else {
+                    ta.value = data.raw_json || '{}';
+                    saveBtn.disabled = false;
+                }
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-400">${escapeHtml(err.message)}</td></tr>`;
+                showDataStatus(err.message, true);
+            }
+        }
+
+        function toggleSelectAllServerSnaps(checked) {
+            document.querySelectorAll('.data-s-snap-cb').forEach(cb => { cb.checked = checked; });
+        }
+
+        async function deleteSelectedServerSnapshots() {
+            if (!dataEditorSelectedJobId) return;
+            const selected = Array.from(document.querySelectorAll('.data-s-snap-cb:checked')).map(cb => cb.dataset.ts).filter(Boolean);
+            if (!selected.length) {
+                showDataStatus('Select at least one server snapshot first.', true);
+                return;
+            }
+            if (!confirm(`Delete ${selected.length} snapshot(s) from ${dataEditorSelectedJobId}?`)) return;
+            try {
+                const res = await fetch(`/admin/data/servers/${encodeURIComponent(dataEditorSelectedJobId)}/snapshots/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ timestamps: selected }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Delete failed');
+                showDataStatus(data.message);
+                await selectAdminDataServer(dataEditorSelectedJobId);
+                await loadAdminDataServersList();
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function purgeBadServerSnapshots() {
+            if (!dataEditorSelectedJobId) return;
+            if (!confirm(`Purge all snapshots with non-finite or out-of-range power values from ${dataEditorSelectedJobId}?`)) return;
+            try {
+                const res = await fetch(`/admin/data/servers/${encodeURIComponent(dataEditorSelectedJobId)}/snapshots/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ delete_bad: true }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Purge failed');
+                showDataStatus(data.message);
+                await selectAdminDataServer(dataEditorSelectedJobId);
+                await loadAdminDataServersList();
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function saveSelectedServerRawJson() {
+            if (!dataEditorSelectedJobId) return;
+            const ta = document.getElementById('data-s-raw-textarea');
+            try {
+                JSON.parse(ta.value);
+            } catch (e) {
+                showDataStatus('Invalid JSON: ' + e.message, true);
+                return;
+            }
+            if (!confirm(`Overwrite servers.json entry for ${dataEditorSelectedJobId}?`)) return;
+            try {
+                const res = await fetch('/admin/data/servers/' + encodeURIComponent(dataEditorSelectedJobId), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: ta.value }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Save failed');
+                showDataStatus(data.message);
+                await selectAdminDataServer(dataEditorSelectedJobId);
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function deleteEntireServerEntry() {
+            if (!dataEditorSelectedJobId) return;
+            if (!confirm(`Permanently delete entire server entry ${dataEditorSelectedJobId} from servers.json?`)) return;
+            try {
+                const res = await fetch('/admin/data/servers/' + encodeURIComponent(dataEditorSelectedJobId), {
+                    method: 'DELETE',
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Delete failed');
+                showDataStatus(data.message);
+                dataEditorSelectedJobId = null;
+                document.getElementById('data-s-selected-jid').textContent = 'None selected';
+                document.getElementById('data-s-actions').classList.add('hidden');
+                document.getElementById('data-s-snaps-tbody').innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Server deleted.</td></tr>';
+                document.getElementById('data-s-raw-textarea').value = '';
+                document.getElementById('data-s-save-raw-btn').disabled = true;
+                await loadAdminDataServersList();
+            } catch (err) {
+                showDataStatus(err.message, true);
             }
         }
     

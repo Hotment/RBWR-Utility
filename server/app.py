@@ -5144,6 +5144,576 @@ def api_debug_analyze_payload(username):
         "matching_errors": []
     })
 
+def _parse_global_snapshot_metrics(ts: str, entry: Any, mw_threshold: float, pps_threshold: float) -> dict[str, Any]:
+    reasons: list[str] = []
+    if not isinstance(entry, dict):
+        return {
+            "timestamp": ts,
+            "u1_mw": None,
+            "u2_mw": None,
+            "total_mw": None,
+            "u1_pps": None,
+            "u2_pps": None,
+            "total_pps": None,
+            "is_outlier": True,
+            "reasons": ["Invalid non-object entry"],
+            "raw": entry,
+        }
+
+    u1 = entry.get("unit1") if isinstance(entry.get("unit1"), dict) else {}
+    u2 = entry.get("unit2") if isinstance(entry.get("unit2"), dict) else {}
+
+    def _num(d: dict, key: str, label: str) -> float:
+        raw_v = d.get(key, 0)
+        try:
+            v = float(raw_v)
+        except (TypeError, ValueError):
+            reasons.append(f"{label} non-numeric ({raw_v!r})")
+            return float("nan")
+        if not math.isfinite(v):
+            reasons.append(f"{label} non-finite ({raw_v!r})")
+        elif v < 0:
+            reasons.append(f"{label} negative ({v:g})")
+        return v
+
+    u1_mw = _num(u1, "megawatts", "U1 MW")
+    u2_mw = _num(u2, "megawatts", "U2 MW")
+    u1_pps = _num(u1, "pointsPerSecond", "U1 PPS")
+    u2_pps = _num(u2, "pointsPerSecond", "U2 PPS")
+
+    total_mw = (u1_mw + u2_mw) if (math.isfinite(u1_mw) and math.isfinite(u2_mw)) else float("nan")
+    total_pps = (u1_pps + u2_pps) if (math.isfinite(u1_pps) and math.isfinite(u2_pps)) else float("nan")
+
+    if math.isfinite(total_mw) and total_mw > mw_threshold:
+        reasons.append(f"Total MW > {mw_threshold:g}")
+    elif math.isfinite(u1_mw) and u1_mw > mw_threshold:
+        reasons.append(f"U1 MW > {mw_threshold:g}")
+    elif math.isfinite(u2_mw) and u2_mw > mw_threshold:
+        reasons.append(f"U2 MW > {mw_threshold:g}")
+
+    if math.isfinite(total_pps) and total_pps > pps_threshold:
+        reasons.append(f"Total PPS > {pps_threshold:g}")
+    elif math.isfinite(u1_pps) and u1_pps > pps_threshold:
+        reasons.append(f"U1 PPS > {pps_threshold:g}")
+    elif math.isfinite(u2_pps) and u2_pps > pps_threshold:
+        reasons.append(f"U2 PPS > {pps_threshold:g}")
+
+    def _clean(v: float) -> float | None:
+        return round(v, 4) if math.isfinite(v) else None
+
+    return {
+        "timestamp": ts,
+        "u1_mw": _clean(u1_mw),
+        "u2_mw": _clean(u2_mw),
+        "total_mw": _clean(total_mw),
+        "u1_pps": _clean(u1_pps),
+        "u2_pps": _clean(u2_pps),
+        "total_pps": _clean(total_pps),
+        "is_outlier": len(reasons) > 0,
+        "reasons": reasons,
+        "raw": _sanitize_debug_json(entry),
+    }
+
+
+def _backup_data_file(filename: str) -> None:
+    src = os.path.join(DATA_DIR, filename)
+    if not os.path.exists(src):
+        return
+    try:
+        dst = os.path.join(DATA_DIR, f"{filename}.bak")
+        with open(src, "rb") as rf, open(dst, "wb") as wf:
+            while True:
+                chunk = rf.read(1024 * 1024)
+                if not chunk:
+                    break
+                wf.write(chunk)
+    except Exception as ex:
+        logger.warning(f"[Admin Data] Failed creating backup for {filename}: {ex}")
+
+
+def _extract_server_snapshot_power(snap: Any) -> tuple[float | None, float | None, float | None, bool]:
+    if not isinstance(snap, dict):
+        return None, None, None, True
+    u1 = snap.get("Unit1") if isinstance(snap.get("Unit1"), dict) else {}
+    u2 = snap.get("Unit2") if isinstance(snap.get("Unit2"), dict) else {}
+    bad = False
+
+    def _get_mw(u: dict) -> float | None:
+        nonlocal bad
+        raw = u.get("Megawatts", u.get("Output", 0))
+        try:
+            v = float(raw)
+        except (TypeError, ValueError):
+            bad = True
+            return None
+        if not math.isfinite(v) or v < -50 or v > 50000:
+            bad = True
+        return round(v, 2) if math.isfinite(v) else None
+
+    m1 = _get_mw(u1)
+    m2 = _get_mw(u2)
+    tot = round((m1 or 0.0) + (m2 or 0.0), 2) if (m1 is not None or m2 is not None) else None
+    return m1, m2, tot, bad
+
+
+@app.route("/admin/data", methods=["GET"])
+@admin_required
+def view_data_editor(username):
+    if not has_permission(username, "debug"):
+        return redirect("/admin")
+    discord_id = session.get("discord_id") or username
+    notifier_cfg = get_admin_notifier_config(discord_id)
+    return render_template(
+        "admin_panel.html",
+        username=username,
+        discord_id=session.get("discord_id") or "",
+        active_view="data",
+        is_root=is_root_user(username),
+        permissions=get_user_permissions(username),
+        me=admin_panel_identity(username),
+        notifier=notifier_cfg,
+    )
+
+
+@app.route("/admin/data/global", methods=["GET"])
+@admin_required
+def api_admin_data_global_list(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    try:
+        mw_threshold = float(request.args.get("mw_threshold", "200000"))
+    except ValueError:
+        mw_threshold = 200000.0
+    try:
+        pps_threshold = float(request.args.get("pps_threshold", "500"))
+    except ValueError:
+        pps_threshold = 500.0
+
+    min_mw_raw = (request.args.get("min_mw") or "").strip()
+    min_pps_raw = (request.args.get("min_pps") or "").strip()
+    min_mw = float(min_mw_raw) if min_mw_raw else None
+    min_pps = float(min_pps_raw) if min_pps_raw else None
+    only_outliers = (request.args.get("only_outliers") or "").strip().lower() in ("1", "true", "yes")
+    q = (request.args.get("q") or "").strip().lower()
+    sort_by = (request.args.get("sort") or "total_mw_desc").strip().lower()
+    limit = max(1, min(500, request.args.get("limit", 150, type=int) or 150))
+    offset = max(0, request.args.get("offset", 0, type=int) or 0)
+
+    raw_global = get_sc_data("global.json") or {}
+    if not isinstance(raw_global, dict):
+        raw_global = {}
+
+    global_path = os.path.join(DATA_DIR, "global.json")
+    file_size = os.path.getsize(global_path) if os.path.exists(global_path) else 0
+
+    all_rows = [
+        _parse_global_snapshot_metrics(str(ts), entry, mw_threshold, pps_threshold)
+        for ts, entry in raw_global.items()
+    ]
+
+    valid_mws = sorted(r["total_mw"] for r in all_rows if r["total_mw"] is not None)
+    valid_pps = sorted(r["total_pps"] for r in all_rows if r["total_pps"] is not None)
+    outlier_count = sum(1 for r in all_rows if r["is_outlier"])
+
+    def _median(vals: list[float]) -> float | None:
+        if not vals:
+            return None
+        mid = len(vals) // 2
+        return vals[mid] if len(vals) % 2 == 1 else round((vals[mid - 1] + vals[mid]) / 2.0, 2)
+
+    stats = {
+        "max_total_mw": max(valid_mws) if valid_mws else None,
+        "median_total_mw": _median(valid_mws),
+        "max_total_pps": max(valid_pps) if valid_pps else None,
+        "median_total_pps": _median(valid_pps),
+    }
+
+    filtered = []
+    for r in all_rows:
+        if only_outliers and not r["is_outlier"]:
+            continue
+        if q and q not in r["timestamp"].lower():
+            continue
+        if min_mw is not None and (r["total_mw"] is None or r["total_mw"] < min_mw):
+            continue
+        if min_pps is not None and (r["total_pps"] is None or r["total_pps"] < min_pps):
+            continue
+        filtered.append(r)
+
+    if sort_by == "total_mw_desc":
+        filtered.sort(key=lambda r: (1 if r["total_mw"] is None else 0, r["total_mw"] if r["total_mw"] is not None else float("inf"), r["timestamp"]), reverse=True)
+    elif sort_by == "total_pps_desc":
+        filtered.sort(key=lambda r: (1 if r["total_pps"] is None else 0, r["total_pps"] if r["total_pps"] is not None else float("inf"), r["timestamp"]), reverse=True)
+    elif sort_by == "ts_asc":
+        filtered.sort(key=lambda r: r["timestamp"])
+    else:
+        filtered.sort(key=lambda r: r["timestamp"], reverse=True)
+
+    page = filtered[offset:offset + limit]
+    return jsonify({
+        "total_count": len(all_rows),
+        "filtered_count": len(filtered),
+        "outlier_count": outlier_count,
+        "file_size_bytes": file_size,
+        "stats": stats,
+        "snapshots": page,
+    })
+
+
+@app.route("/admin/data/global/delete", methods=["POST"])
+@admin_required
+def api_admin_data_global_delete(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    req_json = request.get_json(silent=True) or {}
+    if not isinstance(req_json, dict):
+        return jsonify({"detail": "Invalid request body."}), 400
+
+    raw_global = dict(get_sc_data("global.json") or {})
+    delete_outliers = bool(req_json.get("delete_outliers"))
+    timestamps = req_json.get("timestamps")
+
+    removed_keys: list[str] = []
+    if delete_outliers:
+        try:
+            mw_threshold = float(req_json.get("mw_threshold", 200000))
+        except (TypeError, ValueError):
+            mw_threshold = 200000.0
+        try:
+            pps_threshold = float(req_json.get("pps_threshold", 500))
+        except (TypeError, ValueError):
+            pps_threshold = 500.0
+
+        for ts in list(raw_global.keys()):
+            parsed = _parse_global_snapshot_metrics(str(ts), raw_global[ts], mw_threshold, pps_threshold)
+            if parsed["is_outlier"]:
+                raw_global.pop(ts, None)
+                removed_keys.append(str(ts))
+    elif isinstance(timestamps, list) and timestamps:
+        for ts in timestamps:
+            key = str(ts)
+            if key in raw_global:
+                raw_global.pop(key, None)
+                removed_keys.append(key)
+    else:
+        return jsonify({"detail": "Provide 'timestamps' list or 'delete_outliers': true."}), 400
+
+    if not removed_keys:
+        return jsonify({"deleted": 0, "remaining": len(raw_global), "message": "No matching snapshots found."})
+
+    _backup_data_file("global.json")
+    if not core.save_sc_data(raw_global, "global.json"):
+        return jsonify({"detail": "Failed to save updated global.json."}), 500
+
+    log_audit_event(
+        "data.global_delete",
+        "data",
+        f"Deleted {len(removed_keys)} snapshot(s) from global.json",
+        target="global.json",
+        details={"deleted_count": len(removed_keys), "sample_timestamps": removed_keys[:10]},
+        username=username,
+    )
+    return jsonify({
+        "deleted": len(removed_keys),
+        "remaining": len(raw_global),
+        "message": f"Removed {len(removed_keys)} snapshot(s) from global.json.",
+    })
+
+
+@app.route("/admin/data/global/snapshot", methods=["POST"])
+@admin_required
+def api_admin_data_global_edit_snapshot(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    req_json = request.get_json(silent=True) or {}
+    if not isinstance(req_json, dict):
+        return jsonify({"detail": "Invalid request body."}), 400
+
+    ts = str(req_json.get("timestamp") or "").strip()
+    if not ts:
+        return jsonify({"detail": "timestamp is required."}), 400
+
+    if isinstance(req_json.get("entry"), dict):
+        new_entry = req_json["entry"]
+    else:
+        try:
+            u1_mw = float(req_json.get("u1_mw", 0))
+            u1_pps = float(req_json.get("u1_pps", 0))
+            u2_mw = float(req_json.get("u2_mw", 0))
+            u2_pps = float(req_json.get("u2_pps", 0))
+            if not all(math.isfinite(x) for x in (u1_mw, u1_pps, u2_mw, u2_pps)):
+                return jsonify({"detail": "All numeric values must be finite."}), 400
+        except (TypeError, ValueError):
+            return jsonify({"detail": "Invalid numeric values."}), 400
+        new_entry = {
+            "unit1": {"megawatts": u1_mw, "pointsPerSecond": u1_pps},
+            "unit2": {"megawatts": u2_mw, "pointsPerSecond": u2_pps},
+        }
+
+    raw_global = dict(get_sc_data("global.json") or {})
+    raw_global[ts] = new_entry
+    _backup_data_file("global.json")
+    if not core.save_sc_data(raw_global, "global.json"):
+        return jsonify({"detail": "Failed to save global.json."}), 500
+
+    log_audit_event(
+        "data.global_edit_snapshot",
+        "data",
+        f"Edited snapshot {ts} in global.json",
+        target=f"global.json:{ts}",
+        details={"timestamp": ts, "entry": new_entry},
+        username=username,
+    )
+    return jsonify({"message": f"Updated snapshot {ts}.", "timestamp": ts, "entry": new_entry})
+
+
+@app.route("/admin/data/global/raw", methods=["GET", "PUT"])
+@admin_required
+def api_admin_data_global_raw(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    if request.method == "GET":
+        raw_global = get_sc_data("global.json") or {}
+        formatted = json.dumps(raw_global, indent=2)
+        return jsonify({
+            "content": formatted,
+            "entry_count": len(raw_global) if isinstance(raw_global, dict) else 0,
+            "byte_length": len(formatted.encode("utf-8")),
+        })
+
+    req_json = request.get_json(silent=True) or {}
+    content = req_json.get("content") if isinstance(req_json, dict) else None
+    if not isinstance(content, str):
+        return jsonify({"detail": "Expected JSON string in 'content'."}), 400
+
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError as e:
+        return jsonify({"detail": f"Invalid JSON syntax at line {e.lineno}, col {e.colno}: {e.msg}"}), 400
+
+    if not isinstance(parsed, dict):
+        return jsonify({"detail": "global.json root must be a JSON object mapping timestamps to snapshot objects."}), 400
+
+    for k, v in parsed.items():
+        if not isinstance(v, dict):
+            return jsonify({"detail": f"Entry '{k}' must be a JSON object."}), 400
+
+    _backup_data_file("global.json")
+    if not core.save_sc_data(parsed, "global.json"):
+        return jsonify({"detail": "Failed to save global.json."}), 500
+
+    log_audit_event(
+        "data.global_raw_save",
+        "data",
+        f"Saved raw global.json ({len(parsed)} snapshots)",
+        target="global.json",
+        details={"entry_count": len(parsed)},
+        username=username,
+    )
+    return jsonify({"message": f"Saved global.json ({len(parsed)} snapshots).", "entry_count": len(parsed)})
+
+
+@app.route("/admin/data/servers", methods=["GET"])
+@admin_required
+def api_admin_data_servers_list(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    q = (request.args.get("q") or "").strip().lower()
+    sort_by = (request.args.get("sort") or "latest_desc").strip().lower()
+    limit = max(1, min(300, request.args.get("limit", 100, type=int) or 100))
+
+    servers_data = get_sc_data("servers.json") or {}
+    if not isinstance(servers_data, dict):
+        servers_data = {}
+
+    servers_path = os.path.join(DATA_DIR, "servers.json")
+    file_size = os.path.getsize(servers_path) if os.path.exists(servers_path) else 0
+
+    rows = []
+    for jid, snaps in servers_data.items():
+        jid_str = str(jid)
+        if q and q not in jid_str.lower():
+            continue
+        if not isinstance(snaps, dict):
+            rows.append({
+                "job_id": jid_str,
+                "snapshot_count": 0,
+                "latest_timestamp": "",
+                "max_mw": None,
+                "has_bad_values": True,
+            })
+            continue
+
+        snap_keys = [k for k in snaps.keys() if not str(k).startswith("_")]
+        latest_ts = max(snap_keys) if snap_keys else ""
+        max_mw: float | None = None
+        has_bad = False
+        for k in snap_keys:
+            _, _, tot, bad = _extract_server_snapshot_power(snaps.get(k))
+            if bad:
+                has_bad = True
+            if tot is not None and (max_mw is None or tot > max_mw):
+                max_mw = tot
+        rows.append({
+            "job_id": jid_str,
+            "snapshot_count": len(snap_keys),
+            "latest_timestamp": latest_ts,
+            "max_mw": max_mw,
+            "has_bad_values": has_bad,
+        })
+
+    if sort_by == "max_mw_desc":
+        rows.sort(key=lambda r: (1 if r["has_bad_values"] else 0, r["max_mw"] if r["max_mw"] is not None else -1.0), reverse=True)
+    elif sort_by == "snaps_desc":
+        rows.sort(key=lambda r: r["snapshot_count"], reverse=True)
+    else:
+        rows.sort(key=lambda r: r["latest_timestamp"], reverse=True)
+
+    return jsonify({
+        "total_servers": len(servers_data),
+        "filtered_count": len(rows),
+        "file_size_bytes": file_size,
+        "servers": rows[:limit],
+    })
+
+
+@app.route("/admin/data/servers/<path:job_id>", methods=["GET", "PUT", "DELETE"])
+@admin_required
+def api_admin_data_server_entry(username, job_id):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    clean_jid = (job_id or "").strip()
+    servers_data = dict(get_sc_data("servers.json") or {})
+
+    if request.method == "GET":
+        if clean_jid not in servers_data:
+            return jsonify({"detail": f"Server '{clean_jid}' not found in servers.json."}), 404
+        entry = servers_data[clean_jid]
+        snap_rows = []
+        if isinstance(entry, dict):
+            for ts, snap in sorted(entry.items(), key=lambda kv: str(kv[0]), reverse=True):
+                if str(ts).startswith("_"):
+                    continue
+                m1, m2, tot, bad = _extract_server_snapshot_power(snap)
+                snap_rows.append({
+                    "timestamp": str(ts),
+                    "u1_mw": m1,
+                    "u2_mw": m2,
+                    "total_mw": tot,
+                    "has_bad_values": bad,
+                })
+        raw_text = json.dumps(_sanitize_debug_json(entry), indent=2)
+        return jsonify({
+            "job_id": clean_jid,
+            "snapshot_count": len(snap_rows),
+            "snapshots": snap_rows,
+            "raw_json": raw_text if len(raw_text) <= 2_500_000 else "",
+            "raw_truncated": len(raw_text) > 2_500_000,
+            "raw_byte_length": len(raw_text.encode("utf-8")),
+        })
+
+    if request.method == "DELETE":
+        if clean_jid not in servers_data:
+            return jsonify({"detail": f"Server '{clean_jid}' not found in servers.json."}), 404
+        servers_data.pop(clean_jid, None)
+        if not core.save_sc_data(servers_data, "servers.json"):
+            return jsonify({"detail": "Failed to save servers.json."}), 500
+        log_audit_event(
+            "data.servers_delete",
+            "data",
+            f"Deleted server entry {clean_jid} from servers.json",
+            target=f"servers.json:{clean_jid}",
+            username=username,
+        )
+        return jsonify({"message": f"Deleted server {clean_jid} from servers.json."})
+
+    # PUT: replace server entry JSON
+    req_json = request.get_json(silent=True) or {}
+    content = req_json.get("content") if isinstance(req_json, dict) else None
+    if not isinstance(content, str):
+        return jsonify({"detail": "Expected JSON string in 'content'."}), 400
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError as e:
+        return jsonify({"detail": f"Invalid JSON syntax at line {e.lineno}, col {e.colno}: {e.msg}"}), 400
+    if not isinstance(parsed, dict):
+        return jsonify({"detail": "Server entry must be a JSON object mapping timestamps to snapshot dicts."}), 400
+
+    servers_data[clean_jid] = parsed
+    if not core.save_sc_data(servers_data, "servers.json"):
+        return jsonify({"detail": "Failed to save servers.json."}), 500
+    log_audit_event(
+        "data.servers_edit",
+        "data",
+        f"Replaced server entry {clean_jid} in servers.json ({len(parsed)} keys)",
+        target=f"servers.json:{clean_jid}",
+        username=username,
+    )
+    return jsonify({"message": f"Saved server entry {clean_jid} ({len(parsed)} keys)."})
+
+
+@app.route("/admin/data/servers/<path:job_id>/snapshots/delete", methods=["POST"])
+@admin_required
+def api_admin_data_server_snapshots_delete(username, job_id):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    clean_jid = (job_id or "").strip()
+    req_json = request.get_json(silent=True) or {}
+    if not isinstance(req_json, dict):
+        return jsonify({"detail": "Invalid request body."}), 400
+
+    servers_data = dict(get_sc_data("servers.json") or {})
+    entry = servers_data.get(clean_jid)
+    if not isinstance(entry, dict):
+        return jsonify({"detail": f"Server '{clean_jid}' not found in servers.json."}), 404
+
+    entry = dict(entry)
+    removed: list[str] = []
+    if req_json.get("delete_bad"):
+        for ts in list(entry.keys()):
+            if str(ts).startswith("_"):
+                continue
+            _, _, _, bad = _extract_server_snapshot_power(entry.get(ts))
+            if bad:
+                entry.pop(ts, None)
+                removed.append(str(ts))
+    elif isinstance(req_json.get("timestamps"), list):
+        for ts in req_json["timestamps"]:
+            key = str(ts)
+            if key in entry:
+                entry.pop(key, None)
+                removed.append(key)
+    else:
+        return jsonify({"detail": "Provide 'timestamps' list or 'delete_bad': true."}), 400
+
+    if not removed:
+        return jsonify({"deleted": 0, "remaining": len(entry), "message": "No matching snapshots found."})
+
+    servers_data[clean_jid] = entry
+    if not core.save_sc_data(servers_data, "servers.json"):
+        return jsonify({"detail": "Failed to save servers.json."}), 500
+
+    log_audit_event(
+        "data.servers_delete_snapshots",
+        "data",
+        f"Deleted {len(removed)} snapshot(s) from server {clean_jid} in servers.json",
+        target=f"servers.json:{clean_jid}",
+        details={"deleted_count": len(removed), "sample_timestamps": removed[:10]},
+        username=username,
+    )
+    return jsonify({
+        "deleted": len(removed),
+        "remaining": sum(1 for k in entry.keys() if not str(k).startswith("_")),
+        "message": f"Removed {len(removed)} snapshot(s) from {clean_jid}.",
+    })
+
 @app.route("/auth/discord/login", methods=["GET"])
 def discord_login():
     client_id = os.environ.get("DISCORD_CLIENT_ID", "").strip()
