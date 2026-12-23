@@ -2317,6 +2317,15 @@
                             </div>
                             <div id="data-g-insp-reasons" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-[10px]"></div>
 
+                            <div id="data-g-insp-origin-wrap" class="hidden flex flex-col gap-1.5 p-2.5 rounded-lg bg-black/35 border border-white/10">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] text-slate-400 uppercase font-bold">Originating Server(s)</span>
+                                    <button type="button" onclick="lookupInspectedOutlierOrigin()"
+                                        class="text-[10px] text-cyan-400 hover:text-cyan-300 underline">Rescan</button>
+                                </div>
+                                <div id="data-g-insp-origin-list" class="flex flex-col gap-1.5 text-[10px] text-slate-300"></div>
+                            </div>
+
                             <div class="grid grid-cols-2 gap-2.5">
                                 <div class="flex flex-col gap-1">
                                     <label class="text-[10px] text-blue-400 uppercase">Unit 1 MW</label>
@@ -7166,16 +7175,62 @@
 
             const badge = document.getElementById('data-g-insp-badge');
             const reasonsEl = document.getElementById('data-g-insp-reasons');
+            const originWrap = document.getElementById('data-g-insp-origin-wrap');
+            const originList = document.getElementById('data-g-insp-origin-list');
             if (snap.is_outlier) {
                 badge.textContent = 'OUTLIER';
                 badge.className = 'px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold';
                 reasonsEl.textContent = 'Flags: ' + (snap.reasons || ['Flagged outlier']).join('; ');
                 reasonsEl.classList.remove('hidden');
+                if (originWrap) {
+                    originWrap.classList.remove('hidden');
+                    lookupInspectedOutlierOrigin(snap.timestamp);
+                }
             } else {
                 badge.textContent = 'NORMAL';
                 badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold';
                 reasonsEl.classList.add('hidden');
+                if (originWrap) originWrap.classList.add('hidden');
+                if (originList) originList.innerHTML = '';
             }
+        }
+
+        async function lookupInspectedOutlierOrigin(explicitTs) {
+            const ts = explicitTs || document.getElementById('data-g-insp-ts')?.value?.trim();
+            const listEl = document.getElementById('data-g-insp-origin-list');
+            if (!ts || !listEl) return;
+            listEl.innerHTML = '<span class="text-slate-500">Scanning servers.json and archives for culprit server...</span>';
+            try {
+                const res = await fetch('/admin/data/global/origin?timestamp=' + encodeURIComponent(ts));
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Origin lookup failed');
+                if (!data.matches || !data.matches.length) {
+                    listEl.innerHTML = '<span class="text-slate-500">No matching offscale server found in servers.json or archives within ±2 min (server may have been purged).</span>';
+                    return;
+                }
+                listEl.innerHTML = data.matches.map(m => `
+                    <div class="p-2 rounded bg-white/[0.04] border border-white/10 flex flex-col gap-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <a href="/servers/${encodeURIComponent(m.job_id)}" target="_blank"
+                                class="text-cyan-300 hover:text-cyan-200 font-bold truncate underline" title="${escapeHtml(m.job_id)}">${escapeHtml(m.job_id)}</a>
+                            <span class="text-[9px] text-slate-400 shrink-0">${escapeHtml(m.source)}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-[10px]">
+                            <span class="text-rose-300 truncate">${escapeHtml((m.reasons || []).join(', '))}</span>
+                            ${m.source === 'servers.json'
+                                ? `<button type="button" data-jid="${escapeHtml(m.job_id)}" onclick="jumpToServerInDataEditor(this.dataset.jid)" class="px-1.5 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/30 font-bold shrink-0">Open in Cache</button>`
+                                : ''}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                listEl.innerHTML = `<span class="text-rose-400">${escapeHtml(err.message)}</span>`;
+            }
+        }
+
+        function jumpToServerInDataEditor(jobId) {
+            setDataEditorTab('servers');
+            setTimeout(() => selectAdminDataServer(jobId), 150);
         }
 
         async function saveInspectedGlobalSnapshot() {

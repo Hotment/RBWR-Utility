@@ -5458,6 +5458,109 @@ def api_admin_data_global_chart(username):
         "points": selected,
     })
 
+@app.route("/admin/data/global/origin", methods=["GET"])
+@admin_required
+def api_admin_data_global_origin(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    ts_raw = (request.args.get("timestamp") or "").strip()
+    if not ts_raw:
+        return jsonify({"detail": "timestamp query parameter is required."}), 400
+    ts_norm = re.sub(r" (\d{2}:\d{2})$", r"+\1", ts_raw)
+
+    try:
+        target_dt = datetime.fromisoformat(ts_norm.replace("Z", "+00:00"))
+        target_epoch = target_dt.timestamp()
+        date_str = target_dt.strftime("%Y-%m-%d")
+    except Exception:
+        return jsonify({"detail": "Invalid ISO timestamp."}), 400
+
+    window_sec = max(15.0, min(600.0, request.args.get("window_sec", 120.0, type=float) or 120.0))
+
+    def _scan_server_map(srv_map: dict, source_label: str) -> list[dict[str, Any]]:
+        hits: list[dict[str, Any]] = []
+        if not isinstance(srv_map, dict):
+            return hits
+        for jid, snaps in srv_map.items():
+            if not isinstance(snaps, dict):
+                continue
+            best_hit = None
+            best_delta = float("inf")
+            for snap_ts, snap_state in snaps.items():
+                if str(snap_ts).startswith("_") or not isinstance(snap_state, dict):
+                    continue
+                try:
+                    s_epoch = datetime.fromisoformat(str(snap_ts).replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    continue
+                delta = abs(s_epoch - target_epoch)
+                if delta > window_sec:
+                    continue
+                for u_label in ("Unit1", "Unit2"):
+                    u = snap_state.get(u_label)
+                    if not isinstance(u, dict):
+                        continue
+                    raw_mw = u.get("Output (MW)", u.get("Output", u.get("PradDoSieci", u.get("Power"))))
+                    raw_pps = u.get("Points/second", u.get("pointsPerSecond"))
+                    mw_val = core._extract_chart_numeric(raw_mw)
+                    pps_val = core._extract_chart_numeric(raw_pps)
+
+                    reasons = []
+                    if raw_mw is not None and mw_val is None:
+                        reasons.append(f"{u_label} MW non-numeric/NaN")
+                    elif mw_val is not None:
+                        if not math.isfinite(mw_val):
+                            reasons.append(f"{u_label} MW={'+inf' if mw_val > 0 else '-inf'}")
+                        elif mw_val > 10_000.0 or mw_val < -1_000.0:
+                            reasons.append(f"{u_label} MW={mw_val:.2e}" if abs(mw_val) >= 1e6 else f"{u_label} MW={mw_val:g}")
+
+                    if raw_pps is not None and pps_val is None:
+                        reasons.append(f"{u_label} PPS non-numeric/NaN")
+                    elif pps_val is not None:
+                        if not math.isfinite(pps_val):
+                            reasons.append(f"{u_label} PPS={'+inf' if pps_val > 0 else '-inf'}")
+                        elif pps_val > 10.0 or pps_val < -1_000.0:
+                            reasons.append(f"{u_label} PPS={pps_val:g}")
+
+                    if reasons and delta < best_delta:
+                        best_delta = delta
+                        best_hit = {
+                            "job_id": str(jid),
+                            "unit": u_label,
+                            "snapshot_timestamp": str(snap_ts),
+                            "delta_seconds": round(delta, 1),
+                            "mw": ("+inf" if (mw_val is not None and math.isinf(mw_val) and mw_val > 0)
+                                   else ("-inf" if (mw_val is not None and math.isinf(mw_val) and mw_val < 0)
+                                         else (round(mw_val, 2) if (mw_val is not None and math.isfinite(mw_val)) else None))),
+                            "pps": ("+inf" if (pps_val is not None and math.isinf(pps_val) and pps_val > 0)
+                                    else ("-inf" if (pps_val is not None and math.isinf(pps_val) and pps_val < 0)
+                                          else (round(pps_val, 2) if (pps_val is not None and math.isfinite(pps_val)) else None))),
+                            "reasons": reasons,
+                            "source": source_label,
+                        }
+            if best_hit is not None:
+                hits.append(best_hit)
+        return hits
+
+    matches = _scan_server_map(get_sc_data("servers.json") or {}, "servers.json")
+
+    if not matches:
+        archives_dir = os.path.join(DATA_DIR, "archives")
+        for candidate in (f"servers_{date_str}.json.gz", f"servers_{date_str}.json"):
+            full_p = os.path.join(archives_dir, candidate)
+            if os.path.exists(full_p):
+                rel_p = os.path.join("archives", candidate)
+                matches.extend(_scan_server_map(get_sc_data(rel_p) or {}, candidate))
+                break
+
+    matches.sort(key=lambda m: m["delta_seconds"])
+    return jsonify({
+        "timestamp": ts_raw,
+        "window_sec": window_sec,
+        "matches": matches[:25],
+    })
+
 
 @app.route("/admin/data/global/delete", methods=["POST"])
 @admin_required
