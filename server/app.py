@@ -5180,6 +5180,8 @@ def _parse_global_snapshot_metrics(ts: str, entry: Any, mw_threshold: float, pps
 
     def _num(d: dict, key: str, label: str) -> float:
         raw_v = d.get(key, 0)
+        if isinstance(raw_v, dict) and raw_v.get("t") == "numeric" and "v" in raw_v:
+            raw_v = raw_v.get("v")
         try:
             v = float(raw_v)
         except (TypeError, ValueError):
@@ -5373,6 +5375,77 @@ def api_admin_data_global_list(username):
         "file_size_bytes": file_size,
         "stats": stats,
         "snapshots": page,
+    })
+
+@app.route("/admin/data/global/chart", methods=["GET"])
+@admin_required
+def api_admin_data_global_chart(username):
+    if not has_permission(username, "debug"):
+        return jsonify({"detail": "Forbidden - Root privileges required"}), 403
+
+    try:
+        mw_threshold = float(request.args.get("mw_threshold", "200000"))
+    except ValueError:
+        mw_threshold = 200000.0
+    try:
+        pps_threshold = float(request.args.get("pps_threshold", "500"))
+    except ValueError:
+        pps_threshold = 500.0
+    try:
+        window_hours = float(request.args.get("window_hours", "24"))
+    except ValueError:
+        window_hours = 24.0
+    max_points = max(200, min(3000, request.args.get("max_points", 1200, type=int) or 1200))
+
+    raw_global = get_sc_data("global.json") or {}
+    if not isinstance(raw_global, dict):
+        raw_global = {}
+
+    cutoff_iso = None
+    if window_hours > 0:
+        cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+        cutoff_iso = cutoff_dt.isoformat()
+
+    items = sorted(raw_global.items(), key=lambda kv: str(kv[0]))
+    if cutoff_iso is not None:
+        items = [(ts, entry) for ts, entry in items if str(ts) >= cutoff_iso]
+
+    parsed_rows = []
+    outlier_indices: set[int] = set()
+    for idx, (ts, entry) in enumerate(items):
+        row = _parse_global_snapshot_metrics(str(ts), entry, mw_threshold, pps_threshold)
+        try:
+            dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+            epoch_ms = int(dt.timestamp() * 1000)
+        except Exception:
+            epoch_ms = idx * 60000
+        row["epoch_ms"] = epoch_ms
+        row.pop("raw", None)
+        parsed_rows.append(row)
+        if row["is_outlier"]:
+            outlier_indices.add(idx)
+
+    total_in_window = len(parsed_rows)
+    if total_in_window <= max_points:
+        selected = parsed_rows
+    else:
+        keep_indices: set[int] = set(outlier_indices)
+        keep_indices.add(0)
+        keep_indices.add(total_in_window - 1)
+        remaining_budget = max(100, max_points - len(keep_indices))
+        step = max(1.0, total_in_window / remaining_budget)
+        pos = 0.0
+        while int(pos) < total_in_window:
+            keep_indices.add(int(pos))
+            pos += step
+        selected = [parsed_rows[i] for i in sorted(keep_indices)]
+
+    return jsonify({
+        "window_hours": window_hours,
+        "window_total": total_in_window,
+        "window_outliers": len(outlier_indices),
+        "returned_count": len(selected),
+        "points": selected,
     })
 
 

@@ -11,6 +11,11 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    {% if permissions.debug %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    {% endif %}
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -2238,32 +2243,110 @@
 
             <div id="data-status-banner" class="hidden px-4 py-2.5 rounded-lg border font-mono text-xs"></div>
 
-            <!-- Subtab 1: Global Chart Snapshots -->
             <div id="data-pane-global" class="flex flex-col gap-4">
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
-                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-slate-500 uppercase">Total Snapshots</div>
-                        <div id="data-g-stat-total" class="text-lg font-bold text-white mt-0.5">--</div>
+                        <div id="data-g-stat-total" class="text-lg font-bold text-white mt-0.5 truncate">--</div>
                     </div>
-                    <div class="cyber-panel p-3.5 rounded-xl border border-rose-500/20">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-rose-500/20 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-rose-400 uppercase">Flagged Outliers</div>
-                        <div id="data-g-stat-outliers" class="text-lg font-bold text-rose-400 mt-0.5">--</div>
+                        <div id="data-g-stat-outliers" class="text-lg font-bold text-rose-400 mt-0.5 truncate">--</div>
                     </div>
-                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-slate-500 uppercase">Max Total MW</div>
-                        <div id="data-g-stat-max-mw" class="text-lg font-bold text-amber-300 mt-0.5">--</div>
+                        <div id="data-g-stat-max-mw" class="text-lg font-bold text-amber-300 mt-0.5 truncate" title="">--</div>
                     </div>
-                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-slate-500 uppercase">Median Total MW</div>
-                        <div id="data-g-stat-med-mw" class="text-lg font-bold text-cyan-300 mt-0.5">--</div>
+                        <div id="data-g-stat-med-mw" class="text-lg font-bold text-cyan-300 mt-0.5 truncate">--</div>
                     </div>
-                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-slate-500 uppercase">Max Total PPS</div>
-                        <div id="data-g-stat-max-pps" class="text-lg font-bold text-amber-300 mt-0.5">--</div>
+                        <div id="data-g-stat-max-pps" class="text-lg font-bold text-amber-300 mt-0.5 truncate">--</div>
                     </div>
-                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10">
+                    <div class="cyber-panel p-3.5 rounded-xl border border-white/10 min-w-0 overflow-hidden">
                         <div class="text-[10px] text-slate-500 uppercase">File Size</div>
-                        <div id="data-g-stat-size" class="text-lg font-bold text-slate-300 mt-0.5">--</div>
+                        <div id="data-g-stat-size" class="text-lg font-bold text-slate-300 mt-0.5 truncate">--</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                    <div class="xl:col-span-8 cyber-panel p-4 rounded-xl border border-white/10 flex flex-col gap-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10 font-mono text-xs">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-bold text-white font-display">Interactive Global Power Chart</span>
+                                <span id="data-g-chart-meta" class="text-[10px] text-slate-400 bg-white/5 px-2 py-0.5 rounded border border-white/10">-- points</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <div class="inline-flex rounded-lg border border-white/10 bg-black/30 p-0.5 text-[10px]">
+                                    <button type="button" data-win="1" onclick="setGlobalEditorChartWindow(1)" class="data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">1h</button>
+                                    <button type="button" data-win="6" onclick="setGlobalEditorChartWindow(6)" class="data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">6h</button>
+                                    <button type="button" data-win="24" onclick="setGlobalEditorChartWindow(24)" class="data-g-win-btn px-2 py-1 rounded bg-cyan-600/25 text-cyan-300 font-bold transition">24h</button>
+                                    <button type="button" data-win="168" onclick="setGlobalEditorChartWindow(168)" class="data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">7d</button>
+                                    <button type="button" data-win="0" onclick="setGlobalEditorChartWindow(0)" class="data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">All</button>
+                                </div>
+                                <button type="button" id="data-g-chart-scale-btn" onclick="toggleGlobalEditorChartLog()"
+                                    class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[10px] font-bold transition"
+                                    title="Toggle Linear / Logarithmic (symlog) scale">LIN</button>
+                                <button type="button" onclick="resetGlobalEditorChartZoom()"
+                                    class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[10px] font-semibold transition">Reset Zoom</button>
+                            </div>
+                        </div>
+                        <p class="text-[11px] font-mono text-slate-400">Scroll to zoom, drag to pan, and <strong class="text-cyan-300">click any point</strong> (red dots = flagged outliers) to inspect, edit, or delete that snapshot.</p>
+                        <div class="h-[300px] w-full relative">
+                            <canvas id="data-global-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="xl:col-span-4 cyber-panel p-4 rounded-xl border border-white/10 flex flex-col gap-3 font-mono text-xs">
+                        <div class="flex items-center justify-between pb-2 border-b border-white/10">
+                            <span class="text-sm font-bold text-white font-display">Snapshot Inspector</span>
+                            <span id="data-g-insp-badge" class="px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10 text-[10px]">NONE SELECTED</span>
+                        </div>
+
+                        <div id="data-g-insp-empty" class="flex-1 flex items-center justify-center text-center text-slate-500 p-4">
+                            Click any point on the chart or any row in the table below to edit or delete it.
+                        </div>
+
+                        <div id="data-g-insp-form" class="hidden flex flex-col gap-3 flex-1">
+                            <div class="flex flex-col gap-1">
+                                <label class="text-[10px] text-slate-500 uppercase">Timestamp (UTC)</label>
+                                <input type="text" id="data-g-insp-ts" readonly
+                                    class="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 text-[11px] select-all">
+                            </div>
+                            <div id="data-g-insp-reasons" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-[10px]"></div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div class="flex flex-col gap-1">
+                                    <label class="text-[10px] text-blue-400 uppercase">Unit 1 MW</label>
+                                    <input type="number" step="any" id="data-g-insp-u1mw"
+                                        class="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-500/60">
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="text-[10px] text-amber-400 uppercase">Unit 2 MW</label>
+                                    <input type="number" step="any" id="data-g-insp-u2mw"
+                                        class="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-500/60">
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="text-[10px] text-blue-400 uppercase">Unit 1 PPS</label>
+                                    <input type="number" step="any" id="data-g-insp-u1pps"
+                                        class="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-500/60">
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="text-[10px] text-amber-400 uppercase">Unit 2 PPS</label>
+                                    <input type="number" step="any" id="data-g-insp-u2pps"
+                                        class="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-cyan-500/60">
+                                </div>
+                            </div>
+
+                            <div class="mt-auto pt-2 border-t border-white/10 flex items-center gap-2">
+                                <button type="button" onclick="saveInspectedGlobalSnapshot()"
+                                    class="flex-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Save Changes</button>
+                                <button type="button" onclick="deleteInspectedGlobalSnapshot()"
+                                    class="px-3 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40 font-bold transition">Delete</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -2299,7 +2382,7 @@
                             <input type="checkbox" id="data-g-only-outliers" onchange="loadGlobalDataSnapshots()">
                             <span class="text-slate-300">Only Outliers</span>
                         </label>
-                        <button type="button" onclick="loadGlobalDataSnapshots()"
+                        <button type="button" onclick="refreshGlobalEditorAll()"
                             class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition">Refresh</button>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
@@ -2317,20 +2400,18 @@
                     <table class="w-full text-left border-collapse font-mono text-xs">
                         <thead>
                             <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-black/30">
-                                <th class="p-3 w-8"><input type="checkbox" id="data-g-select-all" onchange="toggleSelectAllGlobal(this.checked)"></th>
-                                <th class="p-3">Timestamp (UTC)</th>
-                                <th class="p-3">U1 MW</th>
-                                <th class="p-3">U2 MW</th>
-                                <th class="p-3">Total MW</th>
-                                <th class="p-3">U1 PPS</th>
-                                <th class="p-3">U2 PPS</th>
-                                <th class="p-3">Total PPS</th>
-                                <th class="p-3">Status / Flags</th>
-                                <th class="p-3 text-right">Actions</th>
+                                <th class="p-2.5 w-8"><input type="checkbox" id="data-g-select-all" onchange="toggleSelectAllGlobal(this.checked)"></th>
+                                <th class="p-2.5">Timestamp (UTC)</th>
+                                <th class="p-2.5">U1 MW</th>
+                                <th class="p-2.5">U2 MW</th>
+                                <th class="p-2.5">Total MW</th>
+                                <th class="p-2.5">PPS</th>
+                                <th class="p-2.5">Status / Flags</th>
+                                <th class="p-2.5 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="data-g-tbody" class="divide-y divide-white/5">
-                            <tr><td colspan="10" class="p-6 text-center text-slate-500">Open this tab or click Refresh to load global.json snapshots.</td></tr>
+                            <tr><td colspan="8" class="p-6 text-center text-slate-500">Open this tab or click Refresh to load global.json snapshots.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2624,7 +2705,7 @@
                 }
             }
             if (CAN_DEBUG && activeView === 'data') {
-                loadGlobalDataSnapshots();
+                refreshGlobalEditorAll();
             }
 
             if (window.AdminBot) AdminBot.show(activeView);
@@ -2744,7 +2825,7 @@
                 }
             }
             if (viewName === 'data' && CAN_DEBUG) {
-                loadGlobalDataSnapshots();
+                refreshGlobalEditorAll();
             }
         }
 
@@ -6726,9 +6807,37 @@
             }
         }
 
-        // ==================== ADMIN DATA & CHART EDITOR ====================
         let dataEditorSelectedJobId = null;
         let dataGlobalLastOutlierCount = 0;
+        let dataGlobalChartInstance = null;
+        let dataGlobalChartWindowHours = 24;
+        let dataGlobalChartIsSymLog = false;
+        let dataGlobalChartPoints = [];
+        let dataGlobalRowByTs = {};
+
+        function fmtCompactDataNum(v, decimals = 1) {
+            if (v === null || v === undefined || Number.isNaN(Number(v))) return 'BAD';
+            const n = Number(v);
+            if (n === Infinity) return '+inf';
+            if (n === -Infinity) return '-inf';
+            if (!Number.isFinite(n)) return 'BAD';
+            const av = Math.abs(n);
+            if (av >= 1e9) return n.toExponential(2);
+            if (av >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+            return n.toLocaleString(undefined, { maximumFractionDigits: decimals });
+        }
+
+        function dataSymLog(v) {
+            if (!Number.isFinite(v)) return 0;
+            return Math.sign(v) * Math.log10(1 + Math.abs(v));
+        }
+
+        function dataInvSymLog(s) {
+            if (!Number.isFinite(s)) return 0;
+            const mag = Math.abs(s);
+            if (mag > 307) return Math.sign(s) * Number.MAX_VALUE;
+            return Math.sign(s) * (Math.pow(10, mag) - 1);
+        }
 
         function showDataStatus(msg, isError = false) {
             const el = document.getElementById('data-status-banner');
@@ -6758,9 +6867,289 @@
                         : 'px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 font-medium transition';
                 }
             });
-            if (tab === 'global') loadGlobalDataSnapshots();
+            if (tab === 'global') refreshGlobalEditorAll();
             if (tab === 'global-raw') loadGlobalRawJson();
             if (tab === 'servers') loadAdminDataServersList();
+        }
+
+        function refreshGlobalEditorAll() {
+            loadGlobalDataSnapshots();
+            loadGlobalEditorChart();
+        }
+
+        function setGlobalEditorChartWindow(hours) {
+            dataGlobalChartWindowHours = hours;
+            document.querySelectorAll('.data-g-win-btn').forEach(btn => {
+                const active = Number(btn.dataset.win) === hours;
+                btn.className = active
+                    ? 'data-g-win-btn px-2 py-1 rounded bg-cyan-600/25 text-cyan-300 font-bold transition'
+                    : 'data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition';
+            });
+            loadGlobalEditorChart();
+        }
+
+        function toggleGlobalEditorChartLog() {
+            dataGlobalChartIsSymLog = !dataGlobalChartIsSymLog;
+            renderGlobalEditorChart();
+        }
+
+        function resetGlobalEditorChartZoom() {
+            if (dataGlobalChartInstance && typeof dataGlobalChartInstance.resetZoom === 'function') {
+                dataGlobalChartInstance.resetZoom();
+            }
+        }
+
+        async function loadGlobalEditorChart() {
+            const metaEl = document.getElementById('data-g-chart-meta');
+            if (!metaEl) return;
+            const mwThresh = document.getElementById('data-g-mw-thresh')?.value || '200000';
+            const ppsThresh = document.getElementById('data-g-pps-thresh')?.value || '500';
+            metaEl.textContent = 'Loading chart...';
+            try {
+                const params = new URLSearchParams({
+                    window_hours: String(dataGlobalChartWindowHours),
+                    mw_threshold: mwThresh,
+                    pps_threshold: ppsThresh,
+                    max_points: '1200',
+                });
+                const res = await fetch('/admin/data/global/chart?' + params.toString());
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Failed to load chart');
+                dataGlobalChartPoints = data.points || [];
+                dataGlobalChartPoints.forEach(p => { dataGlobalRowByTs[p.timestamp] = p; });
+                const maxVal = dataGlobalChartPoints.reduce((acc, p) => {
+                    const v = Math.max(Math.abs(p.u1_mw ?? 0), Math.abs(p.u2_mw ?? 0));
+                    return Number.isFinite(v) && v > acc ? v : acc;
+                }, 0);
+                dataGlobalChartIsSymLog = maxVal >= 1e6;
+                metaEl.textContent = `${data.returned_count} pts (${data.window_outliers} outliers in window)`;
+                renderGlobalEditorChart();
+            } catch (err) {
+                metaEl.textContent = 'Chart error';
+                showDataStatus(err.message, true);
+            }
+        }
+
+        function renderGlobalEditorChart() {
+            const canvas = document.getElementById('data-global-chart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            const scaleBtn = document.getElementById('data-g-chart-scale-btn');
+            if (scaleBtn) {
+                scaleBtn.textContent = dataGlobalChartIsSymLog ? 'LOG' : 'LIN';
+                scaleBtn.className = dataGlobalChartIsSymLog
+                    ? 'px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[10px] font-bold transition'
+                    : 'px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[10px] font-bold transition';
+            }
+
+            const mapY = v => {
+                if (v === null || v === undefined || !Number.isFinite(v)) return null;
+                return dataGlobalChartIsSymLog ? dataSymLog(v) : v;
+            };
+
+            const u1Pts = [];
+            const u2Pts = [];
+            const outlierPts = [];
+            let maxFiniteY = 0;
+
+            dataGlobalChartPoints.forEach(p => {
+                const y1 = mapY(p.u1_mw);
+                const y2 = mapY(p.u2_mw);
+                if (y1 !== null && Math.abs(y1) > maxFiniteY) maxFiniteY = Math.abs(y1);
+                if (y2 !== null && Math.abs(y2) > maxFiniteY) maxFiniteY = Math.abs(y2);
+                u1Pts.push({ x: p.epoch_ms, y: y1, _snap: p });
+                u2Pts.push({ x: p.epoch_ms, y: y2, _snap: p });
+            });
+            const badRailY = Math.max(maxFiniteY * 1.08, 1);
+            dataGlobalChartPoints.forEach(p => {
+                if (p.is_outlier) {
+                    const y = mapY(p.total_mw) ?? mapY(p.u1_mw) ?? mapY(p.u2_mw) ?? badRailY;
+                    outlierPts.push({ x: p.epoch_ms, y, _snap: p });
+                }
+            });
+
+            if (dataGlobalChartInstance) {
+                dataGlobalChartInstance.destroy();
+                dataGlobalChartInstance = null;
+            }
+
+            dataGlobalChartInstance = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Unit 1 MW',
+                            data: u1Pts,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59,130,246,0.1)',
+                            borderWidth: 1.8,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                            pointHitRadius: 10,
+                            tension: 0,
+                            spanGaps: true,
+                        },
+                        {
+                            label: 'Unit 2 MW',
+                            data: u2Pts,
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245,158,11,0.1)',
+                            borderWidth: 1.8,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                            pointHitRadius: 10,
+                            tension: 0,
+                            spanGaps: true,
+                        },
+                        {
+                            label: 'Flagged Outliers (Click to Edit)',
+                            type: 'scatter',
+                            data: outlierPts,
+                            borderColor: '#fb7185',
+                            backgroundColor: '#f43f5e',
+                            pointRadius: 4.5,
+                            pointHoverRadius: 7,
+                            pointHitRadius: 12,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+                    onClick: (_evt, elements) => {
+                        if (!elements || !elements.length) return;
+                        const chosen = elements.find(e => e.datasetIndex === 2) || elements[0];
+                        const ds = dataGlobalChartInstance.data.datasets[chosen.datasetIndex];
+                        const pt = ds?.data?.[chosen.index];
+                        if (pt && pt._snap) {
+                            openGlobalSnapshotInspector(pt._snap);
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#9ca3af', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 10 },
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(10,10,14,0.95)',
+                            borderColor: 'rgba(255,255,255,0.15)',
+                            borderWidth: 1,
+                            titleFont: { family: 'JetBrains Mono', size: 10 },
+                            bodyFont: { family: 'JetBrains Mono', size: 11 },
+                            callbacks: {
+                                title: (items) => {
+                                    const snap = items?.[0]?.raw?._snap;
+                                    return snap ? snap.timestamp : '';
+                                },
+                                label: (item) => {
+                                    const snap = item.raw?._snap;
+                                    if (!snap) return '';
+                                    if (item.datasetIndex === 0) return `U1: ${fmtCompactDataNum(snap.u1_mw)} MW (${fmtCompactDataNum(snap.u1_pps, 2)} PPS)`;
+                                    if (item.datasetIndex === 1) return `U2: ${fmtCompactDataNum(snap.u2_mw)} MW (${fmtCompactDataNum(snap.u2_pps, 2)} PPS)`;
+                                    return `OUTLIER: Total ${fmtCompactDataNum(snap.total_mw)} MW — ${(snap.reasons || []).join('; ')}`;
+                                },
+                                afterBody: () => 'Click point to inspect / edit / delete',
+                            },
+                        },
+                        zoom: {
+                            pan: { enabled: true, mode: 'x' },
+                            zoom: { wheel: { enabled: true, speed: 0.1 }, pinch: { enabled: true }, mode: 'x' },
+                        },
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            ticks: {
+                                color: '#9ca3af',
+                                font: { family: 'JetBrains Mono', size: 10 },
+                                maxTicksLimit: 7,
+                                callback: (val) => {
+                                    const d = new Date(val);
+                                    if (isNaN(d.getTime())) return '';
+                                    return d.toISOString().slice(5, 16).replace('T', ' ');
+                                },
+                            },
+                            grid: { color: 'rgba(255,255,255,0.04)' },
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: '#9ca3af',
+                                font: { family: 'JetBrains Mono', size: 10 },
+                                callback: (val) => {
+                                    if (dataGlobalChartIsSymLog) {
+                                        if (Math.abs(val) < 0.01) return '0';
+                                        const exp = Math.round(Math.abs(val));
+                                        if (exp >= 4) return (val < 0 ? '-' : '') + '1e+' + exp + ' MW';
+                                        return fmtCompactDataNum(dataInvSymLog(val), 0) + ' MW';
+                                    }
+                                    return fmtCompactDataNum(val, 0) + ' MW';
+                                },
+                            },
+                            grid: { color: 'rgba(255,255,255,0.04)' },
+                        },
+                    },
+                },
+            });
+        }
+
+        function openGlobalSnapshotInspector(snap) {
+            if (!snap) return;
+            document.getElementById('data-g-insp-empty').classList.add('hidden');
+            document.getElementById('data-g-insp-form').classList.remove('hidden');
+            document.getElementById('data-g-insp-ts').value = snap.timestamp || '';
+            document.getElementById('data-g-insp-u1mw').value = (snap.u1_mw !== null && snap.u1_mw !== undefined) ? snap.u1_mw : 0;
+            document.getElementById('data-g-insp-u2mw').value = (snap.u2_mw !== null && snap.u2_mw !== undefined) ? snap.u2_mw : 0;
+            document.getElementById('data-g-insp-u1pps').value = (snap.u1_pps !== null && snap.u1_pps !== undefined) ? snap.u1_pps : 0;
+            document.getElementById('data-g-insp-u2pps').value = (snap.u2_pps !== null && snap.u2_pps !== undefined) ? snap.u2_pps : 0;
+
+            const badge = document.getElementById('data-g-insp-badge');
+            const reasonsEl = document.getElementById('data-g-insp-reasons');
+            if (snap.is_outlier) {
+                badge.textContent = 'OUTLIER';
+                badge.className = 'px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold';
+                reasonsEl.textContent = 'Flags: ' + (snap.reasons || ['Flagged outlier']).join('; ');
+                reasonsEl.classList.remove('hidden');
+            } else {
+                badge.textContent = 'NORMAL';
+                badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold';
+                reasonsEl.classList.add('hidden');
+            }
+        }
+
+        async function saveInspectedGlobalSnapshot() {
+            const ts = document.getElementById('data-g-insp-ts')?.value?.trim();
+            if (!ts) return;
+            const u1_mw = Number(document.getElementById('data-g-insp-u1mw').value);
+            const u2_mw = Number(document.getElementById('data-g-insp-u2mw').value);
+            const u1_pps = Number(document.getElementById('data-g-insp-u1pps').value);
+            const u2_pps = Number(document.getElementById('data-g-insp-u2pps').value);
+            if (![u1_mw, u2_mw, u1_pps, u2_pps].every(Number.isFinite)) {
+                showDataStatus('All four values must be valid finite numbers.', true);
+                return;
+            }
+            try {
+                const res = await fetch('/admin/data/global/snapshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ timestamp: ts, u1_mw, u2_mw, u1_pps, u2_pps }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Update failed');
+                showDataStatus(data.message || 'Snapshot updated.');
+                refreshGlobalEditorAll();
+            } catch (err) {
+                showDataStatus(err.message, true);
+            }
+        }
+
+        async function deleteInspectedGlobalSnapshot() {
+            const ts = document.getElementById('data-g-insp-ts')?.value?.trim();
+            if (!ts || !confirm(`Delete snapshot ${ts} from global.json?`)) return;
+            await postGlobalDelete({ timestamps: [ts] });
+            document.getElementById('data-g-insp-form').classList.add('hidden');
+            document.getElementById('data-g-insp-empty').classList.remove('hidden');
+            document.getElementById('data-g-insp-badge').textContent = 'DELETED';
         }
 
         async function loadGlobalDataSnapshots() {
@@ -6772,7 +7161,7 @@
             const q = document.getElementById('data-g-query')?.value || '';
             const onlyOutliers = document.getElementById('data-g-only-outliers')?.checked ? '1' : '0';
 
-            tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-slate-400">Loading global.json snapshots...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Loading global.json snapshots...</td></tr>';
             try {
                 const params = new URLSearchParams({
                     sort,
@@ -6789,9 +7178,11 @@
                 dataGlobalLastOutlierCount = data.outlier_count || 0;
                 document.getElementById('data-g-stat-total').textContent = (data.total_count ?? 0).toLocaleString();
                 document.getElementById('data-g-stat-outliers').textContent = (data.outlier_count ?? 0).toLocaleString();
-                document.getElementById('data-g-stat-max-mw').textContent = data.stats?.max_total_mw != null ? Number(data.stats.max_total_mw).toLocaleString() : '--';
-                document.getElementById('data-g-stat-med-mw').textContent = data.stats?.median_total_mw != null ? Number(data.stats.median_total_mw).toLocaleString() : '--';
-                document.getElementById('data-g-stat-max-pps').textContent = data.stats?.max_total_pps != null ? Number(data.stats.max_total_pps).toLocaleString() : '--';
+                const maxMwEl = document.getElementById('data-g-stat-max-mw');
+                maxMwEl.textContent = data.stats?.max_total_mw != null ? fmtCompactDataNum(data.stats.max_total_mw, 0) : '--';
+                maxMwEl.title = data.stats?.max_total_mw != null ? String(data.stats.max_total_mw) : '';
+                document.getElementById('data-g-stat-med-mw').textContent = data.stats?.median_total_mw != null ? fmtCompactDataNum(data.stats.median_total_mw, 0) : '--';
+                document.getElementById('data-g-stat-max-pps').textContent = data.stats?.max_total_pps != null ? fmtCompactDataNum(data.stats.max_total_pps, 1) : '--';
                 document.getElementById('data-g-stat-size').textContent = formatBytesShort(data.file_size_bytes || 0);
                 document.getElementById('data-g-showing').textContent = `Showing ${data.snapshots.length} of ${data.filtered_count} matching snapshots`;
 
@@ -6799,35 +7190,29 @@
                 if (selAll) selAll.checked = false;
 
                 if (!data.snapshots.length) {
-                    tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-slate-500">No snapshots match the current filter.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">No snapshots match the current filter.</td></tr>';
                     return;
                 }
 
+                data.snapshots.forEach(s => { dataGlobalRowByTs[s.timestamp] = s; });
+
                 tbody.innerHTML = data.snapshots.map(s => {
-                    const rowCls = s.is_outlier ? 'bg-rose-950/20 hover:bg-rose-950/35' : 'hover:bg-white/[0.03]';
+                    const rowCls = s.is_outlier ? 'bg-rose-950/20 hover:bg-rose-950/35 cursor-pointer' : 'hover:bg-white/[0.04] cursor-pointer';
                     const badge = s.is_outlier
                         ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold">${escapeHtml((s.reasons || ['OUTLIER']).join('; '))}</span>`
                         : '<span class="text-slate-500 text-[10px]">OK</span>';
-                    const fmt = v => (v === null || v === undefined) ? '<span class="text-rose-400 font-bold">BAD</span>' : Number(v).toLocaleString();
+                    const fmt = v => (v === null || v === undefined) ? '<span class="text-rose-400 font-bold">BAD</span>' : escapeHtml(fmtCompactDataNum(v, 1));
                     return `
-                        <tr class="${rowCls}">
-                            <td class="p-3"><input type="checkbox" class="data-g-row-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
-                            <td class="p-3 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp)}</td>
-                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u1_mw)}</td>
-                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u2_mw)}</td>
-                            <td class="p-3 font-bold ${s.is_outlier ? 'text-rose-300' : 'text-cyan-300'} whitespace-nowrap">${fmt(s.total_mw)}</td>
-                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u1_pps)}</td>
-                            <td class="p-3 text-slate-300 whitespace-nowrap">${fmt(s.u2_pps)}</td>
-                            <td class="p-3 text-slate-200 whitespace-nowrap">${fmt(s.total_pps)}</td>
-                            <td class="p-3">${badge}</td>
-                            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
-                                <button type="button"
-                                    data-ts="${escapeHtml(s.timestamp)}"
-                                    data-u1mw="${escapeHtml(String(s.u1_mw ?? 0))}"
-                                    data-u2mw="${escapeHtml(String(s.u2_mw ?? 0))}"
-                                    data-u1pps="${escapeHtml(String(s.u1_pps ?? 0))}"
-                                    data-u2pps="${escapeHtml(String(s.u2_pps ?? 0))}"
-                                    onclick="editSingleGlobalSnapshot(this)"
+                        <tr class="${rowCls}" data-ts="${escapeHtml(s.timestamp)}" onclick="if(event.target.tagName!=='INPUT'&&event.target.tagName!=='BUTTON'){openGlobalSnapshotInspector(dataGlobalRowByTs[this.dataset.ts]);}">
+                            <td class="p-2.5"><input type="checkbox" class="data-g-row-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
+                            <td class="p-2.5 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp.replace('T', ' ').slice(0, 19))}</td>
+                            <td class="p-2.5 text-slate-300 whitespace-nowrap">${fmt(s.u1_mw)}</td>
+                            <td class="p-2.5 text-slate-300 whitespace-nowrap">${fmt(s.u2_mw)}</td>
+                            <td class="p-2.5 font-bold ${s.is_outlier ? 'text-rose-300' : 'text-cyan-300'} whitespace-nowrap">${fmt(s.total_mw)}</td>
+                            <td class="p-2.5 text-slate-200 whitespace-nowrap">${fmt(s.total_pps)}</td>
+                            <td class="p-2.5 max-w-[240px] truncate" title="${escapeHtml((s.reasons || []).join('; '))}">${badge}</td>
+                            <td class="p-2.5 text-right whitespace-nowrap space-x-1.5">
+                                <button type="button" data-ts="${escapeHtml(s.timestamp)}" onclick="openGlobalSnapshotInspector(dataGlobalRowByTs[this.dataset.ts])"
                                     class="px-2.5 py-1 rounded bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold">Edit</button>
                                 <button type="button" data-ts="${escapeHtml(s.timestamp)}" onclick="deleteSingleGlobalSnapshot(this.dataset.ts)"
                                     class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/30 text-[10px] font-bold">Delete</button>
@@ -6836,7 +7221,7 @@
                     `;
                 }).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-rose-400">${escapeHtml(err.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-rose-400">${escapeHtml(err.message)}</td></tr>`;
                 showDataStatus(err.message, true);
             }
         }
@@ -6877,39 +7262,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Delete failed');
                 showDataStatus(data.message || 'Deleted snapshots.');
-                await loadGlobalDataSnapshots();
-            } catch (err) {
-                showDataStatus(err.message, true);
-            }
-        }
-
-        async function editSingleGlobalSnapshot(btn) {
-            const ts = btn.dataset.ts;
-            const u1mw = prompt(`Edit U1 Megawatts for ${ts}:`, btn.dataset.u1mw);
-            if (u1mw === null) return;
-            const u2mw = prompt(`Edit U2 Megawatts for ${ts}:`, btn.dataset.u2mw);
-            if (u2mw === null) return;
-            const u1pps = prompt(`Edit U1 Points/Sec for ${ts}:`, btn.dataset.u1pps);
-            if (u1pps === null) return;
-            const u2pps = prompt(`Edit U2 Points/Sec for ${ts}:`, btn.dataset.u2pps);
-            if (u2pps === null) return;
-
-            try {
-                const res = await fetch('/admin/data/global/snapshot', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        timestamp: ts,
-                        u1_mw: Number(u1mw),
-                        u2_mw: Number(u2mw),
-                        u1_pps: Number(u1pps),
-                        u2_pps: Number(u2pps),
-                    }),
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || 'Update failed');
-                showDataStatus(data.message || 'Snapshot updated.');
-                await loadGlobalDataSnapshots();
+                refreshGlobalEditorAll();
             } catch (err) {
                 showDataStatus(err.message, true);
             }
@@ -7009,7 +7362,7 @@
                             ${s.has_bad_values ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-bold shrink-0">BAD VALUES</span>' : ''}
                         </div>
                         <div class="flex items-center justify-between text-[10px] text-slate-400">
-                            <span>${s.snapshot_count} snaps | Max MW: ${s.max_mw != null ? Number(s.max_mw).toLocaleString() : 'BAD'}</span>
+                            <span>${s.snapshot_count} snaps | Max MW: ${s.max_mw != null ? escapeHtml(fmtCompactDataNum(s.max_mw, 0)) : 'BAD'}</span>
                             <span class="truncate ml-2">${escapeHtml((s.latest_timestamp || '').slice(0, 19))}</span>
                         </div>
                     </button>
@@ -7043,9 +7396,9 @@
                         <tr class="${s.has_bad_values ? 'bg-rose-950/25' : 'hover:bg-white/[0.03]'}">
                             <td class="p-2"><input type="checkbox" class="data-s-snap-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
                             <td class="p-2 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp)}</td>
-                            <td class="p-2 text-slate-300">${s.u1_mw != null ? Number(s.u1_mw).toLocaleString() : 'BAD'}</td>
-                            <td class="p-2 text-slate-300">${s.u2_mw != null ? Number(s.u2_mw).toLocaleString() : 'BAD'}</td>
-                            <td class="p-2 font-bold ${s.has_bad_values ? 'text-rose-300' : 'text-cyan-300'}">${s.total_mw != null ? Number(s.total_mw).toLocaleString() : 'BAD'}</td>
+                            <td class="p-2 text-slate-300">${s.u1_mw != null ? escapeHtml(fmtCompactDataNum(s.u1_mw, 1)) : 'BAD'}</td>
+                            <td class="p-2 text-slate-300">${s.u2_mw != null ? escapeHtml(fmtCompactDataNum(s.u2_mw, 1)) : 'BAD'}</td>
+                            <td class="p-2 font-bold ${s.has_bad_values ? 'text-rose-300' : 'text-cyan-300'}">${s.total_mw != null ? escapeHtml(fmtCompactDataNum(s.total_mw, 1)) : 'BAD'}</td>
                             <td class="p-2">${s.has_bad_values ? '<span class="text-rose-400 font-bold text-[10px]">BAD</span>' : '<span class="text-slate-500 text-[10px]">OK</span>'}</td>
                         </tr>
                     `).join('');
