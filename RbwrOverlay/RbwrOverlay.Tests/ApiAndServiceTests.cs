@@ -247,6 +247,34 @@ public class ApiAndServiceTests
     }
 
     [Fact]
+    public void TestRobloxLogReader_IgnoresClientDisconnectAfterTeleportJoin()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "RobloxLogReaderTests_Teleport_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string playerLog = Path.Combine(tempDir, "2.750.0.2046_20261222T161153Z_Player_06561_last.log");
+            string playerContent = """
+            2026-12-22T17:27:22.599Z,4529.599121,387dd6c0,6 [FLog::Output] ! Joining game '5c61a715-76bf-4918-9886-7f50dead582a' place 11765852158 at 10.30.4.196
+            2026-12-22T17:27:35.903Z,4542.903809,38fdf6c0,6,Info [DFLog::NetworkClient] Client:Disconnect
+            2026-12-22T17:27:36.008Z,4543.008789,38bde6c0,6 [FLog::Output] ! Joining game 'd49bf06c-a773-49fd-905e-1fc43810d418' place 87965778250086 at 10.30.4.169
+            2026-12-22T17:27:36.010Z,4543.010742,393e06c0,6,Info [DFLog::NetworkClient] Client:Disconnect
+            2026-12-22T17:27:36.013Z,4543.013672,38bde6c0,6 [FLog::SessionTransitionFSM] Entered play session.
+            """;
+            File.WriteAllText(playerLog, playerContent);
+
+            var result = RobloxLogReader.GetLastJoinedGame(tempDir);
+            Assert.NotNull(result);
+            Assert.Equal("d49bf06c-a773-49fd-905e-1fc43810d418", result.Value.JobId);
+            Assert.Equal(87965778250086, result.Value.PlaceId);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
     public void TestSelectBestAssetForPlatform_PrefersAppImage_WhenRunningLinuxAppImage()
     {
         var assets = new (string Name, string Url)[]

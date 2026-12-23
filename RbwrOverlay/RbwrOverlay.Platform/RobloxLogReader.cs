@@ -10,7 +10,7 @@ public static class RobloxLogReader
 
     private static readonly Regex JoinRegex = new(@"Joining game '([^']*)' place (\d+)", RegexOptions.Compiled);
     private static readonly Regex LeaveRegex = new(
-        @"(?:leaveUGCGameInternal|Entered app session|Tearing down\.|Client:Disconnect|shutDown:|Disconnected from server)",
+        @"(?:leaveUGCGameInternal|Entered app session|Tearing down\.|shutDown:|Disconnected from server)",
         RegexOptions.Compiled);
 
     private const int MaxReadBytes = 4 * 1024 * 1024;
