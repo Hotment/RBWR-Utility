@@ -2282,9 +2282,13 @@ def pull_server_checker_data() -> bool:
 
 def _sanitize_global_stats_payload(stats_payload: Any, servers_list: list) -> dict:
     MAX_GLOBAL_UNIT_MW = 500_000.0
+    MIN_GLOBAL_UNIT_MW = -1_000.0
     MAX_GLOBAL_UNIT_PPS = 1_000.0
+    MIN_GLOBAL_UNIT_PPS = -1_000.0
     MAX_SINGLE_UNIT_MW = 10_000.0
+    MIN_SINGLE_UNIT_MW = -1_000.0
     MAX_SINGLE_UNIT_PPS = 10.0
+    MIN_SINGLE_UNIT_PPS = -1_000.0
 
     def _is_sane_stats(payload: Any) -> bool:
         if not isinstance(payload, dict):
@@ -2300,7 +2304,7 @@ def _sanitize_global_stats_payload(stats_payload: Any, servers_list: list) -> di
                 return False
             if not (math.isfinite(mw) and math.isfinite(pps)):
                 return False
-            if mw < 0 or mw > MAX_GLOBAL_UNIT_MW or pps < 0 or pps > MAX_GLOBAL_UNIT_PPS:
+            if mw < MIN_GLOBAL_UNIT_MW or mw > MAX_GLOBAL_UNIT_MW or pps < MIN_GLOBAL_UNIT_PPS or pps > MAX_GLOBAL_UNIT_PPS:
                 return False
         return True
 
@@ -2323,12 +2327,12 @@ def _sanitize_global_stats_payload(stats_payload: Any, servers_list: list) -> di
                 continue
             mw = safe_float(u.get("Output (MW)", u.get("Output", u.get("PradDoSieci", u.get("Power", 0)))), 0.0)
             pps = safe_float(u.get("Points/second", u.get("pointsPerSecond", 0)), 0.0)
-            if math.isfinite(mw) and 0.0 <= mw <= MAX_SINGLE_UNIT_MW:
+            if math.isfinite(mw) and MIN_SINGLE_UNIT_MW <= mw <= MAX_SINGLE_UNIT_MW:
                 if is_u1:
                     u1_mw_sum += mw
                 else:
                     u2_mw_sum += mw
-            if math.isfinite(pps) and 0.0 <= pps <= MAX_SINGLE_UNIT_PPS:
+            if math.isfinite(pps) and MIN_SINGLE_UNIT_PPS <= pps <= MAX_SINGLE_UNIT_PPS:
                 if is_u1:
                     u1_pps_sum += pps
                 else:

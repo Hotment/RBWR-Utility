@@ -2356,10 +2356,16 @@
                             <label class="text-[10px] text-slate-500 uppercase">Sort</label>
                             <select id="data-g-sort" onchange="loadGlobalDataSnapshots()"
                                 class="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-white">
-                                <option value="total_mw_desc">Highest Total MW First</option>
-                                <option value="total_pps_desc">Highest Total PPS First</option>
-                                <option value="ts_desc">Newest First</option>
-                                <option value="ts_asc">Oldest First</option>
+                                <option value="total_mw_desc">Total MW (High to Low)</option>
+                                <option value="total_mw_asc">Total MW (Low to High)</option>
+                                <option value="u1_mw_desc">U1 MW (High to Low)</option>
+                                <option value="u1_mw_asc">U1 MW (Low to High)</option>
+                                <option value="u2_mw_desc">U2 MW (High to Low)</option>
+                                <option value="u2_mw_asc">U2 MW (Low to High)</option>
+                                <option value="total_pps_desc">PPS (High to Low)</option>
+                                <option value="total_pps_asc">PPS (Low to High)</option>
+                                <option value="ts_desc">Timestamp (Newest First)</option>
+                                <option value="ts_asc">Timestamp (Oldest First)</option>
                             </select>
                         </div>
                         <div class="flex flex-col gap-1">
@@ -2387,10 +2393,11 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="deleteSelectedGlobalSnapshots()"
+                            <button type="button" id="data-g-delete-sel-btn" onclick="deleteSelectedGlobalSnapshots()"
                                 class="px-3.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40 font-bold transition">Delete Selected</button>
                             <button type="button" onclick="purgeAllGlobalOutliers()"
                                 class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">Purge All Flagged Outliers</button>
+                            <span class="text-[10px] text-slate-500 hidden sm:inline">Tip: Hold Shift + click checkboxes to select a range</span>
                         </div>
                         <span id="data-g-showing" class="text-[11px] text-slate-400">Showing 0 snapshots</span>
                     </div>
@@ -2399,13 +2406,13 @@
                 <div class="cyber-panel rounded-xl border border-white/10 overflow-x-auto">
                     <table class="w-full text-left border-collapse font-mono text-xs">
                         <thead>
-                            <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-black/30">
+                            <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-black/30 select-none">
                                 <th class="p-2.5 w-8"><input type="checkbox" id="data-g-select-all" onchange="toggleSelectAllGlobal(this.checked)"></th>
-                                <th class="p-2.5">Timestamp (UTC)</th>
-                                <th class="p-2.5">U1 MW</th>
-                                <th class="p-2.5">U2 MW</th>
-                                <th class="p-2.5">Total MW</th>
-                                <th class="p-2.5">PPS</th>
+                                <th class="p-2.5 cursor-pointer hover:text-white transition" onclick="toggleGlobalSortColumn('ts')">Timestamp (UTC) <span id="data-g-sort-ind-ts" class="text-cyan-400"></span></th>
+                                <th class="p-2.5 cursor-pointer hover:text-white transition" onclick="toggleGlobalSortColumn('u1_mw')">U1 MW <span id="data-g-sort-ind-u1_mw" class="text-cyan-400"></span></th>
+                                <th class="p-2.5 cursor-pointer hover:text-white transition" onclick="toggleGlobalSortColumn('u2_mw')">U2 MW <span id="data-g-sort-ind-u2_mw" class="text-cyan-400"></span></th>
+                                <th class="p-2.5 cursor-pointer hover:text-white transition" onclick="toggleGlobalSortColumn('total_mw')">Total MW <span id="data-g-sort-ind-total_mw" class="text-cyan-400"></span></th>
+                                <th class="p-2.5 cursor-pointer hover:text-white transition" onclick="toggleGlobalSortColumn('total_pps')">PPS <span id="data-g-sort-ind-total_pps" class="text-cyan-400"></span></th>
                                 <th class="p-2.5">Status / Flags</th>
                                 <th class="p-2.5 text-right">Actions</th>
                             </tr>
@@ -6814,6 +6821,60 @@
         let dataGlobalChartIsSymLog = false;
         let dataGlobalChartPoints = [];
         let dataGlobalRowByTs = {};
+        let dataGlobalLastCheckedIdx = null;
+        let dataServerSnapLastCheckedIdx = null;
+
+        function toggleGlobalSortColumn(colKey) {
+            const sel = document.getElementById('data-g-sort');
+            if (!sel) return;
+            const cur = sel.value || 'total_mw_desc';
+            sel.value = (cur === colKey + '_desc') ? (colKey + '_asc') : (colKey + '_desc');
+            loadGlobalDataSnapshots();
+        }
+
+        function updateGlobalSortIndicators() {
+            const cur = document.getElementById('data-g-sort')?.value || 'total_mw_desc';
+            ['ts', 'u1_mw', 'u2_mw', 'total_mw', 'total_pps'].forEach(col => {
+                const el = document.getElementById('data-g-sort-ind-' + col);
+                if (!el) return;
+                if (cur === col + '_desc') el.textContent = '▼';
+                else if (cur === col + '_asc') el.textContent = '▲';
+                else el.textContent = '';
+            });
+        }
+
+        function updateGlobalSelectedCount() {
+            const count = document.querySelectorAll('.data-g-row-cb:checked').length;
+            const btn = document.getElementById('data-g-delete-sel-btn');
+            if (btn) btn.textContent = count > 0 ? `Delete Selected (${count})` : 'Delete Selected';
+        }
+
+        function handleGlobalCheckboxClick(evt, idx) {
+            const boxes = Array.from(document.querySelectorAll('.data-g-row-cb'));
+            if (evt.shiftKey && dataGlobalLastCheckedIdx !== null && dataGlobalLastCheckedIdx !== idx) {
+                const start = Math.min(dataGlobalLastCheckedIdx, idx);
+                const end = Math.max(dataGlobalLastCheckedIdx, idx);
+                const targetState = boxes[idx]?.checked ?? true;
+                for (let i = start; i <= end; i++) {
+                    if (boxes[i]) boxes[i].checked = targetState;
+                }
+            }
+            dataGlobalLastCheckedIdx = idx;
+            updateGlobalSelectedCount();
+        }
+
+        function handleServerSnapCheckboxClick(evt, idx) {
+            const boxes = Array.from(document.querySelectorAll('.data-s-snap-cb'));
+            if (evt.shiftKey && dataServerSnapLastCheckedIdx !== null && dataServerSnapLastCheckedIdx !== idx) {
+                const start = Math.min(dataServerSnapLastCheckedIdx, idx);
+                const end = Math.max(dataServerSnapLastCheckedIdx, idx);
+                const targetState = boxes[idx]?.checked ?? true;
+                for (let i = start; i <= end; i++) {
+                    if (boxes[i]) boxes[i].checked = targetState;
+                }
+            }
+            dataServerSnapLastCheckedIdx = idx;
+        }
 
         function fmtCompactDataNum(v, decimals = 1) {
             if (v === null || v === undefined || Number.isNaN(Number(v))) return 'BAD';
@@ -7188,6 +7249,9 @@
 
                 const selAll = document.getElementById('data-g-select-all');
                 if (selAll) selAll.checked = false;
+                dataGlobalLastCheckedIdx = null;
+                updateGlobalSortIndicators();
+                updateGlobalSelectedCount();
 
                 if (!data.snapshots.length) {
                     tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">No snapshots match the current filter.</td></tr>';
@@ -7196,7 +7260,7 @@
 
                 data.snapshots.forEach(s => { dataGlobalRowByTs[s.timestamp] = s; });
 
-                tbody.innerHTML = data.snapshots.map(s => {
+                tbody.innerHTML = data.snapshots.map((s, idx) => {
                     const rowCls = s.is_outlier ? 'bg-rose-950/20 hover:bg-rose-950/35 cursor-pointer' : 'hover:bg-white/[0.04] cursor-pointer';
                     const badge = s.is_outlier
                         ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-bold">${escapeHtml((s.reasons || ['OUTLIER']).join('; '))}</span>`
@@ -7204,7 +7268,7 @@
                     const fmt = v => (v === null || v === undefined) ? '<span class="text-rose-400 font-bold">BAD</span>' : escapeHtml(fmtCompactDataNum(v, 1));
                     return `
                         <tr class="${rowCls}" data-ts="${escapeHtml(s.timestamp)}" onclick="if(event.target.tagName!=='INPUT'&&event.target.tagName!=='BUTTON'){openGlobalSnapshotInspector(dataGlobalRowByTs[this.dataset.ts]);}">
-                            <td class="p-2.5"><input type="checkbox" class="data-g-row-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
+                            <td class="p-2.5"><input type="checkbox" class="data-g-row-cb" data-ts="${escapeHtml(s.timestamp)}" onclick="handleGlobalCheckboxClick(event, ${idx})"></td>
                             <td class="p-2.5 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp.replace('T', ' ').slice(0, 19))}</td>
                             <td class="p-2.5 text-slate-300 whitespace-nowrap">${fmt(s.u1_mw)}</td>
                             <td class="p-2.5 text-slate-300 whitespace-nowrap">${fmt(s.u2_mw)}</td>
@@ -7228,6 +7292,7 @@
 
         function toggleSelectAllGlobal(checked) {
             document.querySelectorAll('.data-g-row-cb').forEach(cb => { cb.checked = checked; });
+            updateGlobalSelectedCount();
         }
 
         async function deleteSingleGlobalSnapshot(ts) {
@@ -7392,9 +7457,10 @@
                 if (!data.snapshots.length) {
                     tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">No snapshots recorded.</td></tr>';
                 } else {
-                    tbody.innerHTML = data.snapshots.map(s => `
+                    dataServerSnapLastCheckedIdx = null;
+                    tbody.innerHTML = data.snapshots.map((s, idx) => `
                         <tr class="${s.has_bad_values ? 'bg-rose-950/25' : 'hover:bg-white/[0.03]'}">
-                            <td class="p-2"><input type="checkbox" class="data-s-snap-cb" data-ts="${escapeHtml(s.timestamp)}"></td>
+                            <td class="p-2"><input type="checkbox" class="data-s-snap-cb" data-ts="${escapeHtml(s.timestamp)}" onclick="handleServerSnapCheckboxClick(event, ${idx})"></td>
                             <td class="p-2 text-slate-200 whitespace-nowrap">${escapeHtml(s.timestamp)}</td>
                             <td class="p-2 text-slate-300">${s.u1_mw != null ? escapeHtml(fmtCompactDataNum(s.u1_mw, 1)) : 'BAD'}</td>
                             <td class="p-2 text-slate-300">${s.u2_mw != null ? escapeHtml(fmtCompactDataNum(s.u2_mw, 1)) : 'BAD'}</td>

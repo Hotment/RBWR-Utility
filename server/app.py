@@ -5189,8 +5189,8 @@ def _parse_global_snapshot_metrics(ts: str, entry: Any, mw_threshold: float, pps
             return float("nan")
         if not math.isfinite(v):
             reasons.append(f"{label} non-finite ({raw_v!r})")
-        elif v < 0:
-            reasons.append(f"{label} negative ({v:g})")
+        elif v < -1000.0:
+            reasons.append(f"{label} < -1000 ({v:g})")
         return v
 
     u1_mw = _num(u1, "megawatts", "U1 MW")
@@ -5263,7 +5263,7 @@ def _extract_server_snapshot_power(snap: Any) -> tuple[float | None, float | Non
         except (TypeError, ValueError):
             bad = True
             return None
-        if not math.isfinite(v) or v < -50 or v > 50000:
+        if not math.isfinite(v) or v < -1000 or v > 50000:
             bad = True
         return round(v, 2) if math.isfinite(v) else None
 
@@ -5358,14 +5358,24 @@ def api_admin_data_global_list(username):
             continue
         filtered.append(r)
 
-    if sort_by == "total_mw_desc":
-        filtered.sort(key=lambda r: (1 if r["total_mw"] is None else 0, r["total_mw"] if r["total_mw"] is not None else float("inf"), r["timestamp"]), reverse=True)
-    elif sort_by == "total_pps_desc":
-        filtered.sort(key=lambda r: (1 if r["total_pps"] is None else 0, r["total_pps"] if r["total_pps"] is not None else float("inf"), r["timestamp"]), reverse=True)
-    elif sort_by == "ts_asc":
+    sort_field_map = {
+        "total_mw": "total_mw",
+        "u1_mw": "u1_mw",
+        "u2_mw": "u2_mw",
+        "total_pps": "total_pps",
+    }
+    if sort_by == "ts_asc":
         filtered.sort(key=lambda r: r["timestamp"])
-    else:
+    elif sort_by == "ts_desc":
         filtered.sort(key=lambda r: r["timestamp"], reverse=True)
+    else:
+        is_asc = sort_by.endswith("_asc")
+        base_key = sort_by[:-4] if is_asc else (sort_by[:-5] if sort_by.endswith("_desc") else "total_mw")
+        field = sort_field_map.get(base_key, "total_mw")
+        if is_asc:
+            filtered.sort(key=lambda r: (0 if r[field] is None else 1, r[field] if r[field] is not None else float("-inf"), r["timestamp"]))
+        else:
+            filtered.sort(key=lambda r: (1 if r[field] is None else 0, r[field] if r[field] is not None else float("inf"), r["timestamp"]), reverse=True)
 
     page = filtered[offset:offset + limit]
     return jsonify({
