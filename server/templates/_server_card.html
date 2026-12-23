@@ -87,23 +87,23 @@
 
         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-xs">
             <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex flex-col gap-1">
-                <div class="flex items-center justify-between">
-                    <span class="text-gray-400 text-[11px] font-medium">Unit 1 APRM</span>
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-gray-400 text-[11px] font-medium shrink-0">Unit 1 APRM</span>
                     {% if server.unit1.output_mw is defined and server.unit1.output_mw > 0 %}
-                    <span class="text-[10px] font-mono text-cyan-400 font-semibold" title="Electrical Output: {{ '%.0f'|format(server.unit1.output_mw) }} MW{% if server.unit1.demand and server.unit1.demand > 0 %} (Demand: {{ '%.0f'|format(server.unit1.demand) }} MW){% endif %}">{{ "%.0f"|format(server.unit1.output_mw) }}{% if server.unit1.demand and server.unit1.demand > 0 %}/{{ "%.0f"|format(server.unit1.demand) }}{% endif %} MW</span>
+                    <span class="text-[10px] font-mono text-cyan-400 font-semibold truncate" title="Electrical Output: {{ server.unit1.output_mw | compact_num(0) }} MW{% if server.unit1.demand and server.unit1.demand > 0 %} (Demand: {{ server.unit1.demand | compact_num(0) }} MW){% endif %}">{{ server.unit1.output_mw | compact_num(0) }}{% if server.unit1.demand and server.unit1.demand > 0 %}/{{ server.unit1.demand | compact_num(0) }}{% endif %} MW</span>
                     {% endif %}
                 </div>
-                <span class="font-mono font-bold text-sm text-white">{{ "%.2f"|format(server.unit1.aprm) }}%</span>
+                <span class="font-mono font-bold text-sm text-white truncate">{{ server.unit1.aprm | compact_num(2) }}%</span>
             </div>
 
             <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex flex-col gap-1">
-                <div class="flex items-center justify-between">
-                    <span class="text-gray-400 text-[11px] font-medium">Unit 2 APRM</span>
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-gray-400 text-[11px] font-medium shrink-0">Unit 2 APRM</span>
                     {% if server.unit2.output_mw is defined and server.unit2.output_mw > 0 %}
-                    <span class="text-[10px] font-mono text-amber-400 font-semibold" title="Electrical Output: {{ '%.0f'|format(server.unit2.output_mw) }} MW{% if server.unit2.demand and server.unit2.demand > 0 %} (Demand: {{ '%.0f'|format(server.unit2.demand) }} MW){% endif %}">{{ "%.0f"|format(server.unit2.output_mw) }}{% if server.unit2.demand and server.unit2.demand > 0 %}/{{ "%.0f"|format(server.unit2.demand) }}{% endif %} MW</span>
+                    <span class="text-[10px] font-mono text-amber-400 font-semibold truncate" title="Electrical Output: {{ server.unit2.output_mw | compact_num(0) }} MW{% if server.unit2.demand and server.unit2.demand > 0 %} (Demand: {{ server.unit2.demand | compact_num(0) }} MW){% endif %}">{{ server.unit2.output_mw | compact_num(0) }}{% if server.unit2.demand and server.unit2.demand > 0 %}/{{ server.unit2.demand | compact_num(0) }}{% endif %} MW</span>
                     {% endif %}
                 </div>
-                <span class="font-mono font-bold text-sm text-white">{{ "%.2f"|format(server.unit2.aprm) }}%</span>
+                <span class="font-mono font-bold text-sm text-white truncate">{{ server.unit2.aprm | compact_num(2) }}%</span>
             </div>
 
             <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex items-center justify-between col-span-2">

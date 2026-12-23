@@ -6,6 +6,7 @@ import gzip
 import ipaddress
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -2264,7 +2265,8 @@ def pull_server_checker_data() -> bool:
         global_data = dict(raw_global)
         stats_payload = resp_json.get("data", {}).get("stats", {})
         if stats_payload:
-            global_data[str(datetime.now(timezone.utc).isoformat())] = stats_payload
+            clean_stats = _sanitize_global_stats_payload(stats_payload, servers_list)
+            global_data[str(datetime.now(timezone.utc).isoformat())] = clean_stats
             save_sc_data(global_data, "global.json")
 
         global _last_cache_eviction_ts
@@ -2276,6 +2278,70 @@ def pull_server_checker_data() -> bool:
                 trim_process_memory(run_gc=True)
 
         return True
+
+
+def _sanitize_global_stats_payload(stats_payload: Any, servers_list: list) -> dict:
+    MAX_GLOBAL_UNIT_MW = 500_000.0
+    MAX_GLOBAL_UNIT_PPS = 1_000.0
+    MAX_SINGLE_UNIT_MW = 10_000.0
+    MAX_SINGLE_UNIT_PPS = 10.0
+
+    def _is_sane_stats(payload: Any) -> bool:
+        if not isinstance(payload, dict):
+            return False
+        for ukey in ("unit1", "unit2"):
+            u = payload.get(ukey)
+            if not isinstance(u, dict):
+                return False
+            try:
+                mw = float(u.get("megawatts", 0))
+                pps = float(u.get("pointsPerSecond", 0))
+            except (TypeError, ValueError):
+                return False
+            if not (math.isfinite(mw) and math.isfinite(pps)):
+                return False
+            if mw < 0 or mw > MAX_GLOBAL_UNIT_MW or pps < 0 or pps > MAX_GLOBAL_UNIT_PPS:
+                return False
+        return True
+
+    if _is_sane_stats(stats_payload):
+        return stats_payload
+
+    u1_mw_sum = 0.0
+    u2_mw_sum = 0.0
+    u1_pps_sum = 0.0
+    u2_pps_sum = 0.0
+    for srv in servers_list or []:
+        if not isinstance(srv, dict):
+            continue
+        st = srv.get("state")
+        if not isinstance(st, dict):
+            continue
+        for ukey, is_u1 in (("Unit1", True), ("Unit2", False)):
+            u = st.get(ukey)
+            if not isinstance(u, dict):
+                continue
+            mw = safe_float(u.get("Output (MW)", u.get("Output", u.get("PradDoSieci", u.get("Power", 0)))), 0.0)
+            pps = safe_float(u.get("Points/second", u.get("pointsPerSecond", 0)), 0.0)
+            if math.isfinite(mw) and 0.0 <= mw <= MAX_SINGLE_UNIT_MW:
+                if is_u1:
+                    u1_mw_sum += mw
+                else:
+                    u2_mw_sum += mw
+            if math.isfinite(pps) and 0.0 <= pps <= MAX_SINGLE_UNIT_PPS:
+                if is_u1:
+                    u1_pps_sum += pps
+                else:
+                    u2_pps_sum += pps
+
+    logger.warning(
+        f"[ServerChecker] Upstream global stats contained offscale/invalid values; "
+        f"recomputed clean global totals (U1={u1_mw_sum:.1f} MW, U2={u2_mw_sum:.1f} MW)."
+    )
+    return {
+        "unit1": {"megawatts": round(u1_mw_sum, 2), "pointsPerSecond": round(u1_pps_sum, 2)},
+        "unit2": {"megawatts": round(u2_mw_sum, 2), "pointsPerSecond": round(u2_pps_sum, 2)},
+    }
 
 def convert_ISO_to_secs(timestamp_str: str, now: Optional[datetime] = None) -> int:
     try:

@@ -947,6 +947,14 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         }
     }
 
+    internal static string FormatCompact(double value, int decimals = 2)
+    {
+        if (!double.IsFinite(value)) return "OFFSCALE";
+        double av = Math.Abs(value);
+        if (av >= 1e6) return value.ToString("0.##e+0", CultureInfo.InvariantCulture);
+        return value.ToString($"F{decimals}", CultureInfo.InvariantCulture);
+    }
+
     private void RenderOutputs(double thermal, double flow, double genLoad)
     {
         IsError = false;
@@ -961,23 +969,23 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         double dioValve = _calc.CalcDeaeratorInletValve(thermal);
         double tcvValve = _calc.CalcTurbineControlValve(thermal);
 
-        GeneratorLoadText = $"{genLoad:F2} MWe";
-        FeedwaterFlowText = $"{flow:F2} kg/s";
-        AuxUsageText = $"{_calc.Usage:F2} MWe";
-        MssText = $"{mss:F2}% MSS";
-        OclText = $"{ocl:F2}% OCL";
-        DeaeratorInletValvePercent = dioValve;
-        DeaeratorInletValveText = $"{dioValve:F1}%";
-        TurbineControlValvePercent = tcvValve;
-        TurbineControlValveText = $"{tcvValve:F1}%";
-        CompactFlowText = $"[{Math.Round(flow):F0} kg/s]";
+        GeneratorLoadText = $"{FormatCompact(genLoad, 2)} MWe";
+        FeedwaterFlowText = $"{FormatCompact(flow, 2)} kg/s";
+        AuxUsageText = $"{FormatCompact(_calc.Usage, 2)} MWe";
+        MssText = $"{FormatCompact(mss, 2)}% MSS";
+        OclText = $"{FormatCompact(ocl, 2)}% OCL";
+        DeaeratorInletValvePercent = double.IsFinite(dioValve) ? dioValve : 0.0;
+        DeaeratorInletValveText = $"{FormatCompact(dioValve, 1)}%";
+        TurbineControlValvePercent = double.IsFinite(tcvValve) ? tcvValve : 0.0;
+        TurbineControlValveText = $"{FormatCompact(tcvValve, 1)}%";
+        CompactFlowText = $"[{FormatCompact(Math.Round(flow), 0)} kg/s]";
 
-        ThermalPowerPercent = Math.Clamp(thermal, 0.0, 120.0);
+        ThermalPowerPercent = double.IsFinite(thermal) ? Math.Clamp(thermal, 0.0, 120.0) : 120.0;
 
         if (isFwp)
         {
             DetailedLoadLabelText = "GENERATOR LOAD";
-            DetailedLoadValueText = $"{genLoad:F2} MWe";
+            DetailedLoadValueText = $"{FormatCompact(genLoad, 2)} MWe";
             DetailedFlowLabelText = "FEEDWATER FLOW";
             UpdateTcrTurbineHealthReadouts();
             UpdateFwpReadouts();
@@ -987,24 +995,24 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
 
         if (isTcr)
         {
-            MainStatusPowerText = $"{mss:F2}% MSS / {ocl:F2}% OCL";
-            CompactRtpText = $"{mss:F1}% MSS";
-            CompactLoadText = $"{ocl:F1}% OCL";
+            MainStatusPowerText = $"{FormatCompact(mss, 2)}% MSS / {FormatCompact(ocl, 2)}% OCL";
+            CompactRtpText = $"{FormatCompact(mss, 1)}% MSS";
+            CompactLoadText = $"{FormatCompact(ocl, 1)}% OCL";
             DetailedLoadLabelText = "GENERATOR LOAD";
-            DetailedLoadValueText = $"{genLoad:F2} MWe";
+            DetailedLoadValueText = $"{FormatCompact(genLoad, 2)} MWe";
             DetailedFlowLabelText = "STEAM FLOW";
-            DetailedBottomRightText = $"Aux Usage: {_calc.Usage:F2} MWe";
+            DetailedBottomRightText = $"Aux Usage: {FormatCompact(_calc.Usage, 2)} MWe";
         }
         else
         {
-            MainStatusPowerText = $"{thermal:F2}% {UnitSuffix}";
-            CompactRtpText = $"{thermal:F1}% {UnitSuffix}";
-            CompactLoadText = $"{genLoad:F2} MWe";
-            CompactSubLoadText = $"Aux {_calc.Usage:F2} MWe";
+            MainStatusPowerText = $"{FormatCompact(thermal, 2)}% {UnitSuffix}";
+            CompactRtpText = $"{FormatCompact(thermal, 1)}% {UnitSuffix}";
+            CompactLoadText = $"{FormatCompact(genLoad, 2)} MWe";
+            CompactSubLoadText = $"Aux {FormatCompact(_calc.Usage, 2)} MWe";
             DetailedLoadLabelText = "GENERATOR LOAD";
-            DetailedLoadValueText = $"{genLoad:F2} MWe";
+            DetailedLoadValueText = $"{FormatCompact(genLoad, 2)} MWe";
             DetailedFlowLabelText = "FEEDWATER FLOW";
-            DetailedBottomRightText = $"Aux Usage: {_calc.Usage:F2} MWe";
+            DetailedBottomRightText = $"Aux Usage: {FormatCompact(_calc.Usage, 2)} MWe";
         }
 
         UpdateTcrTurbineHealthReadouts();

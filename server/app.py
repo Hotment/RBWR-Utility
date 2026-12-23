@@ -979,6 +979,21 @@ app.config.update(
     SESSION_COOKIE_SECURE=_session_cookie_secure,
 )
 
+@app.template_filter("compact_num")
+def compact_num_filter(value, decimals: int = 1):
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    if not math.isfinite(v):
+        return "OFFSCALE"
+    av = abs(v)
+    if av >= 1e9:
+        return f"{v:.2e}"
+    if av >= 1e6:
+        return f"{v / 1e6:.2f}M"
+    return f"{v:.{int(decimals)}f}"
+
 CURRENT_SESSION_VERSION = 2
 
 @app.before_request
