@@ -513,12 +513,16 @@
         </div>
 
         <div id="incidentMarkersBar"
-            class="hidden premium-glass rounded-2xl px-4 py-3 border border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400">Recorded Incidents</span>
-                <span id="incidentMarkersSummaryPills" class="flex items-center gap-1.5 text-[10px] font-mono"></span>
+            class="hidden premium-glass rounded-xl px-3.5 py-2 border border-white/10 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400">Recorded Incidents</span>
+                    <span id="incidentMarkersSummaryPills" class="flex items-center gap-1 text-[10px] font-mono"></span>
+                </div>
+                <div id="incidentMarkersChipList" class="flex flex-wrap items-center gap-1 flex-1 min-w-0"></div>
+                <button type="button" id="incidentMarkersExpandBtn" onclick="toggleIncidentMarkersExpanded()"
+                    class="hidden shrink-0 px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 text-[10px] font-mono font-semibold transition-colors cursor-pointer"></button>
             </div>
-            <div id="incidentMarkersChipList" class="flex flex-wrap items-center gap-1.5 flex-1"></div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -982,20 +986,38 @@
         }
 
         bar.classList.remove('hidden');
+        const filterKind = window._incidentFilterKind || 'all';
+        const isExpanded = Boolean(window._incidentMarkersExpanded);
+        const COLLAPSED_LIMIT = 6;
+
         const summaryParts = [];
         if (scramCount > 0) {
-            summaryParts.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25">${scramCount} SCRAM${scramCount === 1 ? '' : 's'}</span>`);
+            const activeCls = filterKind === 'scram'
+                ? 'bg-rose-500/30 text-rose-100 border-rose-400/70'
+                : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/25';
+            summaryParts.push(`<button type="button" onclick="toggleIncidentFilterKind('scram')" title="Filter to SCRAM incidents" class="px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${activeCls}">${scramCount} SCRAM${scramCount === 1 ? '' : 's'}</button>`);
         }
         if (tripCount > 0) {
-            summaryParts.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/25">${tripCount} Trip${tripCount === 1 ? '' : 's'}</span>`);
+            const activeCls = filterKind === 'trip'
+                ? 'bg-orange-500/30 text-orange-100 border-orange-400/70'
+                : 'bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border-orange-500/25';
+            summaryParts.push(`<button type="button" onclick="toggleIncidentFilterKind('trip')" title="Filter to Trip incidents" class="px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${activeCls}">${tripCount} Trip${tripCount === 1 ? '' : 's'}</button>`);
         }
         summaryEl.innerHTML = summaryParts.join('');
 
         const orderedNewestFirst = incidentMarkersData
             .map((m, idx) => ({ m, idx }))
+            .filter(({ m }) => filterKind === 'all' || m.kind === filterKind)
             .sort((a, b) => a.m.x - b.m.x);
 
-        listEl.innerHTML = orderedNewestFirst.map(({ m, idx }) => {
+        const hiddenCount = Math.max(0, orderedNewestFirst.length - COLLAPSED_LIMIT);
+        const visibleItems = isExpanded ? orderedNewestFirst : orderedNewestFirst.slice(0, COLLAPSED_LIMIT);
+
+        listEl.className = isExpanded
+            ? 'flex flex-wrap items-center gap-1 flex-1 min-w-0 max-h-44 overflow-y-auto pr-1'
+            : 'flex flex-wrap items-center gap-1 flex-1 min-w-0';
+
+        listEl.innerHTML = visibleItems.map(({ m, idx }) => {
             const isScram = m.kind === 'scram';
             const chipCls = isScram
                 ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border-rose-500/30'
@@ -1006,10 +1028,10 @@
             const safeReason = reasonText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const safeLabel = String(m.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const titleAttr = safeReason ? `${safeLabel} (${timeLabel}) - ${safeReason}` : `${safeLabel} (${timeLabel})`;
-            const shortReason = safeReason ? `<span class="text-gray-400 truncate max-w-[160px] hidden md:inline">· ${safeReason}</span>` : '';
+            const shortReason = safeReason ? `<span class="text-gray-400 truncate max-w-[115px] hidden lg:inline">· ${safeReason}</span>` : '';
             return `
                 <button type="button" onclick="focusIncidentMarker(${idx})" title="${titleAttr}"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer ${chipCls}">
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono transition-colors cursor-pointer ${chipCls}">
                     <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}"></span>
                     <span class="font-semibold">${safeLabel}</span>
                     <span class="text-gray-400">${timeLabel}</span>
@@ -1017,6 +1039,26 @@
                 </button>
             `;
         }).join('');
+
+        const expandBtn = document.getElementById('incidentMarkersExpandBtn');
+        if (expandBtn) {
+            if (hiddenCount > 0) {
+                expandBtn.classList.remove('hidden');
+                expandBtn.textContent = isExpanded ? 'Show less' : `+${hiddenCount} more`;
+            } else {
+                expandBtn.classList.add('hidden');
+            }
+        }
+    }
+
+    function toggleIncidentMarkersExpanded() {
+        window._incidentMarkersExpanded = !window._incidentMarkersExpanded;
+        renderIncidentMarkersControls();
+    }
+
+    function toggleIncidentFilterKind(kind) {
+        window._incidentFilterKind = (window._incidentFilterKind === kind) ? 'all' : kind;
+        renderIncidentMarkersControls();
     }
 
     function toggleIncidentMarkers() {
