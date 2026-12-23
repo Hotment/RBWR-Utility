@@ -2871,10 +2871,49 @@ def resolve_server_snapshots(query: str) -> tuple[Optional[str], Optional[dict]]
 
     return matched_job_id, snapshots
 
+def _extract_chart_numeric(raw_val: Any) -> Optional[float]:
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    if isinstance(raw_val, (int, float)):
+        f = float(raw_val)
+        return None if math.isnan(f) else f
+    if isinstance(raw_val, dict):
+        if raw_val.get("t") == "numeric" and "v" in raw_val:
+            return _extract_chart_numeric(raw_val.get("v"))
+        return None
+    if isinstance(raw_val, str):
+        s = raw_val.strip().lower()
+        if s in ("inf", "+inf", "infinity", "+infinity"):
+            return float("inf")
+        if s in ("-inf", "-infinity"):
+            return float("-inf")
+        if s in ("nan", "+nan", "-nan", ""):
+            return None
+        try:
+            f = float(s)
+            return None if math.isnan(f) else f
+        except ValueError:
+            return None
+    return None
+
+
+def _safe_round_y(y: float, precision: Optional[int]) -> Any:
+    if math.isinf(y):
+        return "+inf" if y > 0 else "-inf"
+    if math.isnan(y):
+        return None
+    return round(y, precision) if precision is not None else y
+
+
 def lttb_indices(points: list[tuple[float, float]], threshold: int = 600) -> set[int]:
     n = len(points)
     if n <= threshold or threshold <= 2:
         return set(range(n))
+
+    def _finite_y(val: float) -> float:
+        if math.isinf(val):
+            return 1e300 if val > 0 else -1e300
+        return val if math.isfinite(val) else 0.0
 
     sampled = {0, n - 1}
     bucket_size = (n - 2) / (threshold - 2)
@@ -2884,19 +2923,22 @@ def lttb_indices(points: list[tuple[float, float]], threshold: int = 600) -> set
         c_start = int((i + 1) * bucket_size) + 1
         c_end = min(int((i + 2) * bucket_size) + 1, n)
         if c_end <= c_start:
-            c_x, c_y = points[min(c_start, n - 1)]
+            pt = points[min(c_start, n - 1)]
+            c_x, c_y = pt[0], _finite_y(pt[1])
         else:
             c_x = sum(points[k][0] for k in range(c_start, c_end)) / (c_end - c_start)
-            c_y = sum(points[k][1] for k in range(c_start, c_end)) / (c_end - c_start)
+            c_y = sum(_finite_y(points[k][1]) for k in range(c_start, c_end)) / (c_end - c_start)
 
         b_start = int(i * bucket_size) + 1
         b_end = min(int((i + 1) * bucket_size) + 1, n)
-        ax, ay = points[a]
+        ax = points[a][0]
+        ay = _finite_y(points[a][1])
 
         max_area = -1.0
         max_idx = b_start
         for j in range(b_start, b_end):
-            bx, by = points[j]
+            bx = points[j][0]
+            by = _finite_y(points[j][1])
             area = abs((ax - c_x) * (by - ay) - (ax - bx) * (c_y - ay))
             if area > max_area:
                 max_area = area
@@ -2913,9 +2955,9 @@ def compress_flat_stretches(points: list[tuple[float, float]], precision: Option
         return list(points)
     result = [points[0]]
     for i in range(1, n - 1):
-        y_prev = round(points[i - 1][1], precision) if precision is not None else points[i - 1][1]
-        y_curr = round(points[i][1], precision) if precision is not None else points[i][1]
-        y_next = round(points[i + 1][1], precision) if precision is not None else points[i + 1][1]
+        y_prev = _safe_round_y(points[i - 1][1], precision)
+        y_curr = _safe_round_y(points[i][1], precision)
+        y_next = _safe_round_y(points[i + 1][1], precision)
         if y_prev == y_curr == y_next:
             continue
         result.append(points[i])
@@ -2932,7 +2974,7 @@ def compress_points(points: list[tuple[float, float]], precision: Optional[int] 
         indices = lttb_indices(cleaned, threshold=max_points)
         cleaned = [cleaned[i] for i in sorted(indices)]
     return [
-        {"x": round(x, 1), "y": (round(y, precision) if precision is not None else y)}
+        {"x": round(x, 1), "y": _safe_round_y(y, precision)}
         for x, y in cleaned
     ]
 
@@ -2959,8 +3001,8 @@ def compress_paired_points(
     else:
         kept_x = {round(x, 1) for x, _ in c_u1} | {round(x, 1) for x, _ in c_u2}
 
-    res_u1 = [{"x": round(x, 1), "y": (round(y, precision) if precision is not None else y)} for x, y in u1_points if round(x, 1) in kept_x]
-    res_u2 = [{"x": round(x, 1), "y": (round(y, precision) if precision is not None else y)} for x, y in u2_points if round(x, 1) in kept_x]
+    res_u1 = [{"x": round(x, 1), "y": _safe_round_y(y, precision)} for x, y in u1_points if round(x, 1) in kept_x]
+    res_u2 = [{"x": round(x, 1), "y": _safe_round_y(y, precision)} for x, y in u2_points if round(x, 1) in kept_x]
     return res_u1, res_u2
 
 def build_chart_payload(job_id: str, snapshots: Any) -> dict:
@@ -3049,8 +3091,9 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
                         if alias in u1_state and u1_state[alias] is not None:
                             v1 = u1_state[alias]
                             break
-                if v1 is not None and isinstance(v1, (int, float)):
-                    u1_points.append((sec_ago, float(v1) * scale_factor))
+                v1_num = _extract_chart_numeric(v1)
+                if v1_num is not None:
+                    u1_points.append((sec_ago, v1_num * scale_factor if math.isfinite(v1_num) else v1_num))
 
             if unit_type in ("2", "3"):
                 v2 = None
@@ -3061,8 +3104,9 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
                         if alias in u2_state and u2_state[alias] is not None:
                             v2 = u2_state[alias]
                             break
-                if v2 is not None and isinstance(v2, (int, float)):
-                    u2_points.append((sec_ago, float(v2) * scale_factor))
+                v2_num = _extract_chart_numeric(v2)
+                if v2_num is not None:
+                    u2_points.append((sec_ago, v2_num * scale_factor if math.isfinite(v2_num) else v2_num))
 
         datasets = []
         if u1_points and u2_points and unit_type == "3":
