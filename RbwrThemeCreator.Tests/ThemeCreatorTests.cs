@@ -723,6 +723,23 @@ public class ThemeCreatorTests : IDisposable
     }
 
     [Fact]
+    public void Security_McpHostValidation_And_ThemeValidatorEntityBypass()
+    {
+        Assert.True(RbwrThemeCreator.Services.Mcp.McpServer.IsLocalHostHeader("localhost:3917", 3917));
+        Assert.True(RbwrThemeCreator.Services.Mcp.McpServer.IsLocalHostHeader("127.0.0.1:3917", 3917));
+        Assert.False(RbwrThemeCreator.Services.Mcp.McpServer.IsLocalHostHeader("evil.rebind.example:3917", 3917));
+        Assert.False(RbwrThemeCreator.Services.Mcp.McpServer.IsLocalHostHeader("localhost:9999", 3917));
+        Assert.False(RbwrThemeCreator.Services.Mcp.McpServer.IsLocalHostHeader("", 3917));
+
+        string entityBypass = """
+        <Styles xmlns="https://github.com/avaloniaui"
+                xmlns:evil="&#99;lr-namespace:System.Diagnostics;assembly=System.Diagnostics.Process">
+        </Styles>
+        """;
+        Assert.Throws<InvalidOperationException>(() => ThemeValidator.Prepare(entityBypass, _ => null, out _));
+    }
+
+    [Fact]
     public void FontTools_GetPreviewCopy_And_CleanupStaleTempFiles()
     {
         string src = Path.Combine(_tempDir, "sample.png");

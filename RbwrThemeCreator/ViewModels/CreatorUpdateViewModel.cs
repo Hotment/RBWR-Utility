@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RbwrOverlay.Core.Models;
+using RbwrOverlay.Core.Services;
 using RbwrThemeCreator.Services;
 
 namespace RbwrThemeCreator.ViewModels;
@@ -63,13 +63,9 @@ public partial class CreatorUpdateViewModel : ObservableObject
 
         try
         {
-            string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? AppDomain.CurrentDomain.BaseDirectory;
-            string exeDir = Path.GetDirectoryName(currentExe) ?? AppDomain.CurrentDomain.BaseDirectory;
-            string fileName = string.IsNullOrEmpty(DownloadFileName)
-                ? $"RBWR_Theme_Creator_v{LatestVersion}.exe"
-                : DownloadFileName;
-            string newExePath = Path.Combine(exeDir, fileName);
-            string tempDownloadPath = newExePath + ".download.tmp";
+            var target = SelfUpdateHelper.ResolveUpdateTarget(
+                DownloadFileName,
+                LatestVersion);
 
             var progress = new Progress<double>(p =>
             {
@@ -77,27 +73,12 @@ public partial class CreatorUpdateViewModel : ObservableObject
                 DownloadStatus = $"Downloading release package... {DownloadProgress:F0}%";
             });
 
-            await _updateService.DownloadUpdateAsync(DownloadUrl, tempDownloadPath, progress);
+            await _updateService.DownloadUpdateAsync(DownloadUrl, target.TempDownloadPath, progress);
 
             DownloadStatus = "Download complete. Restarting into new build...";
             await Task.Delay(1000);
 
-            if (OperatingSystem.IsWindows())
-            {
-                string cmdScript = $"timeout /t 2 /nobreak && del \"{currentExe}\" && move /y \"{tempDownloadPath}\" \"{newExePath}\" && start \"\" \"{newExePath}\"";
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c {cmdScript}",
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                });
-            }
-            else
-            {
-                File.Move(tempDownloadPath, newExePath, overwrite: true);
-                Process.Start(new ProcessStartInfo(newExePath) { UseShellExecute = true });
-            }
+            SelfUpdateHelper.InstallAndLaunch(target);
 
             Environment.Exit(0);
         }

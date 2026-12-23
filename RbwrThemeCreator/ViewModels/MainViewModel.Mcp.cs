@@ -1461,7 +1461,13 @@ public partial class MainViewModel
         if (string.IsNullOrWhiteSpace(dir))
             return McpToolResult.Error("Overlay themes directory is not configured. Pass 'overlay_themes_dir' or detect the overlay first.");
 
-        string target = Path.Combine(dir, state.Manifest.Id);
+        string fullDir = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string safeId = ThemeValidator.SanitizeId(state.Manifest.Id);
+        if (string.IsNullOrWhiteSpace(safeId))
+            return McpToolResult.Error("Theme ID is invalid.");
+        string target = Path.GetFullPath(Path.Combine(fullDir, safeId));
+        if (!target.StartsWith(fullDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            return McpToolResult.Error("Refusing to install theme outside the overlay themes directory.");
         var warnings = ThemeExporter.WriteFolder(state, GeneratedXaml, target, RenderThumbnail());
         RememberAuthor();
         if (CurrentFolder != null && string.Equals(Path.GetFullPath(CurrentFolder), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
@@ -1513,7 +1519,14 @@ public partial class MainViewModel
         if (!Directory.Exists(match.Directory))
             return McpToolResult.Error($"Directory not found: {match.Directory}");
 
-        Directory.Delete(match.Directory, recursive: true);
+        if (string.IsNullOrWhiteSpace(OverlayThemesDirectory))
+            return McpToolResult.Error("Overlay themes directory is not configured.");
+        string fullThemesRoot = Path.GetFullPath(OverlayThemesDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string fullTargetDir = Path.GetFullPath(match.Directory);
+        if (!fullTargetDir.StartsWith(fullThemesRoot, StringComparison.OrdinalIgnoreCase))
+            return McpToolResult.Error("Refusing to delete a directory outside the overlay themes directory.");
+
+        Directory.Delete(fullTargetDir, recursive: true);
         if (CurrentFolder != null && string.Equals(Path.GetFullPath(CurrentFolder), Path.GetFullPath(match.Directory), StringComparison.OrdinalIgnoreCase))
             CurrentFolder = null;
         RefreshInstalledThemes();

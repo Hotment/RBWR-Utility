@@ -2,6 +2,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using RbwrOverlay.Core.Models;
+using RbwrOverlay.Core.Services;
 using RbwrThemeCreator.ViewModels;
 
 namespace RbwrThemeCreator.Services;
@@ -70,8 +71,17 @@ public sealed class CreatorUpdateService : ICreatorUpdateService
 
     public async Task DownloadUpdateAsync(string downloadUrl, string destinationPath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (!ApiClient.IsAllowedUpdateDownloadUrl(downloadUrl))
+            throw new InvalidOperationException($"Refusing to download update from untrusted URL: {downloadUrl}");
+
         using var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
+
+        if (response.RequestMessage?.RequestUri != null &&
+            !ApiClient.IsAllowedUpdateDownloadUrl(response.RequestMessage.RequestUri.ToString()))
+        {
+            throw new InvalidOperationException("Update download redirected to an untrusted host.");
+        }
 
         long? totalBytes = response.Content.Headers.ContentLength;
         await using var stream = await response.Content.ReadAsStreamAsync(ct);

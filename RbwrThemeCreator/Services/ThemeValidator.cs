@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
@@ -127,6 +129,86 @@ public static class ThemeValidator
         return problems;
     }
 
+    private static readonly HashSet<string> AllowedExactXmlNamespaces = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "",
+        "https://github.com/avaloniaui",
+        "http://schemas.microsoft.com/winfx/2006/xaml",
+        "http://schemas.openxmlformats.org/markup-compatibility/2006",
+        "http://schemas.microsoft.com/expression/blend/2008",
+        "http://www.w3.org/XML/1998/namespace",
+        "http://www.w3.org/2000/xmlns/"
+    };
+
+    private static readonly Regex AllowedUsingNamespaceRegex = new(
+        @"^using:(?:Avalonia(?:\.[A-Za-z0-9_.]+)?|RbwrOverlay\.UI\.(?:Behaviors|Converters))$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly HashSet<string> DisallowedElementLocalNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "StyleInclude",
+        "ResourceInclude",
+        "MergeResourceInclude"
+    };
+
+    private static bool IsAllowedXmlNamespace(string? ns)
+    {
+        if (string.IsNullOrEmpty(ns)) return true;
+        string trimmed = ns.Trim();
+        if (AllowedExactXmlNamespaces.Contains(trimmed)) return true;
+        return AllowedUsingNamespaceRegex.IsMatch(trimmed);
+    }
+
+    private static void ValidateThemeXmlDom(string xaml)
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            IgnoreComments = true
+        };
+
+        var nsMgr = new XmlNamespaceManager(new NameTable());
+        nsMgr.AddNamespace("x", "http://schemas.microsoft.com/winfx/2006/xaml");
+        var parserContext = new XmlParserContext(null, nsMgr, null, XmlSpace.None);
+
+        XDocument doc;
+        using (var sr = new StringReader(xaml))
+        using (var reader = XmlReader.Create(sr, settings, parserContext))
+        {
+            doc = XDocument.Load(reader, LoadOptions.None);
+        }
+
+        foreach (var el in doc.Descendants())
+        {
+            if (!IsAllowedXmlNamespace(el.Name.NamespaceName))
+                throw new InvalidOperationException("Theme XAML contains a disallowed assembly or CLR namespace reference (only Avalonia namespaces are allowed).");
+
+            if (DisallowedElementLocalNames.Contains(el.Name.LocalName))
+                throw new InvalidOperationException("Theme XAML contains a disallowed x:Class or StyleInclude/ResourceInclude directive.");
+
+            foreach (var attr in el.Attributes())
+            {
+                if (attr.IsNamespaceDeclaration)
+                {
+                    if (!IsAllowedXmlNamespace(attr.Value))
+                        throw new InvalidOperationException("Theme XAML contains a disallowed assembly or CLR namespace reference (only Avalonia namespaces are allowed).");
+                    continue;
+                }
+
+                if (!IsAllowedXmlNamespace(attr.Name.NamespaceName))
+                    throw new InvalidOperationException("Theme XAML contains a disallowed assembly or CLR namespace reference (only Avalonia namespaces are allowed).");
+
+                if (attr.Name.LocalName.Equals("Class", StringComparison.OrdinalIgnoreCase) &&
+                    (string.Equals(attr.Name.NamespaceName, "http://schemas.microsoft.com/winfx/2006/xaml", StringComparison.OrdinalIgnoreCase) ||
+                     string.IsNullOrEmpty(attr.Name.NamespaceName)))
+                {
+                    throw new InvalidOperationException("Theme XAML contains a disallowed x:Class or StyleInclude/ResourceInclude directive.");
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Applies the overlay's security checks and resolves fonts/ and assets/ references.
     /// </summary>
@@ -143,6 +225,8 @@ public static class ThemeValidator
 
         if (DisallowedXamlFeatureRegex.IsMatch(stripped))
             throw new InvalidOperationException("Theme XAML contains a disallowed x:Class or StyleInclude/ResourceInclude directive.");
+
+        ValidateThemeXmlDom(stripped);
 
         string withFonts = RelativeFontPathRegex.Replace(stripped, m =>
         {

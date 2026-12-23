@@ -13,6 +13,7 @@ public sealed class McpServer : IDisposable
 {
     private const string ServerName = "rbwr-theme-creator";
     private const string DefaultProtocolVersion = "2025-06-18";
+    private const long MaxRequestBodyBytes = 10L * 1024 * 1024;
 
     private readonly Func<IReadOnlyList<McpTool>> _tools;
     private readonly Func<IReadOnlyList<McpResource>> _resources;
@@ -129,6 +130,14 @@ public sealed class McpServer : IDisposable
         bool responseStarted = false;
         try
         {
+            if (!IsLocalHostHeader(req.Headers["Host"], Port) ||
+                !string.IsNullOrEmpty(req.Headers["X-Forwarded-Host"]) ||
+                !string.IsNullOrEmpty(req.Headers["Forwarded"]))
+            {
+                res.StatusCode = 403;
+                return;
+            }
+
             string? origin = req.Headers["Origin"];
             if (!string.IsNullOrEmpty(origin))
             {
@@ -168,9 +177,20 @@ public sealed class McpServer : IDisposable
                 return;
             }
 
+            if (req.ContentLength64 > MaxRequestBodyBytes)
+            {
+                res.StatusCode = 413;
+                return;
+            }
+
             string rawBody;
             using (var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8))
                 rawBody = await reader.ReadToEndAsync();
+            if (Encoding.UTF8.GetByteCount(rawBody) > MaxRequestBodyBytes)
+            {
+                res.StatusCode = 413;
+                return;
+            }
 
             JsonNode? body;
             try
@@ -246,6 +266,21 @@ public sealed class McpServer : IDisposable
     private static bool IsLocalOrigin(string origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out var u)
         && (u.IsLoopback || u.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsLocalHostHeader(string? hostHeader, int port)
+    {
+        if (string.IsNullOrWhiteSpace(hostHeader))
+            return false;
+        string trimmed = hostHeader.Trim();
+        if (!Uri.TryCreate($"http://{trimmed}/", UriKind.Absolute, out var u))
+            return false;
+        bool hostOk = u.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || u.Host.Equals("127.0.0.1", StringComparison.Ordinal)
+            || u.Host.Equals("::1", StringComparison.Ordinal)
+            || u.Host.Equals("[::1]", StringComparison.Ordinal);
+        if (!hostOk) return false;
+        return port <= 0 || u.IsDefaultPort || u.Port == port;
+    }
 
     private async Task<JsonObject?> DispatchAsync(JsonObject? msg)
     {
