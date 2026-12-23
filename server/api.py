@@ -173,14 +173,13 @@ _rate_limiter = _SlidingWindowRateLimiter(
 )
 
 def _extract_client_ip(request: Request) -> str:
-    xff = request.headers.get("X-Forwarded-For")
-    if xff:
-        first = xff.split(",")[0].strip()
-        if first:
-            return first
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    remote_addr = request.client.host if (request.client and request.client.host) else ""
+    return core.extract_client_ip(
+        remote_addr,
+        cf_connecting_ip=request.headers.get("CF-Connecting-IP"),
+        x_forwarded_for=request.headers.get("X-Forwarded-For"),
+        x_real_ip=request.headers.get("X-Real-IP"),
+    )
 
 _muted_ip_log_filter = core.MutedBannedIPFilter()
 logging.getLogger("uvicorn.access").addFilter(_muted_ip_log_filter)
@@ -202,15 +201,25 @@ class SilentBanASGIMiddleware:
 
     @staticmethod
     def _extract_ip_from_scope(scope: dict) -> str:
+        cf_ip = None
+        xff = None
+        x_real_ip = None
         for k, v in scope.get("headers") or ():
-            if k.lower() == b"x-forwarded-for":
-                first = v.decode("latin-1", errors="ignore").split(",")[0].strip()
-                if first:
-                    return first
+            lk = k.lower()
+            if lk == b"cf-connecting-ip":
+                cf_ip = v.decode("latin-1", errors="ignore")
+            elif lk == b"x-forwarded-for":
+                xff = v.decode("latin-1", errors="ignore")
+            elif lk == b"x-real-ip":
+                x_real_ip = v.decode("latin-1", errors="ignore")
         client = scope.get("client")
-        if client and client[0]:
-            return str(client[0])
-        return "unknown"
+        remote_addr = str(client[0]) if (client and client[0]) else ""
+        return core.extract_client_ip(
+            remote_addr,
+            cf_connecting_ip=cf_ip,
+            x_forwarded_for=xff,
+            x_real_ip=x_real_ip,
+        )
 
     async def __call__(self, scope, receive, send):
         global _api_held_ban_count

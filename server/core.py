@@ -3723,6 +3723,71 @@ def remove_ip_ban(raw_target: str, *, ended_by: str = "cli") -> tuple[str, dict[
         return match_key, removed
 
 
+_DEFAULT_TRUSTED_PROXY_NETS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
+)
+
+
+def _is_trusted_proxy_ip(ip_str: str) -> bool:
+    addr = _parse_client_ip_obj(ip_str)
+    if addr is None:
+        return False
+    for net in _DEFAULT_TRUSTED_PROXY_NETS:
+        if addr.version == net.version and addr in net:
+            return True
+    extra = os.environ.get("TRUSTED_PROXY_IPS", "").strip()
+    if extra:
+        for token in extra.split(","):
+            t = token.strip()
+            if not t:
+                continue
+            try:
+                net = ipaddress.ip_network(t, strict=False)
+                if addr.version == net.version and addr in net:
+                    return True
+            except ValueError:
+                pass
+    return False
+
+
+def extract_client_ip(
+    remote_addr: str | None,
+    *,
+    cf_connecting_ip: str | None = None,
+    x_forwarded_for: str | None = None,
+    x_real_ip: str | None = None,
+) -> str:
+    peer = (remote_addr or "").strip()
+    if not peer:
+        return "unknown"
+    if not _is_trusted_proxy_ip(peer):
+        return peer
+
+    cf = (cf_connecting_ip or "").strip()
+    if cf and _parse_client_ip_obj(cf) is not None:
+        return cf
+
+    if x_forwarded_for:
+        hops = [h.strip() for h in x_forwarded_for.split(",") if h.strip()]
+        for hop in reversed(hops):
+            if _parse_client_ip_obj(hop) is not None and not _is_trusted_proxy_ip(hop):
+                return hop
+        for hop in reversed(hops):
+            if _parse_client_ip_obj(hop) is not None:
+                return hop
+
+    real = (x_real_ip or "").strip()
+    if real and _parse_client_ip_obj(real) is not None:
+        return real
+
+    return peer
+
+
 def match_ip_ban(ip: str, *, scope: str | None = None) -> tuple[str, dict[str, Any]] | None:
     """
     Returns (matched_rule_key, ban_info) if `ip` matches an active ban rule (exact IP or IPv4/IPv6 prefix/CIDR).

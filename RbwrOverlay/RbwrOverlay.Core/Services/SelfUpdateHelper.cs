@@ -11,6 +11,21 @@ public readonly record struct UpdateTarget(
 
 public static class SelfUpdateHelper
 {
+    public static string SanitizeUpdateFileName(string? rawFileName, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(rawFileName))
+            return fallback;
+        string name = Path.GetFileName(rawFileName.Trim().Replace('\\', '/'));
+        if (string.IsNullOrWhiteSpace(name) || name == "." || name == ".." ||
+            name.Contains("..", StringComparison.Ordinal) ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.IndexOfAny(['"', '\'', '&', '|', ';', '`', '$', '^', '%', '\r', '\n']) >= 0)
+        {
+            return fallback;
+        }
+        return name;
+    }
+
     public static UpdateTarget ResolveUpdateTarget(
         string? downloadFileName,
         string latestVersion,
@@ -24,13 +39,14 @@ public static class SelfUpdateHelper
         string? appImagePath = appImageEnvOverride ?? Environment.GetEnvironmentVariable("APPIMAGE");
         bool hasAppImage = OperatingSystem.IsLinux() && !string.IsNullOrWhiteSpace(appImagePath);
 
+        string safeVer = SanitizeUpdateFileName(latestVersion, "latest");
         string defaultFileName = OperatingSystem.IsWindows()
-            ? $"RBWR_APRM_Calculator_v{latestVersion}.exe"
+            ? $"RBWR_APRM_Calculator_v{safeVer}.exe"
             : OperatingSystem.IsLinux()
-                ? $"RBWR_APRM_Calculator_v{latestVersion}.AppImage"
-                : $"RBWR_APRM_Calculator_v{latestVersion}.zip";
+                ? $"RBWR_APRM_Calculator_v{safeVer}.AppImage"
+                : $"RBWR_APRM_Calculator_v{safeVer}.zip";
 
-        string fileName = string.IsNullOrWhiteSpace(downloadFileName) ? defaultFileName : downloadFileName;
+        string fileName = SanitizeUpdateFileName(downloadFileName, defaultFileName);
         bool isAppImageAsset = fileName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase);
         bool isArchive = fileName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
             || fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
@@ -110,14 +126,26 @@ public static class SelfUpdateHelper
     {
         if (OperatingSystem.IsWindows())
         {
-            string cmdScript = $"timeout /t 2 /nobreak && del \"{target.CurrentExecutablePath}\" && move /y \"{target.TempDownloadPath}\" \"{target.TargetPath}\" && start \"\" \"{target.TargetPath}\"";
-            Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c {cmdScript}",
+                FileName = "powershell.exe",
                 CreateNoWindow = true,
                 UseShellExecute = false
-            });
+            };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-NonInteractive");
+            psi.ArgumentList.Add("-WindowStyle");
+            psi.ArgumentList.Add("Hidden");
+            psi.ArgumentList.Add("-Command");
+            psi.ArgumentList.Add(
+                "Start-Sleep -Seconds 2; " +
+                "Remove-Item -LiteralPath $env:RBWR_UPD_CUR -Force -ErrorAction SilentlyContinue; " +
+                "Move-Item -LiteralPath $env:RBWR_UPD_TMP -Destination $env:RBWR_UPD_DST -Force; " +
+                "Start-Process -FilePath $env:RBWR_UPD_DST");
+            psi.Environment["RBWR_UPD_CUR"] = target.CurrentExecutablePath;
+            psi.Environment["RBWR_UPD_TMP"] = target.TempDownloadPath;
+            psi.Environment["RBWR_UPD_DST"] = target.TargetPath;
+            Process.Start(psi);
             return;
         }
 

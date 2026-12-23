@@ -69,8 +69,11 @@
                     <span class="text-xs font-medium text-white">{{ discord_user.global_name }}</span>
                     <span class="text-[10px] text-gray-400 font-mono">@{{ discord_user.username }}</span>
                 </div>
-                <a href="/auth/discord/logout?next=/tickets"
-                    class="text-[10px] text-gray-400 hover:text-rose-400 font-mono underline ml-1.5">Sign Out</a>
+                <form method="POST" action="/auth/discord/logout" class="inline m-0">
+                    <input type="hidden" name="next" value="/tickets">
+                    <button type="submit"
+                        class="text-[10px] text-gray-400 hover:text-rose-400 font-mono underline ml-1.5 bg-transparent border-0 p-0 cursor-pointer">Sign Out</button>
+                </form>
             </div>
             {% else %}
             <a href="/auth/discord/login?next=/tickets"
@@ -335,9 +338,12 @@
                                 <span>&bull;</span>
                                 <span class="text-emerald-400 font-mono">Two-way admin chat enabled</span>
                                 <span>&bull;</span>
-                                <a href="/auth/discord/logout?next=/tickets"
-                                    class="text-rose-400 hover:text-rose-300 underline font-mono text-[10px]">Sign
-                                    out</a>
+                                <form method="POST" action="/auth/discord/logout" class="inline m-0">
+                                    <input type="hidden" name="next" value="/tickets">
+                                    <button type="submit"
+                                        class="text-rose-400 hover:text-rose-300 underline font-mono text-[10px] bg-transparent border-0 p-0 cursor-pointer">Sign
+                                        out</button>
+                                </form>
                             </div>
                         </div>
                     </div>
@@ -1326,10 +1332,23 @@
     }
 
     function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.innerText = text;
-        return div.innerHTML;
+        if (text === null || text === undefined) return '';
+        return String(text).replace(/[&<>"']/g, (ch) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[ch]));
+    }
+
+    function safeImageUrl(url) {
+        if (!url || typeof url !== 'string') return '';
+        const trimmed = url.trim();
+        if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
+            return escapeHtml(trimmed);
+        }
+        return '';
     }
 
     function formatTimestamp(isoStr) {
@@ -1548,7 +1567,7 @@
             `;
 
             const avatarBlock = (avatarUrl && !item.anonymous) ? `
-                <img src="${escapeHtml(avatarUrl)}" alt="Avatar" class="w-8 h-8 rounded-full border border-white/10 shrink-0">
+                <img src="${safeImageUrl(avatarUrl)}" alt="Avatar" class="w-8 h-8 rounded-full border border-white/10 shrink-0">
             ` : `
                 <div class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-xs font-mono text-gray-300 font-bold shrink-0">
                     ${displayName.charAt(0).toUpperCase()}
@@ -1607,7 +1626,7 @@
                 const cardBg = isAdminMsg ? 'bg-blue-950/20 border-blue-500/30' : 'bg-emerald-950/20 border-emerald-500/30';
                 const tagColor = isAdminMsg ? 'text-blue-400 bg-blue-500/10 border-blue-500/20' : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
                 const avatar = m.sender_avatar ? `
-                    <img src="${escapeHtml(m.sender_avatar)}" class="w-5 h-5 rounded-full border border-white/10 shrink-0" alt="">
+                    <img src="${safeImageUrl(m.sender_avatar)}" class="w-5 h-5 rounded-full border border-white/10 shrink-0" alt="">
                 ` : `
                     <div class="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[9px] font-bold text-gray-300 font-mono shrink-0">
                         ${escapeHtml(m.sender_name || 'U').charAt(0).toUpperCase()}
@@ -2202,7 +2221,7 @@
                             ? '<span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-white/5 text-gray-400 border border-white/10">via Discord</span>'
                             : '');
                     const avatar = newMsg.sender_avatar ? `
-                        <img src="${escapeHtml(newMsg.sender_avatar)}" class="w-5 h-5 rounded-full border border-white/10 shrink-0" alt="">
+                        <img src="${safeImageUrl(newMsg.sender_avatar)}" class="w-5 h-5 rounded-full border border-white/10 shrink-0" alt="">
                     ` : `
                         <div class="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[9px] font-bold text-gray-300 font-mono shrink-0">
                             ${escapeHtml(newMsg.sender_name || 'U').charAt(0).toUpperCase()}

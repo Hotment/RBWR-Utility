@@ -456,10 +456,31 @@ public class ApiClient : IApiClient
         return !string.IsNullOrEmpty(fallback.Name) ? fallback : candidateList[0];
     }
 
+    public static bool IsAllowedUpdateDownloadUrl(string? downloadUrl)
+    {
+        if (string.IsNullOrWhiteSpace(downloadUrl)) return false;
+        if (!Uri.TryCreate(downloadUrl.Trim(), UriKind.Absolute, out var uri)) return false;
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return false;
+        string host = uri.Host.ToLowerInvariant();
+        return host == "github.com"
+            || host == "objects.githubusercontent.com"
+            || host == "release-assets.githubusercontent.com"
+            || host.EndsWith(".githubusercontent.com", StringComparison.Ordinal);
+    }
+
     public async Task DownloadUpdateAsync(string downloadUrl, string destinationPath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (!IsAllowedUpdateDownloadUrl(downloadUrl))
+            throw new InvalidOperationException($"Refusing to download update from untrusted URL: {downloadUrl}");
+
         using var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
+
+        if (response.RequestMessage?.RequestUri != null &&
+            !IsAllowedUpdateDownloadUrl(response.RequestMessage.RequestUri.ToString()))
+        {
+            throw new InvalidOperationException("Update download redirected to an untrusted host.");
+        }
 
         long? totalBytes = response.Content.Headers.ContentLength;
         using var stream = await response.Content.ReadAsStreamAsync(ct);

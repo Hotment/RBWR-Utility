@@ -572,6 +572,44 @@ public class ThemeTests : IDisposable
         }
     }
 
+    [Fact]
+    public void TestPrepareThemeXaml_BlocksEntityEncodedClrNamespaceAndFontTraversal()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "ThemeSecurityTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string entityBypass = """
+            <Styles xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:evil="&#99;lr-namespace:System.Diagnostics;assembly=System.Diagnostics.Process">
+            </Styles>
+            """;
+            Assert.Throws<InvalidOperationException>(() => ThemeService.PrepareThemeXaml(entityBypass, tempDir));
+
+            string entityUsingBypass = """
+            <Styles xmlns="https://github.com/avaloniaui"
+                    xmlns:evil="&#117;sing:System.Diagnostics">
+            </Styles>
+            """;
+            Assert.Throws<InvalidOperationException>(() => ThemeService.PrepareThemeXaml(entityUsingBypass, tempDir));
+
+            string fontTraversal = """
+            <Styles xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+              <Styles.Resources>
+                <FontFamily x:Key="AppFontFamily">fonts/../../../etc/passwd.ttf</FontFamily>
+              </Styles.Resources>
+            </Styles>
+            """;
+            Assert.Throws<InvalidOperationException>(() => ThemeService.PrepareThemeXaml(fontTraversal, tempDir));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
     private class MockThemeApiClient : IApiClient
     {
         public Task<List<ServerInfo>> GetLatestServersAsync(CancellationToken ct = default) => Task.FromResult(new List<ServerInfo>());

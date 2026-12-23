@@ -9,6 +9,7 @@ import sys
 import hashlib
 import threading
 import time
+from urllib.parse import quote
 import traceback
 from typing import Any, Callable, Optional
 
@@ -281,22 +282,26 @@ class RBWRClient:
         return None
 
     async def fetch_score_breakdown(self, server_id: str) -> dict[str, Any] | None:
-        target_jid = server_id
+        target_jid = (server_id or "").strip()
         try:
             server = await self.find_server(server_id, allow_exact_private=True)
             if server:
-                target_jid = str(server.get("jobId", server_id))
+                target_jid = str(server.get("jobId", server_id)).strip()
         except Exception:
             pass
+
+        if not target_jid or not re.fullmatch(r"[A-Za-z0-9-]+", target_jid):
+            return None
 
         if self.session is None or self.session.closed:
             self.start()
         if not self.session:
             return None
 
-        urls = [f"{DEFAULT_SERVER_BASE_URL}/api/servers/{target_jid}/score_breakdown"]
+        encoded_jid = quote(target_jid, safe="")
+        urls = [f"{DEFAULT_SERVER_BASE_URL}/api/servers/{encoded_jid}/score_breakdown"]
         if "127.0.0.1" not in DEFAULT_SERVER_BASE_URL and "localhost" not in DEFAULT_SERVER_BASE_URL:
-            urls.append(f"http://127.0.0.1:{LOCAL_SERVER_PORT}/api/servers/{target_jid}/score_breakdown")
+            urls.append(f"http://127.0.0.1:{LOCAL_SERVER_PORT}/api/servers/{encoded_jid}/score_breakdown")
 
         for u in urls:
             try:

@@ -15,6 +15,7 @@ import secrets
 from datetime import datetime, timezone
 from functools import wraps
 from typing import Any, Callable, Literal
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request, send_from_directory
 from pydantic import BaseModel, Field, ValidationError
@@ -50,11 +51,16 @@ class ApiError(Exception):
 def _same_origin() -> bool:
     origin = request.headers.get("Origin")
     referer = request.headers.get("Referer")
-    host_url = ctx.host_url()
+    host_parsed = urlparse(ctx.host_url())
+    expected = (host_parsed.scheme.lower(), host_parsed.netloc.lower())
+    if not expected[0] or not expected[1]:
+        return False
     if origin:
-        return origin.rstrip("/") == host_url
+        p = urlparse(origin.strip())
+        return (p.scheme.lower(), p.netloc.lower()) == expected
     if referer:
-        return referer.startswith(host_url)
+        p = urlparse(referer.strip())
+        return (p.scheme.lower(), p.netloc.lower()) == expected
     return False
 
 

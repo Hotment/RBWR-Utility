@@ -63,7 +63,7 @@ def _json_loads(b):
             return {}
     return {}
 
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlparse
 import secrets
 import requests
 import hashlib
@@ -326,12 +326,12 @@ class SilentBanWSGIMiddleware:
 
     @staticmethod
     def _extract_ip(environ) -> str:
-        xff = (environ.get("HTTP_X_FORWARDED_FOR") or "").strip()
-        if xff:
-            first = xff.split(",")[0].strip()
-            if first:
-                return first
-        return (environ.get("REMOTE_ADDR") or "unknown").strip()
+        return core.extract_client_ip(
+            environ.get("REMOTE_ADDR"),
+            cf_connecting_ip=environ.get("HTTP_CF_CONNECTING_IP"),
+            x_forwarded_for=environ.get("HTTP_X_FORWARDED_FOR"),
+            x_real_ip=environ.get("HTTP_X_REAL_IP"),
+        )
 
     @staticmethod
     def _close_raw_socket(environ) -> bool:
@@ -547,11 +547,14 @@ def is_session_authenticated() -> bool:
     return bool(session.get("admin_logged_in") or session.get("discord_user"))
 
 def get_client_ip() -> str:
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
-    return ip
+    if not has_request_context():
+        return "unknown"
+    return core.extract_client_ip(
+        request.remote_addr,
+        cf_connecting_ip=request.headers.get("CF-Connecting-IP"),
+        x_forwarded_for=request.headers.get("X-Forwarded-For"),
+        x_real_ip=request.headers.get("X-Real-IP"),
+    )
 
 def extract_turnstile_token(req_json=None) -> str:
     if isinstance(req_json, dict):
@@ -882,6 +885,9 @@ def broadcast_ticket_update(
 
 @sock.route('/ws/tickets')
 def tickets_ws(ws):
+    if not _is_valid_ws_origin(request):
+        ws.close(1008)
+        return
     discord_user = session.get("discord_user") or {}
     user_d_id = str(discord_user.get("id") or "")
     is_admin_user = bool(session.get("admin_logged_in"))
@@ -908,6 +914,9 @@ def tickets_ws(ws):
 
 @sock.route('/admin/ws')
 def admin_ws(ws):
+    if not _is_valid_ws_origin(request):
+        ws.close(1008)
+        return
     username = session.get("username") or ""
     if not session.get("admin_logged_in"):
         ws.close(1008)
@@ -954,11 +963,20 @@ if not _secret_key:
     except Exception:
         pass
 
+_session_cookie_secure_env = os.environ.get("SESSION_COOKIE_SECURE", "").strip().lower()
+_public_base_url_env = (os.environ.get("PUBLIC_BASE_URL") or "").strip().lower()
+_session_cookie_secure = (
+    _session_cookie_secure_env in ("1", "true", "yes")
+    if _session_cookie_secure_env
+    else _public_base_url_env.startswith("https://")
+)
+
 app.secret_key = _secret_key
 app.permanent_session_lifetime = timedelta(days=30)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax"
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=_session_cookie_secure,
 )
 
 CURRENT_SESSION_VERSION = 2
@@ -980,6 +998,11 @@ def add_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.is_secure or (
+        core._is_trusted_proxy_ip(request.remote_addr or "")
+        and (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https"
+    ):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     
     ip = request.remote_addr or "unknown"
     protocol = request.environ.get('SERVER_PROTOCOL', 'HTTP/1.1')
@@ -1119,12 +1142,7 @@ def get_current_audit_actor(username: str | None = None) -> dict:
     }
 
 def get_client_ip_address() -> str:
-    if not has_request_context():
-        return "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.remote_addr or "unknown"
+    return get_client_ip()
 
 def log_audit_event(
     action: str,
@@ -1330,11 +1348,42 @@ def get_authenticated_user():
     return None
 
 def get_host_url(req):
-    scheme = req.headers.get("X-Forwarded-Proto") or req.scheme
-    host = req.headers.get("X-Forwarded-Host") or req.headers.get("Host") or req.host
+    if core._is_trusted_proxy_ip(getattr(req, "remote_addr", "") or ""):
+        scheme = (req.headers.get("X-Forwarded-Proto") or req.scheme or "http").split(",")[0].strip()
+        host = (req.headers.get("X-Forwarded-Host") or req.headers.get("Host") or req.host or "").split(",")[0].strip()
+    else:
+        scheme = req.scheme or "http"
+        host = (req.headers.get("Host") or req.host or "").strip()
     if scheme and host:
         return f"{scheme}://{host}".rstrip('/')
     return req.host_url.rstrip('/')
+
+def _is_same_origin_request(req) -> bool:
+    host_parsed = urlparse(get_host_url(req))
+    expected = (host_parsed.scheme.lower(), host_parsed.netloc.lower())
+    if not expected[0] or not expected[1]:
+        return False
+    origin = req.headers.get("Origin")
+    if origin:
+        p = urlparse(origin.strip())
+        return (p.scheme.lower(), p.netloc.lower()) == expected
+    referer = req.headers.get("Referer")
+    if referer:
+        p = urlparse(referer.strip())
+        return (p.scheme.lower(), p.netloc.lower()) == expected
+    return False
+
+def _is_valid_ws_origin(req) -> bool:
+    origin = (req.headers.get("Origin") or "").strip()
+    if not origin:
+        return False
+    host_parsed = urlparse(get_host_url(req))
+    orig_parsed = urlparse(origin)
+    return (
+        bool(host_parsed.netloc)
+        and orig_parsed.scheme.lower() in ("http", "https")
+        and orig_parsed.netloc.lower() == host_parsed.netloc.lower()
+    )
 
 def admin_required(f):
     @wraps(f)
@@ -1353,7 +1402,7 @@ def admin_required(f):
                 )
             return redirect(f"/admin/login?next={quote(request.path)}")
             
-        if request.method in ["POST", "PUT", "DELETE"]:
+        if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
             is_basic_auth = False
             auth = request.authorization
             if auth and auth.username and auth.password:
@@ -1364,19 +1413,7 @@ def admin_required(f):
                     is_basic_auth = True
 
             if not is_basic_auth:
-                origin = request.headers.get("Origin")
-                referer = request.headers.get("Referer")
-                host_url = get_host_url(request)
-                
-                origin_ok = True
-                if origin:
-                    origin_ok = (origin.rstrip('/') == host_url)
-                elif referer:
-                    origin_ok = referer.startswith(host_url)
-                else:
-                    origin_ok = False
-                    
-                if not origin_ok:
+                if not _is_same_origin_request(request):
                     return jsonify({"detail": "CSRF verification failed - Same origin required"}), 403
                 
         return f(username, *args, **kwargs)
@@ -1805,10 +1842,7 @@ def handle_unhandled_exception(e):
     req_path = getattr(request, "path", "UNKNOWN")
     req_url = getattr(request, "url", "UNKNOWN")
 
-    client_ip = getattr(request, "remote_addr", "unknown") or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For") if hasattr(request, "headers") else None
-    if forwarded:
-        client_ip = forwarded.split(",")[0].strip()
+    client_ip = get_client_ip()
 
     user_info = "Anonymous"
     try:
@@ -1869,10 +1903,7 @@ def handle_unhandled_exception(e):
 
 @app.route("/contact", methods=["POST"])
 def submit_contact_message():
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
+    ip = get_client_ip()
 
     if is_ip_banned(ip):
         return jsonify({"detail": "Access restricted. Your IP is banned."}), 403
@@ -2561,10 +2592,7 @@ def resolve_ticket_media_url():
 
 @app.route("/tickets/<int:ticket_id>/upvote", methods=["POST"])
 def toggle_ticket_upvote_api(ticket_id):
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
+    ip = get_client_ip()
     if is_ip_banned(ip):
         return jsonify({"detail": "Your IP is banned from interacting with tickets."}), 403
 
@@ -2675,10 +2703,7 @@ def get_ticket_messages_api(ticket_id):
 
 @app.route("/tickets/<int:ticket_id>/messages", methods=["POST"])
 def add_ticket_message_api(ticket_id):
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
+    ip = get_client_ip()
 
     if is_ip_banned(ip):
         return jsonify({"detail": "Your IP is banned from participating in ticket discussions."}), 403
@@ -2988,10 +3013,7 @@ def submit_suggestion():
     return submit_ticket()
 
 def submit_ticket():
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
+    ip = get_client_ip()
 
     if is_ip_banned(ip):
         return jsonify({"detail": "Your IP is banned from submitting tickets."}), 403
@@ -3191,15 +3213,7 @@ def _reset_crash_rate_limit_state() -> None:
         _CRASH_IP_DEDUP.clear()
 
 def _get_crash_client_ip() -> str:
-    cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
-    if cf_ip:
-        return cf_ip
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
-    return request.remote_addr or "unknown"
+    return get_client_ip()
 
 def _record_crash_strike_and_maybe_ban(ip: str, now_ts: float) -> bool:
     if not ip or ip == "unknown":
@@ -5280,13 +5294,15 @@ def discord_callback():
         next_dest = session.pop("oauth_next", None) or "/tickets"
         return redirect(f"{next_dest}?error={quote(f'Internal OAuth error: {str(e)}')}")
 
-@app.route("/auth/discord/logout", methods=["GET"])
+@app.route("/auth/discord/logout", methods=["POST"])
 def discord_logout():
+    if not _is_same_origin_request(request):
+        return jsonify({"detail": "CSRF verification failed - Same origin required"}), 403
     if session.get("admin_logged_in"):
         uname = session.get("username") or "Administrator"
         log_audit_event("auth.logout", "auth", f"Administrator logged out: {uname}", target=uname, username=uname)
     session.clear()
-    next_url = request.args.get("next") or request.referrer or "/tickets"
+    next_url = request.form.get("next") or request.args.get("next") or "/tickets"
     if not next_url.startswith("/") or next_url.startswith("//") or next_url.startswith("/\\"):
         next_url = "/tickets"
     return redirect(next_url)
@@ -5378,10 +5394,7 @@ def admin_login():
     error = request.args.get("error")
     next_url = request.args.get("next") or request.form.get("next") or "/admin"
     
-    ip = request.remote_addr or "unknown"
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
+    ip = get_client_ip()
         
     if is_ip_banned(ip):
         return render_template("admin_login.html", error="Your IP is banned.", next_url=next_url), 403
@@ -5390,19 +5403,7 @@ def admin_login():
     discord_login_url = f"/auth/discord/login?next={quote(next_url)}"
     
     if request.method == "POST":
-        origin = request.headers.get("Origin")
-        referer = request.headers.get("Referer")
-        host_url = get_host_url(request)
-        
-        origin_ok = True
-        if origin:
-            origin_ok = (origin.rstrip('/') == host_url)
-        elif referer:
-            origin_ok = referer.startswith(host_url)
-        else:
-            origin_ok = False
-            
-        if not origin_ok:
+        if not _is_same_origin_request(request):
             return render_template("admin_login.html", error="CSRF verification failed - Same origin required.", next_url=next_url, discord_login_url=discord_login_url, discord_configured=bool(discord_client_id)), 403
             
         if is_login_rate_limited(ip):
@@ -5457,8 +5458,10 @@ def admin_login():
         discord_configured=bool(discord_client_id)
     )
 
-@app.route("/admin/logout", methods=["GET"])
+@app.route("/admin/logout", methods=["POST"])
 def admin_logout():
+    if not _is_same_origin_request(request):
+        return jsonify({"detail": "CSRF verification failed - Same origin required"}), 403
     uname = session.get("username") or "Administrator"
     log_audit_event("auth.logout", "auth", f"Administrator logged out: {uname}", target=uname, username=uname)
     session.clear()
@@ -6312,6 +6315,9 @@ def proxy_api_request(subpath: str = ""):
                 break
             time.sleep(0.1)
 
+    if subpath:
+        if "\\" in subpath or any(seg == ".." for seg in subpath.split("/")):
+            return jsonify({"success": False, "detail": "Invalid API path."}), 400
     target_path = f"/api/{subpath}" if subpath else "/api"
     qs = request.query_string.decode("utf-8", errors="replace") if request.query_string else ""
     upstream_url = f"http://127.0.0.1:{api_port}{target_path}"
@@ -6321,15 +6327,12 @@ def proxy_api_request(subpath: str = ""):
     fwd_headers = {}
     for k, v in request.headers.items():
         lk = k.lower()
-        if lk in _HOP_BY_HOP_HEADERS or lk in ("host", "accept-encoding"):
+        if lk in _HOP_BY_HOP_HEADERS or lk in ("host", "accept-encoding", "x-forwarded-for", "cf-connecting-ip", "x-real-ip"):
             continue
         fwd_headers[k] = v
 
     client_ip = get_client_ip()
-    existing_xff = request.headers.get("X-Forwarded-For", "").strip()
-    if existing_xff:
-        fwd_headers["X-Forwarded-For"] = existing_xff
-    elif client_ip:
+    if client_ip and client_ip != "unknown":
         fwd_headers["X-Forwarded-For"] = client_ip
     fwd_headers["X-Forwarded-Host"] = request.host
     fwd_headers["X-Forwarded-Proto"] = request.scheme

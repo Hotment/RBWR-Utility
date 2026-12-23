@@ -349,4 +349,18 @@ public class ApiAndServiceTests
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
         }
     }
+
+    [Fact]
+    public void TestApiClient_AndSelfUpdateHelper_SecurityValidation()
+    {
+        Assert.True(ApiClient.IsAllowedUpdateDownloadUrl("https://github.com/Hotment/RBWR-Utility/releases/download/v2.4.2/RBWR_APRM_Calculator_win-x64.exe"));
+        Assert.True(ApiClient.IsAllowedUpdateDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/123"));
+        Assert.False(ApiClient.IsAllowedUpdateDownloadUrl("http://github.com/Hotment/RBWR-Utility/releases/download/v2.4.2/file.exe"));
+        Assert.False(ApiClient.IsAllowedUpdateDownloadUrl("https://evil.example.com/file.exe"));
+        Assert.False(ApiClient.IsAllowedUpdateDownloadUrl("https://github.com.evil.example/file.exe"));
+
+        Assert.Equal("fallback.exe", SelfUpdateHelper.SanitizeUpdateFileName("bad&calc.exe", "fallback.exe"));
+        Assert.Equal("fallback.exe", SelfUpdateHelper.SanitizeUpdateFileName("bad\"quote.exe", "fallback.exe"));
+        Assert.Equal("clean.exe", SelfUpdateHelper.SanitizeUpdateFileName("../../clean.exe", "fallback.exe"));
+    }
 }
