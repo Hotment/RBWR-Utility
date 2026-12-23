@@ -80,8 +80,8 @@ public static class CrashHandler
 
     public static string WriteCrashReportFile(string formattedDetails)
     {
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string reportPath = Path.Combine(baseDir, "RBWR_Crash_Report.txt");
+        string dataDir = AppPaths.GetWritableDataDirectory();
+        string reportPath = Path.Combine(dataDir, "RBWR_Crash_Report.txt");
 
         try
         {

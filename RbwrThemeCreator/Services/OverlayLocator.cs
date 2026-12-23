@@ -24,7 +24,7 @@ public static class OverlayLocator
                 try
                 {
                     string? exe = p.MainModule?.FileName;
-                    if (!string.IsNullOrEmpty(exe))
+                    if (!string.IsNullOrEmpty(exe) && !exe.StartsWith("/tmp/.mount_", StringComparison.Ordinal))
                         return Path.Combine(Path.GetDirectoryName(exe)!, "themes");
                 }
                 catch

@@ -137,7 +137,7 @@ public class ThemeService : IThemeService
     public ThemeService(ILoggingService? logger = null, string? themesDirectory = null)
     {
         _logger = logger ?? LoggingService.Instance;
-        ThemesDirectory = themesDirectory ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "themes");
+        ThemesDirectory = themesDirectory ?? Path.Combine(AppPaths.GetWritableDataDirectory(), "themes");
         EnsureThemesDirectory();
     }
 

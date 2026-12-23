@@ -22,7 +22,7 @@ public class SettingsService : ISettingsService
     public SettingsService(ILoggingService? logger = null, string? customPath = null)
     {
         _logger = logger ?? LoggingService.Instance;
-        _filePath = customPath ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
+        _filePath = customPath ?? Path.Combine(AppPaths.GetWritableDataDirectory(), "settings.json");
     }
 
     public AppSettings LoadSettings()
@@ -51,6 +51,9 @@ public class SettingsService : ISettingsService
     {
         try
         {
+            string? dir = Path.GetDirectoryName(_filePath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
             string json = JsonSerializer.Serialize(settings, JsonOptions);
             File.WriteAllText(_filePath, json);
         }

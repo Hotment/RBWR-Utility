@@ -294,4 +294,31 @@ public class ApiAndServiceTests
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
         }
     }
+
+    [Fact]
+    public void TestAppPaths_UsesAppImageDirectoryWhenWritable_AndFallsBackFromMount()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "AppPathsTests_" + Guid.NewGuid().ToString("N"));
+        string fallbackRoot = Path.Combine(tempDir, "xdg_config");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string fakeAppImage = Path.Combine(tempDir, "RBWR_APRM_Calculator_linux-x64.AppImage");
+            string resolvedNextToAppImage = AppPaths.GetWritableDataDirectory(
+                baseDirectoryOverride: "/tmp/.mount_RBWR_ReadOnly/usr/bin",
+                appImageEnvOverride: fakeAppImage,
+                fallbackConfigRootOverride: fallbackRoot);
+            Assert.Equal(tempDir, resolvedNextToAppImage);
+
+            string resolvedFallback = AppPaths.GetWritableDataDirectory(
+                baseDirectoryOverride: "/tmp/.mount_RBWR_ReadOnly/usr/bin",
+                appImageEnvOverride: "",
+                fallbackConfigRootOverride: fallbackRoot);
+            Assert.Equal(Path.Combine(fallbackRoot, "RbwrOverlay"), resolvedFallback);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
 }

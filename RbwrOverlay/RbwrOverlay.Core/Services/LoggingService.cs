@@ -44,8 +44,8 @@ public class LoggingService : ILoggingService
         }
         else
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            _logPath = Path.Combine(baseDir, "RBWR_APRM_Calculator.log");
+            string dataDir = AppPaths.GetWritableDataDirectory();
+            _logPath = Path.Combine(dataDir, "RBWR_APRM_Calculator.log");
         }
         InitializeSanitization();
 
