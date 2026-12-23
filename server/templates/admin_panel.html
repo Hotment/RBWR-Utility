@@ -6830,6 +6830,7 @@
         let dataGlobalChartIsSymLog = false;
         let dataGlobalChartPoints = [];
         let dataGlobalRowByTs = {};
+        let dataGlobalSelectedSnap = null;
         let dataGlobalLastCheckedIdx = null;
         let dataServerSnapLastCheckedIdx = null;
 
@@ -7037,6 +7038,39 @@
                 }
             });
 
+            function buildSelectedPts(snap) {
+                if (!snap || !snap.timestamp) return [];
+                const epochMs = Number.isFinite(snap.epoch_ms) ? snap.epoch_ms : Date.parse(snap.timestamp);
+                if (!Number.isFinite(epochMs)) return [];
+                const y = snap.is_outlier
+                    ? (mapY(snap.total_mw) ?? mapY(snap.u1_mw) ?? mapY(snap.u2_mw) ?? badRailY)
+                    : (mapY(snap.u1_mw) ?? mapY(snap.u2_mw) ?? mapY(snap.total_mw) ?? 0);
+                return [{ x: epochMs, y, _snap: snap }];
+            }
+
+            const selectedPts = buildSelectedPts(dataGlobalSelectedSnap);
+
+            const selectedLinePlugin = {
+                id: 'dataGlobalSelectedLine',
+                afterDatasetsDraw: (chart) => {
+                    const selDs = chart.data.datasets?.[3];
+                    const pt = selDs?.data?.[0];
+                    if (!pt || !chart.scales?.x || !chart.chartArea) return;
+                    const xPx = chart.scales.x.getPixelForValue(pt.x);
+                    if (isNaN(xPx) || xPx < chart.chartArea.left || xPx > chart.chartArea.right) return;
+                    const ctx = chart.ctx;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(xPx, chart.chartArea.top);
+                    ctx.lineTo(xPx, chart.chartArea.bottom);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+                    ctx.setLineDash([4, 3]);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            };
+
             if (dataGlobalChartInstance) {
                 dataGlobalChartInstance.destroy();
                 dataGlobalChartInstance = null;
@@ -7044,6 +7078,7 @@
 
             dataGlobalChartInstance = new Chart(canvas, {
                 type: 'line',
+                plugins: [selectedLinePlugin],
                 data: {
                     datasets: [
                         {
@@ -7080,6 +7115,17 @@
                             pointHoverRadius: 7,
                             pointHitRadius: 12,
                         },
+                        {
+                            label: 'Selected Snapshot',
+                            type: 'scatter',
+                            data: selectedPts,
+                            borderColor: '#ffffff',
+                            backgroundColor: '#22d3ee',
+                            borderWidth: 2,
+                            pointRadius: 7,
+                            pointHoverRadius: 9,
+                            pointHitRadius: 12,
+                        },
                     ],
                 },
                 options: {
@@ -7093,7 +7139,7 @@
                         const ds = dataGlobalChartInstance.data.datasets[chosen.datasetIndex];
                         const pt = ds?.data?.[chosen.index];
                         if (pt && pt._snap) {
-                            openGlobalSnapshotInspector(pt._snap);
+                            openGlobalSnapshotInspector(pt._snap, false);
                         }
                     },
                     plugins: {
@@ -7161,10 +7207,48 @@
                     },
                 },
             });
+            dataGlobalChartInstance._buildSelectedPts = buildSelectedPts;
         }
 
-        function openGlobalSnapshotInspector(snap) {
+        async function focusSelectedSnapshotOnChart(snap, shouldZoom = true) {
+            if (!snap || !snap.timestamp) return;
+            const epochMs = Number.isFinite(snap.epoch_ms) ? snap.epoch_ms : Date.parse(snap.timestamp);
+            if (!Number.isFinite(epochMs)) return;
+
+            const hasPoints = dataGlobalChartPoints.length > 0;
+            const minLoaded = hasPoints ? dataGlobalChartPoints[0].epoch_ms : Infinity;
+            const maxLoaded = hasPoints ? dataGlobalChartPoints[dataGlobalChartPoints.length - 1].epoch_ms : -Infinity;
+            if ((!hasPoints || epochMs < minLoaded || epochMs > maxLoaded) && dataGlobalChartWindowHours !== 0) {
+                dataGlobalChartWindowHours = 0;
+                document.querySelectorAll('.data-g-win-btn').forEach(btn => {
+                    const active = Number(btn.dataset.win) === 0;
+                    btn.className = active
+                        ? 'data-g-win-btn px-2 py-1 rounded bg-cyan-600/25 text-cyan-300 font-bold transition'
+                        : 'data-g-win-btn px-2 py-1 rounded text-slate-400 hover:text-white transition';
+                });
+                await loadGlobalEditorChart();
+            }
+
+            if (!dataGlobalChartInstance) return;
+            if (typeof dataGlobalChartInstance._buildSelectedPts === 'function') {
+                dataGlobalChartInstance.data.datasets[3].data = dataGlobalChartInstance._buildSelectedPts(snap);
+            }
+            if (shouldZoom) {
+                const halfSpanMs = 30 * 60 * 1000; // ±30 minutes around selected snapshot
+                dataGlobalChartInstance.options.scales.x.min = epochMs - halfSpanMs;
+                dataGlobalChartInstance.options.scales.x.max = epochMs + halfSpanMs;
+            }
+            dataGlobalChartInstance.update('none');
+            if (shouldZoom) {
+                const canvasEl = document.getElementById('data-global-chart');
+                if (canvasEl) canvasEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function openGlobalSnapshotInspector(snap, focusOnChart = true) {
             if (!snap) return;
+            dataGlobalSelectedSnap = snap;
+            focusSelectedSnapshotOnChart(snap, focusOnChart);
             document.getElementById('data-g-insp-empty').classList.add('hidden');
             document.getElementById('data-g-insp-form').classList.remove('hidden');
             document.getElementById('data-g-insp-ts').value = snap.timestamp || '';
