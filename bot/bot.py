@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import sys
+import hashlib
 import threading
 import time
 import traceback
@@ -803,12 +804,193 @@ def report_error_to_discord(
         log.error(f"[Discord Alert] Unexpected error in report_error_to_discord: {ex}", exc_info=True)
         return False
 
+_crash_discord_lock = threading.Lock()
+_crash_bundle_messages: dict[str, str] = {}
+_crash_new_ping_timestamps: list[float] = []
+CRASH_DISCORD_GLOBAL_WINDOW_SEC = 300   # 5 minutes
+CRASH_DISCORD_GLOBAL_LIMIT = 3          # max 3 new Discord crash pings per 5 minutes
+
+
+def _reset_crash_discord_state() -> None:
+    with _crash_discord_lock:
+        _crash_bundle_messages.clear()
+        _crash_new_ping_timestamps.clear()
+
+
+def _allow_new_crash_discord_ping(now_ts: float | None = None) -> bool:
+    ts = time.time() if now_ts is None else now_ts
+    with _crash_discord_lock:
+        recent = [t for t in _crash_new_ping_timestamps if ts - t < CRASH_DISCORD_GLOBAL_WINDOW_SEC]
+        _crash_new_ping_timestamps[:] = recent
+        if len(recent) >= CRASH_DISCORD_GLOBAL_LIMIT:
+            return False
+        _crash_new_ping_timestamps.append(ts)
+        return True
+
+
+async def _send_crash_alert_coro(
+    channel_id: int,
+    content: str,
+    embed_dict: dict[str, Any],
+    file_bytes: bytes | None = None,
+    admin_url: str = "",
+) -> str | None:
+    global disnake_bot
+    if not disnake_bot:
+        return None
+    try:
+        channel = disnake_bot.get_channel(channel_id)
+        if not channel:
+            channel = await disnake_bot.fetch_channel(channel_id)
+        if not channel or not hasattr(channel, "send") or not isinstance(channel, disnake.abc.Messageable):
+            log.warning(f"[Discord Alert] Channel {channel_id} not found or cannot send messages.")
+            return None
+
+        view = _build_crash_action_view(admin_url)
+        embed = disnake.Embed.from_dict(embed_dict)  # pyright: ignore[reportArgumentType]
+        send_kwargs: dict[str, Any] = {"content": content, "embed": embed, "view": view}
+        if file_bytes:
+            send_kwargs["file"] = disnake.File(io.BytesIO(file_bytes), filename="traceback.txt")
+
+        sent_msg = await channel.send(**send_kwargs)
+        log.info(f"[Discord Alert] Sent crash alert message {sent_msg.id} to channel {channel_id} via Disnake bot")
+        return str(sent_msg.id)
+    except Exception as ex:
+        log.warning(f"[Discord Alert] Disnake crash channel send failed: {ex}")
+        return None
+
+
+async def _edit_crash_alert_coro(
+    channel_id: int,
+    message_id: str,
+    content: str,
+    embed_dict: dict[str, Any],
+    admin_url: str = "",
+) -> tuple[bool, bool]:
+    global disnake_bot
+    if not disnake_bot:
+        return False, False
+    try:
+        channel = disnake_bot.get_channel(channel_id)
+        if not channel:
+            channel = await disnake_bot.fetch_channel(channel_id)
+        if not channel or not hasattr(channel, "get_partial_message"):
+            return False, False
+
+        partial = channel.get_partial_message(int(message_id))  # pyright: ignore[reportAttributeAccessIssue]
+        embed = disnake.Embed.from_dict(embed_dict)  # pyright: ignore[reportArgumentType]
+        view = _build_crash_action_view(admin_url)
+        await partial.edit(
+            content=content,
+            embed=embed,
+            view=view,
+            allowed_mentions=disnake.AllowedMentions.none(),
+        )
+        log.info(f"[Discord Alert] Updated bundled crash alert message {message_id} in channel {channel_id}")
+        return True, False
+    except disnake.NotFound:
+        log.info(f"[Discord Alert] Previous crash alert message {message_id} no longer exists; will post fresh alert.")
+        return False, True
+    except Exception as ex:
+        log.warning(f"[Discord Alert] Disnake crash message edit failed for {message_id}: {ex}")
+        return False, False
+
+
+def _send_crash_alert_http(
+    content: str,
+    embed_dict: dict[str, Any],
+    file_bytes: bytes | None = None,
+    channel_id: int = CRASH_ALERT_CHANNEL_ID,
+    token: str | None = None,
+    components: list[dict[str, Any]] | None = None,
+) -> str | None:
+    bot_token = token or TOKEN or os.getenv("DISCORD_BOT_TOKEN", "").strip()
+    if not bot_token:
+        log.warning("[Discord Alert] DISCORD_BOT_TOKEN not configured; cannot dispatch crash alert via REST API.")
+        return None
+
+    url = f"https://discord.com/api/v10/channels/{channel_id}/messages"
+    headers = {"Authorization": f"Bot {bot_token}"}
+    payload_data: dict[str, Any] = {
+        "content": content,
+        "embeds": [embed_dict],
+    }
+    if components is not None:
+        payload_data["components"] = components
+
+    try:
+        if file_bytes:
+            data = {"payload_json": json.dumps(payload_data)}
+            files = {"files[0]": ("traceback.txt", file_bytes, "text/plain")}
+            resp = requests.post(url, headers=headers, data=data, files=files, timeout=8)
+        else:
+            headers["Content-Type"] = "application/json"
+            resp = requests.post(url, headers=headers, json=payload_data, timeout=8)
+
+        if resp.status_code in (200, 201):
+            msg_id = None
+            try:
+                msg_id = resp.json().get("id")
+            except Exception:
+                msg_id = None
+            log.info(f"[Discord Alert] Crash alert dispatched via HTTP REST API to channel {channel_id} (id={msg_id})")
+            return str(msg_id) if msg_id else ""
+        log.warning(f"[Discord Alert] Discord REST API error {resp.status_code}: {resp.text}")
+        return None
+    except Exception as ex:
+        log.warning(f"[Discord Alert] HTTP REST crash send failed: {ex}")
+        return None
+
+
+def _edit_crash_alert_http(
+    channel_id: int,
+    message_id: str,
+    content: str,
+    embed_dict: dict[str, Any],
+    token: str | None = None,
+    components: list[dict[str, Any]] | None = None,
+) -> tuple[bool, bool]:
+    bot_token = token or TOKEN or os.getenv("DISCORD_BOT_TOKEN", "").strip()
+    if not bot_token:
+        return False, False
+
+    url = f"https://discord.com/api/v10/channels/{channel_id}/messages/{message_id}"
+    headers = {
+        "Authorization": f"Bot {bot_token}",
+        "Content-Type": "application/json",
+    }
+    payload_data: dict[str, Any] = {
+        "content": content,
+        "embeds": [embed_dict],
+        "allowed_mentions": {"parse": []},
+    }
+    if components is not None:
+        payload_data["components"] = components
+
+    try:
+        resp = requests.patch(url, headers=headers, json=payload_data, timeout=8)
+        if resp.status_code in (200, 201):
+            log.info(f"[Discord Alert] Updated bundled crash alert message {message_id} via HTTP REST API")
+            return True, False
+        if resp.status_code == 404:
+            log.info(f"[Discord Alert] Previous crash alert message {message_id} returned 404; will post fresh alert.")
+            return False, True
+        log.warning(f"[Discord Alert] Discord REST PATCH error {resp.status_code}: {resp.text}")
+        return False, False
+    except Exception as ex:
+        log.warning(f"[Discord Alert] HTTP REST crash edit failed: {ex}")
+        return False, False
+
+
 def report_crash_to_discord(
     crash: dict[str, Any],
     occurrence_count: int = 1,
     channel_id: int = CRASH_ALERT_CHANNEL_ID,
     ping_user_id: str = ERROR_ALERT_PING_USER_ID,
     token: str | None = None,
+    bundle_key: str | None = None,
+    existing_message_id: str | None = None,
+    on_message_id: Callable[[str], None] | None = None,
 ) -> bool:
     try:
         crash_id = crash.get("id", "Unknown")
@@ -817,9 +999,11 @@ def report_crash_to_discord(
         raw_tb = (crash.get("traceback") or "").strip()
         first_line = raw_tb.splitlines()[0] if raw_tb else "Fatal Application Crash"
 
-        if _should_suppress_error("DesktopCrash", f"v{version}", first_line, cooldown_seconds=8.0):
-            log.info(f"[Discord Alert] Suppressed duplicate crash notification for v{version} within cooldown.")
-            return False
+        effective_bundle_key = (
+            bundle_key
+            or crash.get("bundle_key")
+            or hashlib.sha256(f"{version}|{first_line}".encode("utf-8")).hexdigest()[:24]
+        )
 
         admin_url = f"{DEFAULT_SERVER_BASE_URL}/admin/crashes"
         content = f"<@{ping_user_id}> Crash Report: Fatal Desktop Overlay Crash (v{version})"
@@ -830,10 +1014,13 @@ def report_crash_to_discord(
             timestamp=datetime.now(timezone.utc),
         )
 
-        embed.add_field(name="Crash ID", value=f"#{crash_id}", inline=True)
+        crash_id_label = f"#{crash_id} (latest)" if occurrence_count > 1 else f"#{crash_id}"
+        occ_label = f"{occurrence_count} (bundled)" if occurrence_count > 1 else str(occurrence_count)
+
+        embed.add_field(name="Crash ID", value=crash_id_label, inline=True)
         embed.add_field(name="App Version", value=f"v{version}", inline=True)
         embed.add_field(name="Operating System", value=str(os_info)[:256], inline=True)
-        embed.add_field(name="Occurrences", value=str(occurrence_count), inline=True)
+        embed.add_field(name="Reports", value=occ_label, inline=True)
         embed.add_field(name="Admin Panel", value=f"[Open Crashes Dashboard]({admin_url})", inline=False)
 
         file_bytes: bytes | None = None
@@ -872,26 +1059,86 @@ def report_crash_to_discord(
             }
         ]
 
+        with _crash_discord_lock:
+            target_msg_id = str(existing_message_id) if existing_message_id else _crash_bundle_messages.get(effective_bundle_key)
+
         global disnake_bot, disnake_bot_loop
-        if disnake_bot and disnake_bot.is_ready() and disnake_bot_loop and disnake_bot_loop.is_running():
+        bot_ready = bool(disnake_bot and disnake_bot.is_ready() and disnake_bot_loop and disnake_bot_loop.is_running())
+
+        if target_msg_id:
+            edited_ok = False
+            not_found = False
+            if bot_ready and disnake_bot_loop is not None:
+                try:
+                    fut = asyncio.run_coroutine_threadsafe(
+                        _edit_crash_alert_coro(channel_id, target_msg_id, content, embed_dict, admin_url=admin_url),
+                        disnake_bot_loop,
+                    )
+                    edited_ok, not_found = fut.result(timeout=6)
+                except Exception as bot_edit_err:
+                    log.warning(f"[Discord Alert] Disnake loop edit failed for crash alert: {bot_edit_err}. Falling back to REST API.")
+
+            if not edited_ok and not not_found:
+                edited_ok, not_found = _edit_crash_alert_http(
+                    channel_id=channel_id,
+                    message_id=target_msg_id,
+                    content=content,
+                    embed_dict=embed_dict,
+                    token=token,
+                    components=crash_components,
+                )
+
+            if edited_ok:
+                with _crash_discord_lock:
+                    _crash_bundle_messages[effective_bundle_key] = target_msg_id
+                return True
+
+            if not_found:
+                with _crash_discord_lock:
+                    _crash_bundle_messages.pop(effective_bundle_key, None)
+            else:
+                return False
+
+        if not _allow_new_crash_discord_ping():
+            log.warning(
+                f"[Discord Alert] Global crash ping throttle reached ({CRASH_DISCORD_GLOBAL_LIMIT} per "
+                f"{CRASH_DISCORD_GLOBAL_WINDOW_SEC}s). Skipping new Discord ping for crash #{crash_id} (v{version})."
+            )
+            return False
+
+        sent_msg_id: str | None = None
+        if bot_ready and disnake_bot_loop is not None:
             try:
                 fut = asyncio.run_coroutine_threadsafe(
-                    _send_alert_coro(channel_id, content, embed_dict, file_bytes, action_type="crash", admin_url=admin_url),
+                    _send_crash_alert_coro(channel_id, content, embed_dict, file_bytes, admin_url=admin_url),
                     disnake_bot_loop,
                 )
-                if fut.result(timeout=6):
-                    return True
+                sent_msg_id = fut.result(timeout=6)
             except Exception as bot_send_err:
                 log.warning(f"[Discord Alert] Disnake loop send failed for crash alert: {bot_send_err}. Falling back to REST API.")
 
-        return _send_error_alert_http(
-            content=content,
-            embed_dict=embed_dict,
-            file_bytes=file_bytes,
-            channel_id=channel_id,
-            token=token,
-            components=crash_components,
-        )
+        if sent_msg_id is None:
+            sent_msg_id = _send_crash_alert_http(
+                content=content,
+                embed_dict=embed_dict,
+                file_bytes=file_bytes,
+                channel_id=channel_id,
+                token=token,
+                components=crash_components,
+            )
+
+        if sent_msg_id is None:
+            return False
+
+        if sent_msg_id:
+            with _crash_discord_lock:
+                _crash_bundle_messages[effective_bundle_key] = sent_msg_id
+            if on_message_id:
+                try:
+                    on_message_id(sent_msg_id)
+                except Exception as cb_err:
+                    log.warning(f"[Discord Alert] Failed to persist crash message ID {sent_msg_id}: {cb_err}")
+        return True
     except Exception as ex:
         log.error(f"[Discord Alert] Unexpected error in report_crash_to_discord: {ex}", exc_info=True)
         return False
@@ -1149,7 +1396,7 @@ class TicketDmReplyModal(disnake.ui.Modal):
             components=components,
         )
 
-    async def callback(self, inter: disnake.ModalInteraction):
+    async def callback(self, inter: disnake.ModalInteraction, /) -> None:
         await handle_ticket_dm_reply_modal(inter, self.ticket_id)
 
 
@@ -1671,7 +1918,7 @@ class TicketNoteModal(disnake.ui.Modal):
             components=components,
         )
 
-    async def callback(self, inter: disnake.ModalInteraction):
+    async def callback(self, inter: disnake.ModalInteraction, /) -> None:
         await handle_ticket_note_submission(inter, self.ticket_id)
 
     async def on_error(self, error: Exception, interaction: disnake.ModalInteraction) -> None:
@@ -1899,7 +2146,7 @@ class EmbedBuilderModal(disnake.ui.Modal):
             components=components,
         )
 
-    async def callback(self, inter: disnake.ModalInteraction):
+    async def callback(self, inter: disnake.ModalInteraction, /) -> None:
         await handle_embed_modal_submission(inter, self.target_channel_id)
 
     async def on_error(self, error: Exception, interaction: disnake.ModalInteraction) -> None:

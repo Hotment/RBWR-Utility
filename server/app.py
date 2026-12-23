@@ -1493,18 +1493,27 @@ def get_public_tickets():
             pass
     return core.get_public_tickets(is_admin=is_admin, current_discord_id=current_discord_id)
 
+_crashes_lock = threading.RLock()
+
 def load_crashes():
-    if not os.path.exists(CRASHES_FILE):
-        return {"crashes": []}
-    with open(CRASHES_FILE, "r", encoding="utf-8") as f:
-        try:
-            return json.load(f)
-        except Exception:
-            return {"crashes": []}
+    with _crashes_lock:
+        if not os.path.exists(CRASHES_FILE):
+            return {"crashes": [], "discord_bundles": {}}
+        with open(CRASHES_FILE, "r", encoding="utf-8") as f:
+            try:
+                data = json.load(f)
+                if not isinstance(data, dict):
+                    return {"crashes": [], "discord_bundles": {}}
+                data.setdefault("crashes", [])
+                data.setdefault("discord_bundles", {})
+                return data
+            except Exception:
+                return {"crashes": [], "discord_bundles": {}}
 
 def save_crashes(data):
-    with open(CRASHES_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4)
+    with _crashes_lock:
+        with open(CRASHES_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
 
 def load_banned_ips():
     return core.load_banned_ips_data()
@@ -3138,62 +3147,241 @@ def normalize_traceback_signature(tb: str) -> str:
     if not tb:
         return ""
 
-    s = re.sub(r'(?i)=== CRASH OCCURRED:[^\n\r]*===', '', tb)
+    s = re.sub(r'(?i)=== (?:CRASH OCCURRED|RBWR THEME CREATOR CRASH):[^\n\r]*===', '', tb)
     s = re.sub(r'\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?\b', '', s)
     s = re.sub(r'(?i)\bExecutable:[^\n\r]*', '', s)
     s = re.sub(r'(?i)\bBase Directory:[^\n\r]*', '', s)
     return s.strip()
 
-@app.route("/crashes", methods=["POST"])
-def submit_crash():
-    ip = request.remote_addr or "unknown"
+def compute_crash_bundle_key(norm_sig: str) -> str:
+    return hashlib.sha256(norm_sig.encode("utf-8")).hexdigest()[:24]
+
+_CRASH_RATE_LOCK = threading.Lock()
+_CRASH_IP_TIMESTAMPS: dict[str, list[float]] = {}
+_CRASH_GLOBAL_TIMESTAMPS: list[float] = []
+_CRASH_IP_STRIKES: dict[str, list[float]] = {}
+_CRASH_IP_DEDUP: dict[tuple[str, str], tuple[float, int]] = {}
+
+CRASH_IP_WINDOW_SHORT_SEC = 600       # 10 minutes
+CRASH_IP_LIMIT_SHORT = 3              # max 3 per 10 min per IP
+CRASH_IP_WINDOW_LONG_SEC = 3600       # 1 hour
+CRASH_IP_LIMIT_LONG = 10              # max 10 per hour per IP
+CRASH_GLOBAL_WINDOW_SEC = 3600        # 1 hour
+CRASH_GLOBAL_LIMIT = 25               # max 25 per hour globally
+CRASH_STRIKE_WINDOW_SEC = 300         # 5 minutes
+CRASH_STRIKE_BAN_THRESHOLD = 5        # 5 rate-limited hits in 5 min -> auto-ban
+CRASH_AUTO_BAN_DURATION_SEC = 86400   # 24 hours
+CRASH_DEDUP_WINDOW_SEC = 900          # 15 minutes per (IP, bundle_key)
+CRASH_MIN_TRACEBACK_LEN = 40
+
+_CRASH_VERSION_RE = re.compile(
+    r"^(?:ThemeCreator\s+v?)?v?\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9._-]+)?$",
+    re.IGNORECASE,
+)
+_CRASH_STRUCTURE_RE = re.compile(
+    r"(?:=== (?:CRASH OCCURRED|RBWR THEME CREATOR CRASH|EXCEPTION INFORMATION)|Exception\b|Error:|Traceback\b|Stack\s*Trace|\n\s+at\s+\S)",
+    re.IGNORECASE,
+)
+
+def _reset_crash_rate_limit_state() -> None:
+    with _CRASH_RATE_LOCK:
+        _CRASH_IP_TIMESTAMPS.clear()
+        _CRASH_GLOBAL_TIMESTAMPS.clear()
+        _CRASH_IP_STRIKES.clear()
+        _CRASH_IP_DEDUP.clear()
+
+def _get_crash_client_ip() -> str:
+    cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
+    if cf_ip:
+        return cf_ip
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
-        ip = forwarded.split(",")[0].strip()
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return request.remote_addr or "unknown"
+
+def _record_crash_strike_and_maybe_ban(ip: str, now_ts: float) -> bool:
+    if not ip or ip == "unknown":
+        return False
+    should_ban = False
+    with _CRASH_RATE_LOCK:
+        strikes = [t for t in _CRASH_IP_STRIKES.get(ip, []) if now_ts - t < CRASH_STRIKE_WINDOW_SEC]
+        strikes.append(now_ts)
+        _CRASH_IP_STRIKES[ip] = strikes
+        if len(strikes) >= CRASH_STRIKE_BAN_THRESHOLD:
+            should_ban = True
+            _CRASH_IP_STRIKES.pop(ip, None)
+
+    if should_ban:
+        try:
+            canonical_key, _ = core.add_ip_ban(
+                ip,
+                CRASH_AUTO_BAN_DURATION_SEC,
+                reason="Automated 24h ban: crash report endpoint spam",
+                banned_by="system",
+                scope="site",
+            )
+            log_audit_event(
+                "crashes.auto_ban",
+                "security",
+                f"Auto-banned {canonical_key} for 24h after repeated /crashes rate-limit violations",
+                target=canonical_key,
+                details={"ip": ip, "duration_seconds": CRASH_AUTO_BAN_DURATION_SEC},
+                username="system",
+            )
+            logger.warning(f"[Crash Guard] Auto-banned {canonical_key} for 24h due to /crashes spam.")
+        except Exception as ex:
+            logger.warning(f"[Crash Guard] Failed to auto-ban {ip}: {ex}")
+        return True
+    return False
+
+def _check_crash_rate_limits(ip: str, now_ts: float) -> tuple[bool, str | None, bool]:
+    """
+    Validate per-IP and global /crashes rate limits.
+    Returns (allowed, error_detail, is_per_ip_violation).
+    """
+    with _CRASH_RATE_LOCK:
+        global_ts = [t for t in _CRASH_GLOBAL_TIMESTAMPS if now_ts - t < CRASH_GLOBAL_WINDOW_SEC]
+        _CRASH_GLOBAL_TIMESTAMPS[:] = global_ts
+
+        ip_ts = [t for t in _CRASH_IP_TIMESTAMPS.get(ip, []) if now_ts - t < CRASH_IP_WINDOW_LONG_SEC]
+        if ip_ts:
+            _CRASH_IP_TIMESTAMPS[ip] = ip_ts
+        else:
+            _CRASH_IP_TIMESTAMPS.pop(ip, None)
+
+        recent_short = sum(1 for t in ip_ts if now_ts - t < CRASH_IP_WINDOW_SHORT_SEC)
+        if recent_short >= CRASH_IP_LIMIT_SHORT:
+            return False, "Rate limit exceeded. Too many crash reports submitted recently.", True
+
+        if len(ip_ts) >= CRASH_IP_LIMIT_LONG:
+            return False, "Hourly crash report limit exceeded. Please try again later.", True
+
+        if len(global_ts) >= CRASH_GLOBAL_LIMIT:
+            return False, "Crash report service is temporarily busy. Please try again later.", False
+
+        ip_ts.append(now_ts)
+        _CRASH_IP_TIMESTAMPS[ip] = ip_ts
+        _CRASH_GLOBAL_TIMESTAMPS.append(now_ts)
+        return True, None, False
+
+def _persist_crash_bundle_message_id(bundle_key: str, message_id: str) -> None:
+    if not bundle_key or not message_id:
+        return
+    try:
+        with _crashes_lock:
+            data = load_crashes()
+            bundles = data.setdefault("discord_bundles", {})
+            if bundles.get(bundle_key) != str(message_id):
+                bundles[bundle_key] = str(message_id)
+                save_crashes(data)
+    except Exception as ex:
+        logger.warning(f"Failed to persist Discord crash bundle message ID: {ex}")
+
+@app.route("/crashes", methods=["POST"])
+def submit_crash():
+    ip = _get_crash_client_ip()
 
     if is_ip_banned(ip):
         return jsonify({"detail": "Your IP is banned."}), 403
-    
+
     try:
-        req_json = request.get_json() or {}
+        req_json = request.get_json(silent=True)
         if not isinstance(req_json, dict):
             return jsonify({"detail": "Invalid request body."}), 400
         payload = CrashPayload(**req_json)
     except ValidationError as e:
         return jsonify({"detail": e.errors()}), 400
-    
-    data = load_crashes()
-    crashes = data.setdefault("crashes", [])
-    
-    new_id = 1
-    if crashes:
-        new_id = max(c.get("id", 0) for c in crashes) + 1
-        
-    sanitized_traceback = sanitize_crash_text(payload.traceback.strip())
-    sanitized_log = sanitize_crash_text(payload.log_data.strip())
 
-    new_crash = {
-        "id": new_id,
-        "version": payload.version.strip(),
-        "traceback": sanitized_traceback,
-        "log_data": sanitized_log,
-        "os_info": payload.os_info.strip(),
-        "status": "OPEN",
-        "ip": ip,
-        "timestamp": datetime.now(timezone.utc).isoformat()
-    }
-    crashes.append(new_crash)
-    save_crashes(data)
-    broadcast_update("dashboard")
+    clean_version = payload.version.strip()
+    clean_traceback = payload.traceback.strip()
+    clean_log = payload.log_data.strip()
+    clean_os = payload.os_info.strip() or "Unknown OS"
 
+    if not _CRASH_VERSION_RE.match(clean_version):
+        return jsonify({"detail": "Invalid application version format."}), 400
+
+    if len(clean_traceback) < CRASH_MIN_TRACEBACK_LEN or not _CRASH_STRUCTURE_RE.search(clean_traceback):
+        return jsonify({"detail": "Invalid crash traceback payload."}), 400
+
+    now_ts = time.time()
+    sanitized_traceback = sanitize_crash_text(clean_traceback)
+    sanitized_log = sanitize_crash_text(clean_log)
     norm_sig = normalize_traceback_signature(sanitized_traceback)
-    occurrence_count = sum(1 for c in crashes if normalize_traceback_signature(c.get("traceback", "")) == norm_sig)
+    bundle_key = compute_crash_bundle_key(norm_sig)
+
+    dedup_key = (ip, bundle_key)
+    with _CRASH_RATE_LOCK:
+        if len(_CRASH_IP_DEDUP) > 512:
+            expired = [k for k, (ts, _) in _CRASH_IP_DEDUP.items() if now_ts - ts >= CRASH_DEDUP_WINDOW_SEC]
+            for k in expired:
+                _CRASH_IP_DEDUP.pop(k, None)
+        existing_dedup = _CRASH_IP_DEDUP.get(dedup_key)
+        if existing_dedup and (now_ts - existing_dedup[0] < CRASH_DEDUP_WINDOW_SEC):
+            existing_id = existing_dedup[1]
+            data = load_crashes()
+            crashes = data.get("crashes", [])
+            occurrence_count = sum(
+                1 for c in crashes if normalize_traceback_signature(c.get("traceback", "")) == norm_sig
+            )
+            return jsonify({
+                "message": "Duplicate crash report already recorded.",
+                "id": existing_id,
+                "occurrences": max(1, occurrence_count),
+                "deduplicated": True,
+            })
+
+    allowed, rate_err, is_ip_violation = _check_crash_rate_limits(ip, now_ts)
+    if not allowed:
+        if is_ip_violation and _record_crash_strike_and_maybe_ban(ip, now_ts):
+            return jsonify({"detail": "Your IP has been temporarily banned due to excessive requests."}), 403
+        return jsonify({"detail": rate_err}), 429
+
+    with _crashes_lock:
+        data = load_crashes()
+        crashes = data.setdefault("crashes", [])
+        bundles = data.setdefault("discord_bundles", {})
+
+        new_id = 1
+        if crashes:
+            new_id = max(c.get("id", 0) for c in crashes) + 1
+
+        new_crash = {
+            "id": new_id,
+            "version": clean_version,
+            "traceback": sanitized_traceback,
+            "log_data": sanitized_log,
+            "os_info": clean_os,
+            "status": "OPEN",
+            "ip": ip,
+            "bundle_key": bundle_key,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        crashes.append(new_crash)
+        save_crashes(data)
+
+        occurrence_count = sum(
+            1 for c in crashes if normalize_traceback_signature(c.get("traceback", "")) == norm_sig
+        )
+        existing_message_id = bundles.get(bundle_key)
+
+    with _CRASH_RATE_LOCK:
+        _CRASH_IP_DEDUP[dedup_key] = (now_ts, new_id)
+
+    broadcast_update("dashboard")
 
     try:
         threading.Thread(
             target=report_crash_to_discord,
-            args=(dict(new_crash), occurrence_count),
-            daemon=True
+            kwargs={
+                "crash": dict(new_crash),
+                "occurrence_count": occurrence_count,
+                "bundle_key": bundle_key,
+                "existing_message_id": existing_message_id,
+                "on_message_id": lambda msg_id, bk=bundle_key: _persist_crash_bundle_message_id(bk, msg_id),
+            },
+            daemon=True,
         ).start()
     except Exception as ex:
         logger.warning(f"Failed to dispatch Discord crash notification: {ex}")
@@ -3268,14 +3456,25 @@ def delete_crash(username):
     if not target_ids:
         return jsonify({"detail": "No crash report IDs provided."}), 400
 
-    data = load_crashes()
-    crashes = data.get("crashes", [])
-    initial_len = len(crashes)
-    data["crashes"] = [c for c in crashes if c.get("id") not in target_ids]
-    deleted_count = initial_len - len(data["crashes"])
+    with _crashes_lock:
+        data = load_crashes()
+        crashes = data.get("crashes", [])
+        initial_len = len(crashes)
+        remaining = [c for c in crashes if c.get("id") not in target_ids]
+        data["crashes"] = remaining
+        deleted_count = initial_len - len(remaining)
+
+        if deleted_count > 0:
+            active_bundles = {
+                c.get("bundle_key") or compute_crash_bundle_key(normalize_traceback_signature(c.get("traceback", "")))
+                for c in remaining
+            }
+            bundles = data.get("discord_bundles")
+            if isinstance(bundles, dict):
+                data["discord_bundles"] = {k: v for k, v in bundles.items() if k in active_bundles}
+            save_crashes(data)
 
     if deleted_count > 0:
-        save_crashes(data)
         broadcast_update("dashboard")
         log_audit_event("crashes.delete", "crashes", f"Deleted {deleted_count} crash report(s)", target=f"{deleted_count} Crash Reports", details={"ids": sorted(list(target_ids))}, username=username)
         return jsonify({"message": f"{deleted_count} crash report(s) deleted successfully.", "count": deleted_count})

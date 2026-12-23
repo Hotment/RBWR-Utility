@@ -170,11 +170,14 @@
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-zinc-200 mb-1">REST API Rate Limiting</h3>
+                        <h3 class="font-semibold text-zinc-200 mb-1">REST API &amp; Crash Endpoint Rate Limiting</h3>
                         <p class="text-zinc-400">
-                            The public REST API (<code class="text-blue-300 font-mono">/api/*</code>) temporarily tracks
-                            request timestamps per client IP address in memory to enforce burst and per-minute rate
-                            limits. These in-memory counters expire automatically and are not used for profiling.
+                            The public REST API (<code class="text-blue-300 font-mono">/api/*</code>) and desktop crash
+                            reporting endpoint (<code class="text-blue-300 font-mono">/crashes</code>) temporarily track
+                            request timestamps per client IP address in memory to enforce burst, deduplication, and
+                            hourly rate limits. These in-memory counters expire automatically and are not used for
+                            profiling; repeated automated abuse of the crash reporting endpoint may trigger a temporary
+                            IP ban.
                         </p>
                     </div>
 
