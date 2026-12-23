@@ -3198,7 +3198,12 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
         "incident_markers": incident_markers,
     }
 
-def build_global_chart_payload(snapshots: dict, max_history_seconds: Optional[int] = 7 * 24 * 3600) -> dict:
+def build_global_chart_payload(
+    snapshots: dict,
+    max_history_seconds: Optional[int] = 7 * 24 * 3600,
+    max_mw: float = 200_000.0,
+    min_mw: float = -1_000.0,
+) -> dict:
     if not snapshots:
         return {"snapshots": [], "charts": []}
 
@@ -3211,12 +3216,17 @@ def build_global_chart_payload(snapshots: dict, max_history_seconds: Optional[in
         if max_history_seconds is not None and sec_ago > max_history_seconds:
             continue
         data_entry = snapshots.get(timestamp) or {}
-        v1 = data_entry.get("unit1", {}).get("megawatts")
-        v2 = data_entry.get("unit2", {}).get("megawatts")
-        if v1 is not None and isinstance(v1, (int, float)) and v1 > 0:
-            u1_points.append((sec_ago, float(v1)))
-        if v2 is not None and isinstance(v2, (int, float)) and v2 > 0:
-            u2_points.append((sec_ago, float(v2)))
+        if not isinstance(data_entry, dict):
+            continue
+        u1 = data_entry.get("unit1") if isinstance(data_entry.get("unit1"), dict) else {}
+        u2 = data_entry.get("unit2") if isinstance(data_entry.get("unit2"), dict) else {}
+        v1 = _extract_chart_numeric(u1.get("megawatts"))
+        v2 = _extract_chart_numeric(u2.get("megawatts"))
+
+        if v1 is not None and math.isfinite(v1) and min_mw <= v1 <= max_mw and v1 != 0.0:
+            u1_points.append((sec_ago, v1))
+        if v2 is not None and math.isfinite(v2) and min_mw <= v2 <= max_mw and v2 != 0.0:
+            u2_points.append((sec_ago, v2))
 
     datasets = []
     if u1_points and u2_points:
