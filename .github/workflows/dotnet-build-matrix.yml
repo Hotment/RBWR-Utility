@@ -139,8 +139,8 @@ jobs:
             -p:DebugSymbols=false \
             -o publish-standalone/${{ matrix.rid }}
 
-          cp "publish-standalone/${{ matrix.rid }}/RbwrOverlay" "RbwrOverlay_${{ matrix.rid }}"
-          chmod +x "RbwrOverlay_${{ matrix.rid }}"
+          cp "publish-standalone/${{ matrix.rid }}/RbwrOverlay" "RBWR_APRM_Calculator_${{ matrix.rid }}"
+          chmod +x "RBWR_APRM_Calculator_${{ matrix.rid }}"
 
       - name: Publish & Package Linux Archive Bundle
         run: |
@@ -203,8 +203,8 @@ jobs:
       - name: Upload Linux Standalone Binary
         uses: actions/upload-artifact@v4
         with:
-          name: RbwrOverlay_${{ matrix.rid }}_binary
-          path: RbwrOverlay_${{ matrix.rid }}
+          name: RBWR_APRM_Calculator_${{ matrix.rid }}_binary
+          path: RBWR_APRM_Calculator_${{ matrix.rid }}
 
       - name: Build Linux AppImage (x86_64)
         if: matrix.rid == 'linux-x64'
@@ -406,7 +406,7 @@ jobs:
       - name: Consolidate Release Assets
         run: |
           mkdir -p release-assets
-          find release-downloads -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.tar.gz" -o -name "*.AppImage" -o -name "RbwrOverlay_*" \) -exec cp {} release-assets/ \;
+          find release-downloads -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.tar.gz" -o -name "*.AppImage" -o -name "RBWR_APRM_Calculator_linux-*" \) -exec cp {} release-assets/ \;
           ls -la release-assets
 
       - name: Create or Update GitHub Release
