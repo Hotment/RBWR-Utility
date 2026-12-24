@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-15]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
 
     steps:
       - name: Checkout repository
@@ -272,7 +272,7 @@ jobs:
   publish-macos:
     name: Publish macOS (${{ matrix.rid }})
     needs: test
-    runs-on: macos-15
+    runs-on: macos-latest
     strategy:
       matrix:
         rid: [osx-arm64, osx-x64]
