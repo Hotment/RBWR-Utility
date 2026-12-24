@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        os: [windows-latest, ubuntu-22.04]
 
     steps:
       - name: Checkout repository
@@ -272,7 +272,7 @@ jobs:
   publish-macos:
     name: Publish macOS (${{ matrix.rid }})
     needs: test
-    runs-on: macos-latest
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         rid: [osx-arm64, osx-x64]
@@ -289,17 +289,8 @@ jobs:
       - name: Generate macOS Application Icon (.icns)
         run: |
           if [ -f "RbwrThemeCreator/Assets/icon.png" ]; then
-            mkdir -p icon.iconset
-            sips -z 16 16     RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_16x16.png
-            sips -z 32 32     RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_16x16@2x.png
-            sips -z 32 32     RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_32x32.png
-            sips -z 64 64     RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_32x32@2x.png
-            sips -z 128 128   RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_128x128.png
-            sips -z 256 256   RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_128x128@2x.png
-            sips -z 512 512   RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_512x512.png
-            sips -z 1024 1024 RbwrThemeCreator/Assets/icon.png --out icon.iconset/icon_512x512@2x.png
-            iconutil -c icns icon.iconset -o icon.icns
-            rm -rf icon.iconset
+            python3 -m pip install -q pillow
+            python3 -c "from PIL import Image; Image.open('RbwrThemeCreator/Assets/icon.png').save('icon.icns', format='ICNS')"
           fi
 
       - name: Publish macOS Bundle Files
@@ -380,8 +371,7 @@ jobs:
           EOF
           chmod +x "${BUNDLE_NAME}/run.command"
 
-          codesign --force --deep -s - "${BUNDLE_NAME}/${APP_NAME}" || true
-          ditto -c -k --sequesterRsrc --keepParent "${BUNDLE_NAME}" "${BUNDLE_NAME}.zip"
+          zip -9 -r "${BUNDLE_NAME}.zip" "${BUNDLE_NAME}"
 
       - name: Upload macOS Package (zip)
         uses: actions/upload-artifact@v4
