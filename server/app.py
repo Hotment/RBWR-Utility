@@ -308,6 +308,12 @@ werkzeug_logger.handlers = [stream_handler, file_handler]
 werkzeug_logger.setLevel(logging.INFO)
 werkzeug_logger.addFilter(_muted_ip_log_filter)
 
+rbwr_core_logger = logging.getLogger('rbwr')
+rbwr_core_logger.handlers = [stream_handler, file_handler]
+rbwr_core_logger.propagate = False
+rbwr_core_logger.setLevel(logging.INFO)
+rbwr_core_logger.addFilter(_muted_ip_log_filter)
+
 logger = app.logger.getChild("main")
 
 SITE_BAN_TIMEOUT_SECONDS = float(os.environ.get("SITE_BAN_TIMEOUT_SECONDS", "65"))
@@ -1995,11 +2001,18 @@ def server_checker_worker():
     except Exception as e:
         logger.error(f"Error in initial archive compression: {e}")
     while True:
+        pulled = False
         try:
-            core.pull_server_checker_data()
+            pulled = bool(core.pull_server_checker_data())
         except Exception as e:
             logger.error(f"Error in server_checker_worker: {e}")
-        time.sleep(60)
+
+        backoff_rem = core._get_upstream_backoff_remaining()
+        if not pulled and backoff_rem > 0:
+            sleep_seconds = max(1.0, backoff_rem)
+        else:
+            sleep_seconds = max(60.0, backoff_rem)
+        time.sleep(sleep_seconds)
 
 _sc_worker_thread = None
 _sc_worker_started = False
@@ -5175,13 +5188,18 @@ def _parse_global_snapshot_metrics(ts: str, entry: Any, mw_threshold: float, pps
             "raw": entry,
         }
 
-    u1 = entry.get("unit1") if isinstance(entry.get("unit1"), dict) else {}
-    u2 = entry.get("unit2") if isinstance(entry.get("unit2"), dict) else {}
+    raw_u1 = entry.get("unit1")
+    raw_u2 = entry.get("unit2")
+    u1: dict[str, Any] = raw_u1 if isinstance(raw_u1, dict) else {}
+    u2: dict[str, Any] = raw_u2 if isinstance(raw_u2, dict) else {}
 
-    def _num(d: dict, key: str, label: str) -> float:
-        raw_v = d.get(key, 0)
+    def _num(d: dict[str, Any], key: str, label: str) -> float:
+        raw_v: Any = d.get(key, 0)
         if isinstance(raw_v, dict) and raw_v.get("t") == "numeric" and "v" in raw_v:
             raw_v = raw_v.get("v")
+        if isinstance(raw_v, bool) or not isinstance(raw_v, (int, float, str)):
+            reasons.append(f"{label} non-numeric ({raw_v!r})")
+            return float("nan")
         try:
             v = float(raw_v)
         except (TypeError, ValueError):
@@ -5251,8 +5269,10 @@ def _backup_data_file(filename: str) -> None:
 def _extract_server_snapshot_power(snap: Any) -> tuple[float | None, float | None, float | None, bool]:
     if not isinstance(snap, dict):
         return None, None, None, True
-    u1 = snap.get("Unit1") if isinstance(snap.get("Unit1"), dict) else {}
-    u2 = snap.get("Unit2") if isinstance(snap.get("Unit2"), dict) else {}
+    raw_u1 = snap.get("Unit1")
+    raw_u2 = snap.get("Unit2")
+    u1: dict[str, Any] = raw_u1 if isinstance(raw_u1, dict) else {}
+    u2: dict[str, Any] = raw_u2 if isinstance(raw_u2, dict) else {}
     bad = False
 
     def _get_mw(u: dict) -> float | None:

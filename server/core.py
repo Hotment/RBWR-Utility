@@ -15,6 +15,7 @@ import time
 import tracemalloc
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Dict, Optional
 
 import requests
@@ -2071,24 +2072,237 @@ def prune_and_archive_servers_data(current_data: dict, persistent_ids: set) -> b
     compress_finalized_archives(current_data)
     return servers_dirty
 
-def pull_server_checker_data() -> bool:
-    urls = [
-        "https://hydrogen.realisticbwr.org/api/public/servers",
-        "https://realisticbwr.org/api/public/servers",
-    ]
-    response = None
-    for url in urls:
+UPSTREAM_SERVERS_URL = "https://hydrogen.realisticbwr.org/api/public/servers"
+UPSTREAM_RATE_LIMIT_BACKOFF_SECONDS = 60.0
+UPSTREAM_RETRY_AFTER_BUFFER_SECONDS = 2.0
+_upstream_rate_limit_lock = threading.Lock()
+_upstream_rate_limit_until: float = 0.0
+_upstream_rate_limit_reason: str = ""
+_upstream_rate_limit_state: dict[str, Any] = {
+    "limit": None,
+    "remaining": None,
+    "reset_epoch": None,
+    "updated_at": None,
+}
+
+
+def _get_upstream_backoff_remaining() -> float:
+    with _upstream_rate_limit_lock:
+        return max(0.0, _upstream_rate_limit_until - time.monotonic())
+
+
+def _get_upstream_backoff_info() -> tuple[float, str]:
+    with _upstream_rate_limit_lock:
+        rem = max(0.0, _upstream_rate_limit_until - time.monotonic())
+        reason = _upstream_rate_limit_reason if rem > 0 else ""
+        return rem, reason
+
+
+def get_upstream_rate_limit_state() -> dict[str, Any]:
+    with _upstream_rate_limit_lock:
+        rem = max(0.0, _upstream_rate_limit_until - time.monotonic())
+        return {
+            **_upstream_rate_limit_state,
+            "backoff_remaining_seconds": round(rem, 2),
+            "backoff_reason": _upstream_rate_limit_reason if rem > 0 else "",
+        }
+
+
+def _get_header_ci(headers: Any, name: str) -> str | None:
+    if headers is None:
+        return None
+    raw: Any = None
+    try:
+        raw = headers.get(name)
+    except Exception:
+        raw = None
+    if raw is None and hasattr(headers, "items"):
+        target = name.lower()
         try:
-            resp = requests.get(url, headers={"User-Agent": "RBWR-Server-Checker/1.0 (RBWR Utilities)"}, timeout=60)
-            if resp.status_code == 200:
-                response = resp
-                break
-        except Exception as e:
-            logger.warning(f"Failed to fetch {url}: {e}")
-            continue
+            for k, v in headers.items():
+                if str(k).lower() == target:
+                    raw = v
+                    break
+        except Exception:
+            raw = None
+    if raw is None:
+        return None
+    val = str(raw).strip()
+    return val if val else None
+
+
+def _parse_http_date_epoch(raw: str | None) -> float | None:
+    if not raw:
+        return None
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+    except Exception:
+        pass
+    return None
+
+
+def _parse_ratelimit_headers(headers: Any) -> dict[str, Any]:
+    limit: int | None = None
+    remaining: int | None = None
+    reset_epoch: float | None = None
+    reset_wait_seconds: float | None = None
+
+    raw_limit = _get_header_ci(headers, "x-ratelimit-limit")
+    if raw_limit is not None:
+        try:
+            limit = int(float(raw_limit))
+        except ValueError:
+            pass
+
+    raw_remaining = _get_header_ci(headers, "x-ratelimit-remaining")
+    if raw_remaining is not None:
+        try:
+            remaining = int(float(raw_remaining))
+        except ValueError:
+            pass
+
+    raw_reset = _get_header_ci(headers, "x-ratelimit-reset")
+    if raw_reset is not None:
+        try:
+            reset_val = float(raw_reset)
+            if math.isfinite(reset_val) and reset_val >= 0:
+                server_date_epoch = _parse_http_date_epoch(_get_header_ci(headers, "date"))
+                ref_now = server_date_epoch if server_date_epoch is not None else time.time()
+                if reset_val >= 1_000_000_000:
+                    reset_epoch = reset_val
+                    reset_wait_seconds = max(0.0, reset_val - ref_now)
+                else:
+                    reset_epoch = ref_now + reset_val
+                    reset_wait_seconds = reset_val
+        except ValueError:
+            pass
+
+    return {
+        "limit": limit,
+        "remaining": remaining,
+        "reset_epoch": reset_epoch,
+        "reset_wait_seconds": reset_wait_seconds,
+        "raw_reset": raw_reset,
+    }
+
+
+def _parse_retry_after_wait_seconds(headers: Any) -> tuple[float, str | None, bool]:
+    raw_str = _get_header_ci(headers, "retry-after")
+    if raw_str is None:
+        return UPSTREAM_RATE_LIMIT_BACKOFF_SECONDS, None, False
+
+    try:
+        secs = float(raw_str)
+        if math.isfinite(secs) and secs >= 0:
+            return secs + UPSTREAM_RETRY_AFTER_BUFFER_SECONDS, raw_str, True
+    except ValueError:
+        pass
+
+    retry_epoch = _parse_http_date_epoch(raw_str)
+    if retry_epoch is not None:
+        server_date_epoch = _parse_http_date_epoch(_get_header_ci(headers, "date"))
+        ref_now = server_date_epoch if server_date_epoch is not None else time.time()
+        delta = max(0.0, retry_epoch - ref_now)
+        return delta + UPSTREAM_RETRY_AFTER_BUFFER_SECONDS, raw_str, True
+
+    return UPSTREAM_RATE_LIMIT_BACKOFF_SECONDS, raw_str, False
+
+
+def _update_upstream_rate_limit_from_headers(url: str, headers: Any = None, is_429: bool = False) -> None:
+    global _upstream_rate_limit_until, _upstream_rate_limit_reason
+    rl = _parse_ratelimit_headers(headers)
+    limit = rl["limit"]
+    remaining = rl["remaining"]
+    reset_epoch = rl["reset_epoch"]
+    reset_wait_seconds = rl["reset_wait_seconds"]
+    now_mono = time.monotonic()
+
+    with _upstream_rate_limit_lock:
+        if limit is not None:
+            _upstream_rate_limit_state["limit"] = limit
+        if remaining is not None:
+            _upstream_rate_limit_state["remaining"] = remaining
+        if reset_epoch is not None:
+            _upstream_rate_limit_state["reset_epoch"] = reset_epoch
+        if limit is not None or remaining is not None or reset_epoch is not None:
+            _upstream_rate_limit_state["updated_at"] = time.time()
+
+    if is_429:
+        wait_seconds, raw_retry_after, used_retry_after = _parse_retry_after_wait_seconds(headers)
+        source_desc = ""
+        if used_retry_after:
+            source_desc = f"Retry-After: {raw_retry_after}"
+        elif reset_wait_seconds is not None:
+            wait_seconds = reset_wait_seconds + UPSTREAM_RETRY_AFTER_BUFFER_SECONDS
+            source_desc = f"x-ratelimit-reset: {rl['raw_reset']}"
+        else:
+            wait_seconds = UPSTREAM_RATE_LIMIT_BACKOFF_SECONDS
+
+        with _upstream_rate_limit_lock:
+            _upstream_rate_limit_until = max(_upstream_rate_limit_until, now_mono + wait_seconds)
+            _upstream_rate_limit_reason = "429 backoff"
+
+        if source_desc:
+            logger.warning(
+                f"Upstream {url} returned 429 Too Many Requests ({source_desc}); "
+                f"waiting {wait_seconds:.1f}s (+{UPSTREAM_RETRY_AFTER_BUFFER_SECONDS:.0f}s buffer) before sending another request."
+            )
+        else:
+            logger.warning(
+                f"Upstream {url} returned 429 Too Many Requests (no Retry-After or x-ratelimit-reset header); "
+                f"waiting {wait_seconds:.0f}s before sending another request."
+            )
+        return
+
+    if remaining is not None and remaining <= 0:
+        if reset_wait_seconds is not None:
+            wait_seconds = reset_wait_seconds + UPSTREAM_RETRY_AFTER_BUFFER_SECONDS
+            detail = f"x-ratelimit-reset: {rl['raw_reset']}"
+        else:
+            wait_seconds = UPSTREAM_RATE_LIMIT_BACKOFF_SECONDS
+            detail = "no x-ratelimit-reset header"
+
+        with _upstream_rate_limit_lock:
+            _upstream_rate_limit_until = max(_upstream_rate_limit_until, now_mono + wait_seconds)
+            _upstream_rate_limit_reason = "x-ratelimit-remaining=0"
+
+        limit_label = str(limit) if limit is not None else "?"
+        logger.info(
+            f"Upstream {url} rate-limit budget exhausted (x-ratelimit-remaining=0/{limit_label}, {detail}); "
+            f"pausing requests for {wait_seconds:.1f}s (+{UPSTREAM_RETRY_AFTER_BUFFER_SECONDS:.0f}s buffer) until reset."
+        )
+
+
+def _trigger_upstream_rate_limit_backoff(url: str, headers: Any = None) -> None:
+    _update_upstream_rate_limit_from_headers(url, headers=headers, is_429=True)
+
+
+def pull_server_checker_data() -> bool:
+    remaining, reason = _get_upstream_backoff_info()
+    if remaining > 0:
+        logger.info(f"Skipping upstream server fetch due to {reason or 'rate-limit'} ({remaining:.1f}s remaining).")
+        return False
+
+    url = UPSTREAM_SERVERS_URL
+    response = None
+    try:
+        resp = requests.get(url, headers={"User-Agent": "RBWR-Server-Checker/1.0 (RBWR Utilities)"}, timeout=60)
+        _update_upstream_rate_limit_from_headers(url, getattr(resp, "headers", None), is_429=(resp.status_code == 429))
+        if resp.status_code == 429:
+            return False
+        if resp.status_code == 200:
+            response = resp
+        else:
+            logger.warning(f"Upstream {url} returned status {resp.status_code}.")
+    except Exception as e:
+        logger.warning(f"Failed to fetch {url}: {e}")
 
     if not response or response.status_code != 200:
-        logger.warning("All server endpoints failed or timed out.")
+        logger.warning("Server endpoint failed or timed out.")
         return False
 
     try:
@@ -3218,8 +3432,10 @@ def build_global_chart_payload(
         data_entry = snapshots.get(timestamp) or {}
         if not isinstance(data_entry, dict):
             continue
-        u1 = data_entry.get("unit1") if isinstance(data_entry.get("unit1"), dict) else {}
-        u2 = data_entry.get("unit2") if isinstance(data_entry.get("unit2"), dict) else {}
+        raw_u1 = data_entry.get("unit1")
+        raw_u2 = data_entry.get("unit2")
+        u1: dict[str, Any] = raw_u1 if isinstance(raw_u1, dict) else {}
+        u2: dict[str, Any] = raw_u2 if isinstance(raw_u2, dict) else {}
         v1 = _extract_chart_numeric(u1.get("megawatts"))
         v2 = _extract_chart_numeric(u2.get("megawatts"))
 
@@ -3330,17 +3546,21 @@ def fetch_or_get_public_servers(public_only: bool = False) -> tuple[dict, int]:
     if payload.get("data", {}).get("servers"):
         return payload, 200
 
-    for url in (
-        "https://hydrogen.realisticbwr.org/api/public/servers",
-        "https://realisticbwr.org/api/public/servers",
-    ):
+    remaining, reason = _get_upstream_backoff_info()
+    if remaining > 0:
+        logger.info(f"Skipping upstream public server fetch due to {reason or 'rate-limit'} ({remaining:.1f}s remaining).")
+    else:
+        url = UPSTREAM_SERVERS_URL
         try:
             resp = requests.get(
                 url,
                 headers={"User-Agent": "RBWR-Operator-Tablet/1.0 (RBWR Thermal Calculator Utility)"},
                 timeout=10,
             )
-            if resp.status_code == 200:
+            _update_upstream_rate_limit_from_headers(url, getattr(resp, "headers", None), is_429=(resp.status_code == 429))
+            if resp.status_code == 429:
+                pass
+            elif resp.status_code == 200:
                 try:
                     res_json = resp.json()
                     if isinstance(res_json, dict) and "success" not in res_json:
@@ -3357,6 +3577,8 @@ def fetch_or_get_public_servers(public_only: bool = False) -> tuple[dict, int]:
                     _servers_cache["status_code"] = 200
 
                 return get_public_servers_payload(public_only=public_only), 200
+            else:
+                logger.warning(f"Upstream {url} returned status {resp.status_code}.")
         except Exception as e:
             logger.warning(f"Error fetching from {url}: {e}")
 
