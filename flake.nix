@@ -55,6 +55,10 @@
 
           selfContainedBuild = true;
 
+          dotnetBuildFlags = [
+            "-p:DefineConstants=NIX"
+          ];
+
           inherit runtimeDeps;
 
           executables = [ finalAttrs.pname ];

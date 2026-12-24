@@ -2291,7 +2291,11 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             ReleaseNotesText = info.ReleaseNotes;
             DownloadUrl = info.DownloadUrl;
             DownloadFileName = info.FileName;
+#if NIX
+            UpdateStatusText = "Auto update isn't available on the Nix build";
+#else
             UpdateStatusText = "Update ready to install.";
+#endif
 
             RequestShowUpdate?.Invoke(info);
         }
@@ -2318,6 +2322,9 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task UpdateNowAsync()
     {
+#if NIX
+        UpdateStatusText = "Auto update isn't available on the Nix build";
+#else
         if (string.IsNullOrEmpty(DownloadUrl)) return;
 
         UpdateStatusText = "Downloading update package...";
@@ -2344,6 +2351,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             _logger.Error("Self-update failed", ex);
             UpdateStatusText = $"Update failed: {ex.Message}";
         }
+#endif
     }
 
 
