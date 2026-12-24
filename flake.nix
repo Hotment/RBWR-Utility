@@ -77,14 +77,20 @@
 
               desktopItems = [
                 (pkgs.makeDesktopItem {
-                  name = "rbwr-overlay";
-                  desktopName = "RBWR APRM Calculator";
+                  name = finalAttrs.pname;
+                  desktopName = "RBWR Desktop Overlay";
                   comment = "RBWR APRM Calculator";
                   exec = finalAttrs.pname;
+                  icon = finalAttrs.pname;
                   terminal = false;
                   categories = [ "Utility" ];
                 })
               ];
+
+              postInstall = ''
+                install -Dm644 ${./RbwrOverlay/RbwrOverlay.UI/Assets/icon.png} \
+                  $out/share/icons/hicolor/256x256/apps/${finalAttrs.pname}.png
+              '';
 
               meta = {
                 description = "RBWR APRM Calculator";
