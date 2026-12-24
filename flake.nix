@@ -40,50 +40,58 @@
           libxcursor
         ];
 
-        rbwrOverlay = pkgs.buildDotnetModule (finalAttrs: {
-          pname = "RbwrOverlay";
-          name = finalAttrs.pname;
+        rbwrOverlay =
+          (pkgs.buildDotnetModule.override {
+            addNuGetDeps = pkgs.dotnetCorePackages.addNuGetDeps.override {
+              fetchNupkg = pkgs.dotnetCorePackages.fetchNupkg.override {
+                allowSdkPackages = true;
+              };
+            };
+          })
+            (finalAttrs: {
+              pname = "RbwrOverlay";
+              name = finalAttrs.pname;
 
-          src = ./RbwrOverlay;
+              src = ./RbwrOverlay;
 
-          projectFile = "./RbwrOverlay.UI/RbwrOverlay.UI.csproj";
+              projectFile = "./RbwrOverlay.UI/RbwrOverlay.UI.csproj";
 
-          nugetDeps = ./RbwrOverlay/deps.json;
+              nugetDeps = ./RbwrOverlay/deps.json;
 
-          dotnet-sdk = pkgs.dotnetCorePackages.sdk_10_0;
-          dotnet-runtime = pkgs.dotnetCorePackages.runtime_8_0;
+              dotnet-sdk = pkgs.dotnetCorePackages.sdk_10_0;
+              dotnet-runtime = pkgs.dotnetCorePackages.runtime_8_0;
 
-          selfContainedBuild = true;
+              selfContainedBuild = true;
 
-          dotnetBuildFlags = [
-            "-p:DefineConstants=NIX"
-          ];
+              dotnetBuildFlags = [
+                "-p:DefineConstants=NIX"
+              ];
 
-          inherit runtimeDeps;
+              inherit runtimeDeps;
 
-          executables = [ finalAttrs.pname ];
+              executables = [ finalAttrs.pname ];
 
-          nativeBuildInputs = with pkgs; [
-            copyDesktopItems
-          ];
+              nativeBuildInputs = with pkgs; [
+                copyDesktopItems
+              ];
 
-          desktopItems = [
-            (pkgs.makeDesktopItem {
-              name = "rbwr-overlay";
-              desktopName = "RBWR APRM Calculator";
-              comment = "RBWR APRM Calculator";
-              exec = finalAttrs.pname;
-              terminal = false;
-              categories = [ "Utility" ];
-            })
-          ];
+              desktopItems = [
+                (pkgs.makeDesktopItem {
+                  name = "rbwr-overlay";
+                  desktopName = "RBWR APRM Calculator";
+                  comment = "RBWR APRM Calculator";
+                  exec = finalAttrs.pname;
+                  terminal = false;
+                  categories = [ "Utility" ];
+                })
+              ];
 
-          meta = {
-            description = "RBWR APRM Calculator";
-            mainProgram = finalAttrs.pname;
-            license = pkgs.lib.licenses.mit;
-          };
-        });
+              meta = {
+                description = "RBWR APRM Calculator";
+                mainProgram = finalAttrs.pname;
+                license = pkgs.lib.licenses.mit;
+              };
+            });
 
       in
       {
