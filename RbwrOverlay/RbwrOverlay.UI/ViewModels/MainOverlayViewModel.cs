@@ -2301,11 +2301,16 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         }
         else
         {
+#if NIX
+            var buildType = " Nix build";
+#else
+            var buildType = "";
+#endif
             IsUpdateAvailable = false;
-            UpdateStatusText = $"Application is up to date (v{AppVersion}).";
+            UpdateStatusText = $"Application is up to date (v{AppVersion}{buildType}).";
             if (isManual)
             {
-                RequestShowMessage?.Invoke("SYSTEM UPDATE", $"Application is up to date (v{AppVersion}).", false);
+                RequestShowMessage?.Invoke("SYSTEM UPDATE", $"Application is up to date (v{AppVersion}{buildType}).", false);
             }
         }
     }
