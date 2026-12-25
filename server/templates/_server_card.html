@@ -154,7 +154,6 @@
         </div>
     </div>
 
-    {% set can_join = (not server.is_private) and (not server.is_archived) and (not server.is_historical or server.is_persistent) %}
     <div class="flex flex-col gap-2">
         <div class="grid grid-cols-2 gap-2">
             <a href="/servers/{{ server.job_id }}"
@@ -178,22 +177,6 @@
                 <span>Calculator</span>
             </a>
         </div>
-
-        {% if can_join %}
-        <button type="button" disabled
-            class="w-full py-2.5 px-3 bg-white/5 text-gray-500 border border-white/10 rounded-xl text-xs font-semibold font-display flex items-center justify-center gap-1.5 opacity-60 cursor-not-allowed"
-            title="Direct server join is temporarily unavailable">
-            <svg class="w-3.5 h-3.5 text-gray-500"
-                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z">
-                </path>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <span>Join Server</span>
-        </button>
-        {% endif %}
     </div>
 </div>
 <!-- beautify ignore:end -->
