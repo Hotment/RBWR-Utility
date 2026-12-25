@@ -3006,4 +3006,16 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         _processMonitor.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    public void ToggleUnits()
+    {
+      if (_selectedUnit == 1)
+      {
+        SelectUnit(2);
+      }
+      else
+      {
+        SelectUnit(1);
+      }
+    }
 }
