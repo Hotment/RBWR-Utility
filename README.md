@@ -111,20 +111,94 @@ Pre-compiled desktop releases are available on the [Releases](https://github.com
 
 ---
 
-### Building & Running Desktop Overlay from Source
+### Nix Installation
 
-#### Prerequisites
-* [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (Version 8.0.x or newer).
+The repository includes a Nix flake for installing RBWR Desktop Overlay on x86_64 Linux.
 
-#### Run Directly:
-```bash
-dotnet run --project RbwrOverlay/RbwrOverlay.UI/RbwrOverlay.UI.csproj
-```
+* **Install using Nix profile**
 
-#### Run Automated Test Suite:
-```bash
-dotnet test RbwrOverlay/RbwrOverlay.Tests/RbwrOverlay.Tests.csproj
-```
+  Install from the local repository:
+
+  ```bash
+  nix profile install .
+  ```
+
+  Or install directly from GitHub:
+
+  ```bash
+  nix profile install github:Hotment/RBWR-Utility
+  ```
+
+* **Install through a NixOS flake configuration**
+
+  Add RBWR Desktop Overlay as an input in your system's `flake.nix`:
+
+  ```nix
+  inputs.rbwr-overlay = {
+    url = "github:Hotment/RBWR-Utility";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  ```
+
+  Add the package to `environment.systemPackages`:
+
+  ```nix
+  environment.systemPackages = [
+    inputs.rbwr-overlay.packages.x86_64-linux.default
+  ];
+  ```
+
+  Rebuild your system:
+
+  ```bash
+  sudo nixos-rebuild switch --flake .
+  ```
+
+---
+
+## Building & Running Desktop Overlay from Source
+
+### With Nix
+
+The repository includes a Nix development shell with the required .NET SDK, runtime, and native dependencies.
+
+* **Enter the development shell**
+
+  ```bash
+  nix develop
+  ```
+
+* **Build the application**
+
+  ```bash
+  nix build
+  ```
+
+  The resulting package is available in `./result`.
+
+* **Run the application**
+
+  ```bash
+  nix run
+  ```
+
+### Without Nix
+
+* **Prerequisites**
+
+  [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (version 8.0.x or newer).
+
+* **Run directly**
+
+  ```bash
+  dotnet run --project RbwrOverlay/RbwrOverlay.UI/RbwrOverlay.UI.csproj
+  ```
+
+* **Run automated test suite**
+
+  ```bash
+  dotnet test RbwrOverlay/RbwrOverlay.Tests/RbwrOverlay.Tests.csproj
+  ```
 
 ---
 

@@ -2291,17 +2291,26 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             ReleaseNotesText = info.ReleaseNotes;
             DownloadUrl = info.DownloadUrl;
             DownloadFileName = info.FileName;
+#if NIX
+            UpdateStatusText = "Auto update isn't available on the Nix build";
+#else
             UpdateStatusText = "Update ready to install.";
+#endif
 
             RequestShowUpdate?.Invoke(info);
         }
         else
         {
+#if NIX
+            var buildType = " Nix build";
+#else
+            var buildType = "";
+#endif
             IsUpdateAvailable = false;
-            UpdateStatusText = $"Application is up to date (v{AppVersion}).";
+            UpdateStatusText = $"Application is up to date (v{AppVersion}{buildType}).";
             if (isManual)
             {
-                RequestShowMessage?.Invoke("SYSTEM UPDATE", $"Application is up to date (v{AppVersion}).", false);
+                RequestShowMessage?.Invoke("SYSTEM UPDATE", $"Application is up to date (v{AppVersion}{buildType}).", false);
             }
         }
     }
@@ -2318,6 +2327,9 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task UpdateNowAsync()
     {
+#if NIX
+        UpdateStatusText = "Auto update isn't available on the Nix build";
+#else
         if (string.IsNullOrEmpty(DownloadUrl)) return;
 
         UpdateStatusText = "Downloading update package...";
@@ -2344,6 +2356,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             _logger.Error("Self-update failed", ex);
             UpdateStatusText = $"Update failed: {ex.Message}";
         }
+#endif
     }
 
 
@@ -2992,5 +3005,17 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         _processMonitor.RobloxActiveChanged -= OnRobloxActiveChanged;
         _processMonitor.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    public void ToggleUnits()
+    {
+      if (_selectedUnit == 1)
+      {
+        SelectUnit(2);
+      }
+      else
+      {
+        SelectUnit(1);
+      }
     }
 }
