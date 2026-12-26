@@ -3009,13 +3009,6 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
 
     public void ToggleUnits()
     {
-      if (_selectedUnit == 1)
-      {
-        SelectUnit(2);
-      }
-      else
-      {
-        SelectUnit(1);
-      }
+        SelectUnit(SelectedUnit == 1 ? 2 : 1);
     }
 }

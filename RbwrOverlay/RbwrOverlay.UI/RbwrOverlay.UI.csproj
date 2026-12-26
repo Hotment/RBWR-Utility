@@ -32,6 +32,7 @@
     <AssemblyVersion>$(CleanNumericVersion)</AssemblyVersion>
     <FileVersion>$(CleanNumericVersion)</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants Condition="'$(IsNixBuild)' == 'true'">$(DefineConstants);NIX</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

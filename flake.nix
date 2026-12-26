@@ -63,8 +63,8 @@
 
               selfContainedBuild = true;
 
-              dotnetBuildFlags = [
-                "-p:DefineConstants=NIX"
+              dotnetFlags = [
+                "-p:IsNixBuild=true"
               ];
 
               inherit runtimeDeps;
