@@ -377,16 +377,30 @@ public static class TooltipCatalog
             Title: "DISCORD COMMUNITY",
             Description: "Opens the RBWR Utility Discord invite in your browser for support, updates, and discussion."
         ),
+#if NIX
+        ["CheckUpdatesButton"] = new(
+            Title: "CHECK FOR UPDATES",
+            Description: "Queries for the latest RBWR Overlay release."
+        ),
+#else
         ["CheckUpdatesButton"] = new(
             Title: "CHECK FOR UPDATES",
             Description: "Queries for the latest RBWR Overlay release and offers one-click download and installation if a newer build exists."
         ),
+#endif
 
         // --- Update & Notification Popups ---
+#if NIX
+        ["UpdateNow"] = new(
+            Title: "INSTALL UPDATE NOW",
+            Description: "Auto update doesn't work on the Nix build - update your flake instead"
+        ),
+#else
         ["UpdateNow"] = new(
             Title: "INSTALL UPDATE NOW",
             Description: "Downloads the new release automatically and restarts RBWR Overlay into the updated build."
         ),
+#endif
         ["UpdateLater"] = new(
             Title: "REMIND ME LATER",
             Description: "Dismisses this prompt for the current session. You can install the update later from the FEEDBACK tab."

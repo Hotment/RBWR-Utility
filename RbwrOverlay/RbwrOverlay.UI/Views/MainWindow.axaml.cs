@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         try
         {
             _sigUsr1Registration = PosixSignalRegistration.Create((PosixSignal)sigUsr1, OnPosixToggleCompactSignal);
-            _sigUsr2Registration = PosixSignalRegistration.Create((PosixSignal)sigUsr2, OnPosixToggleCompactSignal);
+            _sigUsr2Registration = PosixSignalRegistration.Create((PosixSignal)sigUsr2, OnPosixToggleUnitsSignal);
         }
         catch
         {
@@ -57,6 +57,19 @@ public partial class MainWindow : Window
             }
         });
     }
+
+    private void OnPosixToggleUnitsSignal(PosixSignalContext context)
+    {
+        context.Cancel = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext is MainOverlayViewModel vm)
+            {
+                vm.ToggleUnits();
+            }
+        });
+    }
+
 
     protected override void OnClosed(EventArgs e)
     {

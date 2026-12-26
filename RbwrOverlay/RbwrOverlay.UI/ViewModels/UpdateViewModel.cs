@@ -78,6 +78,10 @@ public partial class UpdateViewModel : ViewModelBase
     [RelayCommand]
     public async Task UpdateNowAsync()
     {
+#if NIX
+        IsDownloading = false;
+        DownloadStatus = "Auto update isn't available on the Nix build";
+#else
         if (IsDownloading || string.IsNullOrEmpty(DownloadUrl)) return;
 
         IsDownloading = true;
@@ -117,6 +121,7 @@ public partial class UpdateViewModel : ViewModelBase
             DownloadStatus = $"Update failed: {ex.Message}";
             IsDownloading = false;
         }
+#endif
     }
 
     [RelayCommand]

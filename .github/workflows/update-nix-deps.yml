@@ -1,0 +1,51 @@
+name: Update Nix dependencies
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "RbwrOverlay/**/*.csproj"
+      - "RbwrOverlay/**/*.fsproj"
+      - "RbwrOverlay/**/*.props"
+      - "RbwrOverlay/**/*.targets"
+      - "RbwrOverlay/NuGet.Config"
+      - "RbwrOverlay/**/packages.lock.json"
+      - "RbwrOverlay/RbwrOverlay.slnx"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-nix-deps
+  cancel-in-progress: true
+
+jobs:
+  update-deps:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: DeterminateSystems/nix-installer-action@v17
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v8
+
+      - name: Generate dependencies
+        run: |
+          nix build .#fetch-deps --out-link fetch-deps
+          ./fetch-deps RbwrOverlay/deps.json
+
+      - name: Commit updated deps.json
+        run: |
+          if ! git diff --quiet -- RbwrOverlay/deps.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+            git add RbwrOverlay/deps.json
+            git commit -m "chore: update Nix dependencies"
+            git pull --rebase origin main
+            git push origin main
+          fi
