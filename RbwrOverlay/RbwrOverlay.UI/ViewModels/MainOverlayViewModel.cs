@@ -362,7 +362,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     private string _compactLoadText = "0.00 MWe";
 
     [ObservableProperty]
-    private string _compactSubLoadText = "Aux 61.32 MWe";
+    private string _compactSubLoadText = "TCV 87.7%";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CompactSubLoadDisplayBrush))]
@@ -1008,7 +1008,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             MainStatusPowerText = $"{FormatCompact(thermal, 2)}% {UnitSuffix}";
             CompactRtpText = $"{FormatCompact(thermal, 1)}% {UnitSuffix}";
             CompactLoadText = $"{FormatCompact(genLoad, 2)} MWe";
-            CompactSubLoadText = $"Aux {FormatCompact(_calc.Usage, 2)} MWe";
+            CompactSubLoadText = $"TCV {FormatCompact(tcvValve, 1)}%";
             DetailedLoadLabelText = "GENERATOR LOAD";
             DetailedLoadValueText = $"{FormatCompact(genLoad, 2)} MWe";
             DetailedFlowLabelText = "FEEDWATER FLOW";
@@ -1078,7 +1078,7 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         DetailedBottomRightText = isFwp ? "RTP: ---" : "Aux Usage: ---";
         if (!isTcr)
         {
-            CompactSubLoadText = isFwp ? "--" : "Aux ---";
+            CompactSubLoadText = isFwp ? "--" : "TCV ---";
             CompactSubLoadBrush = muted;
         }
         Fwp1SpeedText = "ERR";

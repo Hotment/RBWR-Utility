@@ -128,7 +128,7 @@ public class ViewModelTests
 
         Assert.EndsWith("% APRM", vm.CompactRtpText);
         Assert.EndsWith(" MWe", vm.CompactLoadText);
-        Assert.StartsWith("Aux ", vm.CompactSubLoadText);
+        Assert.Equal($"TCV {vm.TurbineControlValveText}", vm.CompactSubLoadText);
         Assert.EndsWith(" kg/s]", vm.CompactFlowText);
         Assert.Equal("DEAERATOR INLET VALVE", vm.DetailedValveLeftLabelText);
         Assert.Equal(vm.DeaeratorInletValveText, vm.DetailedValveLeftValueText);
@@ -163,10 +163,13 @@ public class ViewModelTests
         Assert.Equal(84.7, vm.DetailedValveLeftPercent, 1);
 
         vm.SelectUnit("1");
-        Assert.StartsWith("Aux ", vm.CompactSubLoadText);
+        Assert.Equal($"TCV {vm.TurbineControlValveText}", vm.CompactSubLoadText);
         Assert.StartsWith("Aux Usage: ", vm.DetailedBottomRightText);
         Assert.Equal("DEAERATOR INLET VALVE", vm.DetailedValveLeftLabelText);
         Assert.Equal(vm.DeaeratorInletValveText, vm.DetailedValveLeftValueText);
+
+        vm.SelectUnit("2");
+        Assert.Equal($"TCV {vm.TurbineControlValveText}", vm.CompactSubLoadText);
 
         vm.SelectUnit("3");
         vm.SetPresetDemand("0");

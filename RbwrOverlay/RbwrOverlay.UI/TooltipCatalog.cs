@@ -198,8 +198,8 @@ public static class TooltipCatalog
             Description: "Top: Main Steam Sealing (negative = Supply Valve %, positive = Leak-Off Valve %). Bottom: Steam / feedwater mass flow rate in kg/s."
         ),
         ["CompactSecondaryReactor"] = new(
-            Title: "GROSS MWe & AUX USAGE",
-            Description: "Top: Required gross generator load (MWe). Bottom: Estimated station auxiliary power usage (MWe)."
+            Title: "GROSS MWe & TCV",
+            Description: "Top: Required gross generator load (MWe). Bottom: Estimated Turbine Control Valve (TCV) opening percentage."
         ),
         ["CompactSecondaryTcr"] = new(
             Title: "OCL & TURBINE HEALTH",
