@@ -32,7 +32,7 @@
     <AssemblyVersion>$(CleanNumericVersion)</AssemblyVersion>
     <FileVersion>$(CleanNumericVersion)</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <DefineConstants Condition="'$(IsNixBuild)' == 'true'">$(DefineConstants);NIX</DefineConstants>
+    <DefineConstants Condition="'$(IsManagedBuild)' == 'true'">$(DefineConstants);MANAGED</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
