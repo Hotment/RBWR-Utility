@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Media;
 using RbwrOverlay.Core.Services;
 using RbwrOverlay.UI.Services;
 
@@ -53,6 +54,10 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = "fonts:Inter#Inter"
+            })
             .LogToTrace();
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
