@@ -1,5 +1,5 @@
 pkgname=rbwr-overlay
-pkgver=2.4.2.r18.a0285cd
+pkgver=2.4.2.r20.09fd345
 pkgrel=1
 pkgdesc="A desktop app for calculating things in RBWR on Roblox"
 arch=('x86_64')
@@ -7,7 +7,6 @@ url="https://github.com/Hotment/RBWR-Utility"
 license=('MIT')
 depends=(
   'skia-sharp'
-  'ttf-dejavu'
 )
 makedepends=('git' 'dotnet-sdk-8.0' 'dotnet-sdk' 'dotnet-runtime')
 provides=('RbwrOverlay')
