@@ -296,7 +296,8 @@ public class ApiClient : IApiClient
                 version,
                 traceback,
                 log_data = logData,
-                os_info = osInfo
+                os_info = osInfo,
+                build_origin = LoggingService.GetBuildOrigin()
             };
 
             using var resp = await _httpClient.PostAsJsonAsync($"{BackendBaseUrl}/crashes", payload, ct);

@@ -32,13 +32,19 @@
     <AssemblyVersion>$(CleanNumericVersion)</AssemblyVersion>
     <FileVersion>$(CleanNumericVersion)</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <DefineConstants Condition="'$(IsManagedBuild)' == 'true'">$(DefineConstants);MANAGED</DefineConstants>
+    <DefineConstants Condition="'$(IsNixBuild)' == 'true' or '$(IsArchBuild)' == 'true'">$(DefineConstants);MANAGED</DefineConstants>
+    <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(IsNixBuild)' == 'true'">Nix Flake</BuildOrigin>
+    <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(IsArchBuild)' == 'true'">Arch PKGBUILD</BuildOrigin>
+    <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(OfficialReleaseBuild)' == 'true'">Official Release</BuildOrigin>
+    <BuildOrigin Condition="'$(BuildOrigin)' == ''">Source Build</BuildOrigin>
   </PropertyGroup>
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>RbwrOverlay.Tests</_Parameter1>
     </AssemblyAttribute>
+    <AssemblyMetadata Include="BuildOrigin" Value="$(BuildOrigin)" />
+    <AssemblyMetadata Include="BuildConfiguration" Value="$(Configuration)" />
   </ItemGroup>
 
   <ItemGroup>

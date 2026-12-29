@@ -1001,6 +1001,7 @@ def report_crash_to_discord(
         crash_id = crash.get("id", "Unknown")
         version = crash.get("version", "Unknown")
         os_info = crash.get("os_info", "Unknown")
+        build_origin = (crash.get("build_origin") or "").strip() or "Unknown (Legacy Client)"
         raw_tb = (crash.get("traceback") or "").strip()
         first_line = raw_tb.splitlines()[0] if raw_tb else "Fatal Application Crash"
 
@@ -1011,7 +1012,8 @@ def report_crash_to_discord(
         )
 
         admin_url = f"{DEFAULT_SERVER_BASE_URL}/admin/crashes"
-        content = f"<@{ping_user_id}> Crash Report: Fatal Desktop Overlay Crash (v{version})"
+        origin_suffix = f" | {build_origin}" if build_origin != "Official Release" else ""
+        content = f"<@{ping_user_id}> Crash Report: Fatal Desktop Overlay Crash (v{version}{origin_suffix})"
 
         embed = disnake.Embed(
             title=f"Fatal Desktop Application Crash (v{version})",
@@ -1024,6 +1026,7 @@ def report_crash_to_discord(
 
         embed.add_field(name="Crash ID", value=crash_id_label, inline=True)
         embed.add_field(name="App Version", value=f"v{version}", inline=True)
+        embed.add_field(name="Build Origin", value=str(build_origin)[:128], inline=True)
         embed.add_field(name="Operating System", value=str(os_info)[:256], inline=True)
         embed.add_field(name="Reports", value=occ_label, inline=True)
         embed.add_field(name="Admin Panel", value=f"[Open Crashes Dashboard]({admin_url})", inline=False)

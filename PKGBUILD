@@ -36,7 +36,7 @@ build() {
     -c Release \
     -r linux-x64 \
     --self-contained true \
-    -p:IsManagedBuild=true \
+    -p:IsArchBuild=true \
     -p:PublishSingleFile=true \
     -p:IncludeNativeLibrariesForSelfExtract=true \
     -p:EnableCompressionInSingleFile=true \

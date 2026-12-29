@@ -64,7 +64,7 @@
               selfContainedBuild = true;
 
               dotnetFlags = [
-                "-p:IsManagedBuild=true"
+                "-p:IsNixBuild=true"
               ];
 
               inherit runtimeDeps;
