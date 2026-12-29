@@ -1612,6 +1612,7 @@ class CrashPayload(BaseModel):
     traceback: str = Field(..., max_length=20000)
     log_data: str = Field(default="", max_length=50000)
     os_info: str = Field(default="Unknown OS", max_length=100)
+    build_origin: str = Field(default="", max_length=64)
 
 class DeleteCrashPayload(BaseModel):
     id: int | None = None
@@ -3340,6 +3341,7 @@ def submit_crash():
     clean_traceback = payload.traceback.strip()
     clean_log = payload.log_data.strip()
     clean_os = payload.os_info.strip() or "Unknown OS"
+    clean_build_origin = payload.build_origin.strip() or "Unknown (Legacy Client)"
 
     if not _CRASH_VERSION_RE.match(clean_version):
         return jsonify({"detail": "Invalid application version format."}), 400
@@ -3395,6 +3397,7 @@ def submit_crash():
             "traceback": sanitized_traceback,
             "log_data": sanitized_log,
             "os_info": clean_os,
+            "build_origin": clean_build_origin,
             "status": "OPEN",
             "ip": ip,
             "bundle_key": bundle_key,

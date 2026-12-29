@@ -4630,13 +4630,24 @@
 
                     const instDelBtn = `<button onclick="deleteCrash(${inst.id})" class="px-2 py-0.5 bg-rose-600/10 hover:bg-rose-600 text-rose-400 hover:text-white text-[10px] rounded font-mono uppercase border border-rose-500/20 transition cursor-pointer">Delete</button>`;
 
+                    const instOrigin = (inst.build_origin || '').trim() || 'Unknown (Legacy)';
+                    const instOriginLower = instOrigin.toLowerCase();
+                    const instOriginBadgeCls = instOriginLower.startsWith('official')
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : instOriginLower.startsWith('nix')
+                            ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                            : instOriginLower.startsWith('source')
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                : 'bg-zinc-800/80 text-slate-400 border-white/10';
+
                     occurrencesHtml += `
                         <div class="p-3 rounded-lg bg-black/40 border border-white/5 flex flex-col gap-2 font-mono text-xs">
                             <div class="flex flex-wrap justify-between items-center gap-2">
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
                                     <span class="font-bold text-rose-400">#${inst.id}</span>
                                     <span class="text-slate-400">${instTime}</span>
                                     <span class="text-slate-500">v${escapeHtml(inst.version)}</span>
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold ${instOriginBadgeCls}">${escapeHtml(instOrigin)}</span>
                                     <span class="text-slate-500">${escapeHtml(inst.os_info || '')}</span>
                                     <span class="text-slate-500">IP: ${escapeHtml(inst.ip)}</span>
                                     ${instFixed ? '<span class="text-emerald-400 font-bold">Fixed</span>' : '<span class="text-rose-400 font-bold">Open</span>'}

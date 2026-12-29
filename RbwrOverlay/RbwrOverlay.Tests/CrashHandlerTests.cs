@@ -19,7 +19,15 @@ public class CrashHandlerTests
         Assert.Contains("InvalidOperationException", formatted);
         Assert.Contains("Test exception for crash formatting", formatted);
         Assert.Contains("App Version:", formatted);
+        Assert.Contains("Build Origin:", formatted);
         Assert.Contains("OS:", formatted);
+    }
+
+    [Fact]
+    public void TestGetBuildOrigin_ReturnsSourceBuildForLocalUiAssembly()
+    {
+        string origin = RbwrOverlay.Core.Services.LoggingService.GetBuildOrigin(typeof(CrashHandler).Assembly);
+        Assert.StartsWith("Source Build", origin);
     }
 
     [Fact]

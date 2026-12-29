@@ -38,6 +38,7 @@ public static class CrashHandler
         sb.AppendLine($"=== CRASH OCCURRED: {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} ===");
         sb.AppendLine($"Context: {contextMessage}");
         sb.AppendLine($"App Version: {MainOverlayViewModel.AppVersion}");
+        sb.AppendLine($"Build Origin: {LoggingService.GetBuildOrigin()}");
         sb.AppendLine($"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
         sb.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription} [{RuntimeInformation.RuntimeIdentifier}]");
         sb.AppendLine($"Process Architecture: {RuntimeInformation.ProcessArchitecture}");

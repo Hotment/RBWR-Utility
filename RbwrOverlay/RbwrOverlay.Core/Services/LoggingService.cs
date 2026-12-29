@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
@@ -59,10 +60,52 @@ public class LoggingService : ILoggingService
         }
     }
 
+    public static string GetBuildOrigin(Assembly? assembly = null)
+    {
+        var targetAssembly = assembly ?? Assembly.GetEntryAssembly();
+        string? origin = null;
+        string? config = null;
+
+        if (targetAssembly != null)
+        {
+            foreach (var attr in targetAssembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+            {
+                if (string.Equals(attr.Key, "BuildOrigin", StringComparison.OrdinalIgnoreCase))
+                {
+                    origin = attr.Value?.Trim();
+                }
+                else if (string.Equals(attr.Key, "BuildConfiguration", StringComparison.OrdinalIgnoreCase))
+                {
+                    config = attr.Value?.Trim();
+                }
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            origin = "Source Build";
+        }
+
+        if (string.Equals(origin, "Official Release", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Equals(config, "Debug", StringComparison.OrdinalIgnoreCase)
+                ? "Official Release (Debug)"
+                : "Official Release";
+        }
+
+        if (string.Equals(origin, "Source Build", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(config))
+        {
+            return $"Source Build ({config})";
+        }
+
+        return origin;
+    }
+
     public void LogSystemInfo(string version)
     {
         Info($"=== {_appName} (Avalonia .NET) v{version} Starting ===");
         Info($"Version: {version}");
+        Info($"Build Origin: {GetBuildOrigin()}");
         Info($"Runtime: {RuntimeInformation.FrameworkDescription} [{RuntimeInformation.RuntimeIdentifier}]");
         Info($"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
         Info($"Process Architecture: {RuntimeInformation.ProcessArchitecture}");
