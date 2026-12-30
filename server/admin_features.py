@@ -1,7 +1,7 @@
 """
 Admin panel API for the Discord bot features:
 embed builder, direct messages, moderation & warnings, automod, autorole, welcome & goodbye,
-FAQ, custom commands and the error monitor with alert pings.
+FAQ, custom commands and the error monitor with alert pings. Also the /credits page editor.
 
 Every route checks the admin login and the section permission it belongs to (root admins can do
 everything). The routes keep the JSON shape of the original API, so the panel's JavaScript works as is.
@@ -17,11 +17,13 @@ from functools import wraps
 from typing import Any, Callable, Literal
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, request, send_from_directory
-from pydantic import BaseModel, Field, ValidationError
+from flask import Flask, get_template_attribute, jsonify, request, send_from_directory
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic_core import PydanticCustomError
 
 import bot_community as bc
 import bot_features as bf
+import credits_store
 
 # ---------------------------------------------------------------- wiring with app.py
 
@@ -245,6 +247,38 @@ class FaqIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=256)
     answer: str = Field(..., min_length=1, max_length=4000)
     original: str = Field("", max_length=32)  # the entry's name before editing (renames it)
+
+
+class CreditLink(BaseModel):
+    label: str = Field(..., min_length=1, max_length=60)
+    url: str = Field(..., max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _website_or_own_page(cls, value: str) -> str:
+        if not re.fullmatch(r"https?://\S+|/([^/\\\s]\S*)?", value):  # /discord is a page here, //x is not
+            raise PydanticCustomError("link", "the link must start with https:// and can't contain spaces")
+        return value
+
+
+class CreditItem(BaseModel):
+    title: str = Field("", max_length=120)
+    text: str = Field(..., min_length=1, max_length=2000)
+
+
+class CreditPersonIn(BaseModel):
+    model_config = {"str_strip_whitespace": True}
+    id: str = Field("", max_length=32)  # empty = a new person
+    name: str = Field(..., min_length=1, max_length=60)
+    role: str = Field("", max_length=80)
+    github: str = Field("", max_length=39, pattern=r"^[A-Za-z0-9-]*$")
+    color: Literal["blue", "amber", "purple", "emerald", "rose", "cyan", "pink", "indigo"] = "blue"
+    links: list[CreditLink] = Field(default_factory=list, max_length=10)
+    items: list[CreditItem] = Field(default_factory=list)  # as many boxes as you like
+
+
+class CreditMoveIn(BaseModel):
+    direction: Literal["up", "down"]
 
 
 COMMAND_NAME = r"^[a-z0-9][a-z0-9_-]*$"
@@ -593,6 +627,62 @@ def init_app(app: Flask, **hooks) -> None:
                 raise ApiError(404, "FAQ entry not found.")
         ctx.log_audit(user, "bot.faq_delete", "bot", f"Deleted FAQ entry '{name}'", target=f"FAQ: {name}")
         return _faq_list()
+
+    # ------------------------------------------------ credits page
+
+    def _credit_index(people: list[dict], person_id: str) -> int:
+        for i, person in enumerate(people):
+            if person["id"] == person_id:
+                return i
+        raise ApiError(404, "This person is no longer in the credits.")
+
+    @route("/api/admin/credits", ["GET"], "credits")
+    def list_credits(user):
+        return {"people": credits_store.load_people()}
+
+    @route("/api/admin/credits", ["POST"], "credits")
+    def save_credit(user):
+        payload: CreditPersonIn = body(CreditPersonIn)
+        person = payload.model_dump()
+        with credits_store.edit_people() as people:
+            if payload.id:
+                i = _credit_index(people, payload.id)
+                people[i] = {**person, "featured": people[i].get("featured", False)}
+            else:
+                people.append({**person, "id": secrets.token_hex(6), "featured": False})
+        ctx.log_audit(user, "credits.save", "credits", f"{'Edited' if payload.id else 'Added'} '{payload.name}' in the credits",
+                      target=f"Credits: {payload.name}", details={"boxes": len(payload.items), "links": len(payload.links)})
+        return list_credits(user)
+
+    @route("/api/admin/credits/preview", ["POST"], "credits")
+    def preview_credit(user):
+        """The card as /credits would show it; nothing is saved."""
+        person = body(CreditPersonIn).model_dump()
+        person["featured"] = any(p["id"] == person["id"] and p.get("featured") for p in credits_store.load_people())
+        return {"html": str(get_template_attribute("_credit_card.html", "person_card")(person))}
+
+    @route("/api/admin/credits/<person_id>", ["DELETE"], "credits")
+    def delete_credit(user, person_id):
+        with credits_store.edit_people() as people:
+            i = _credit_index(people, person_id)
+            if people[i].get("featured"):
+                raise ApiError(400, "The main card can be edited, but not deleted.")
+            name = people.pop(i)["name"]
+        ctx.log_audit(user, "credits.delete", "credits", f"Removed '{name}' from the credits", target=f"Credits: {name}")
+        return list_credits(user)
+
+    @route("/api/admin/credits/<person_id>/move", ["POST"], "credits")
+    def move_credit(user, person_id):
+        step = -1 if body(CreditMoveIn).direction == "up" else 1
+        with credits_store.edit_people() as people:
+            i = _credit_index(people, person_id)
+            j = i + step
+            if not 0 <= j < len(people) or people[i].get("featured") or people[j].get("featured"):
+                raise ApiError(400, "This person can't be moved further.")
+            people[i], people[j] = people[j], people[i]
+            name = people[j]["name"]
+        ctx.log_audit(user, "credits.move", "credits", f"Moved '{name}' in the credits", target=f"Credits: {name}")
+        return list_credits(user)
 
     # ------------------------------------------------ custom commands
 

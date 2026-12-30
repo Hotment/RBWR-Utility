@@ -158,6 +158,8 @@ import atexit
 import socket
 import subprocess
 
+import credits_store
+
 try:
     from server import audit
 except ImportError:
@@ -532,6 +534,11 @@ def release_md_filter(text):
         else:
             out.append(f'<p class="mt-2">{_rn_inline(line)}</p>' if gap else f'<p>{_rn_inline(line)}</p>')
     return Markup("\n".join(out))
+
+@app.template_filter("inline_md")
+def inline_md_filter(text):
+    """One line of the release_md Markdown: **bold**, *italic*, `code`, [links](url). HTML-escaped first."""
+    return Markup(_rn_inline(str(escape(str(text or "").replace("\x00", "")))))
 
 @app.template_filter("fmt_score")
 def fmt_score_filter(val):
@@ -1220,7 +1227,7 @@ def is_website_admin_discord_id(discord_id: str | int) -> bool:
 # they don't want that admin to have. Clearing audit logs is a separate, hardcoded
 # root-only action and is never gated by the "audit_logs" permission (see api_clear_audit_logs).
 LEGACY_PERMISSION_SECTIONS = ["suggestions", "crashes", "contact", "bans", "servers"]
-BOT_PERMISSION_SECTIONS = ["dms", "moderation", "automod", "embeds", "autorole", "welcome", "faq", "commands", "community", "errors", "debug", "audit_logs"]
+BOT_PERMISSION_SECTIONS = ["dms", "moderation", "automod", "embeds", "autorole", "welcome", "faq", "commands", "community", "errors", "credits", "debug", "audit_logs"]
 ALL_PERMISSION_SECTIONS = LEGACY_PERMISSION_SECTIONS + BOT_PERMISSION_SECTIONS
 
 
@@ -1773,7 +1780,7 @@ def sitemap_xml():
         },
         {
             "loc": f"{base_url}/credits",
-            "lastmod": _get_file_lastmod_iso(os.path.join(TEMPLATES_DIR, "credits.html")),
+            "lastmod": _get_file_lastmod_iso(os.path.join(TEMPLATES_DIR, "credits.html"), credits_store.CREDITS_FILE),
         },
     ]
 
@@ -1833,7 +1840,7 @@ def contact_page():
 
 @app.route("/credits", methods=["GET"])
 def credits_page():
-    return render_template("credits.html")
+    return render_template("credits.html", people=credits_store.load_people())
 
 def get_discord_invite_url() -> str:
     raw = (os.environ.get("DISCORD_INVITE_CODE") or "4eUQQcuv87").strip()
@@ -4160,7 +4167,7 @@ def admin_root(username):
         notifier=notifier_cfg
     )
 
-@app.route("/admin/<any(dms, moderation, automod, embeds, autorole, welcome, faq, commands, community, errors):section>", methods=["GET"])
+@app.route("/admin/<any(dms, moderation, automod, embeds, autorole, welcome, faq, commands, community, errors, credits):section>", methods=["GET"])
 @admin_required
 def view_bot_section_dashboard(username, section):
     if not has_permission(username, section):
