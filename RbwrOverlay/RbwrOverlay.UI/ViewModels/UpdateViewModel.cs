@@ -78,9 +78,9 @@ public partial class UpdateViewModel : ViewModelBase
     [RelayCommand]
     public async Task UpdateNowAsync()
     {
-#if NIX
+#if MANAGED
         IsDownloading = false;
-        DownloadStatus = "Auto update isn't available on the Nix build";
+        DownloadStatus = "Update RBWR Overlay through your package manager.";
 #else
         if (IsDownloading || string.IsNullOrEmpty(DownloadUrl)) return;
 

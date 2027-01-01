@@ -32,8 +32,9 @@
     <AssemblyVersion>$(CleanNumericVersion)</AssemblyVersion>
     <FileVersion>$(CleanNumericVersion)</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <DefineConstants Condition="'$(IsNixBuild)' == 'true'">$(DefineConstants);NIX</DefineConstants>
+    <DefineConstants Condition="'$(IsNixBuild)' == 'true' or '$(IsArchBuild)' == 'true'">$(DefineConstants);MANAGED</DefineConstants>
     <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(IsNixBuild)' == 'true'">Nix Flake</BuildOrigin>
+    <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(IsArchBuild)' == 'true'">Arch PKGBUILD</BuildOrigin>
     <BuildOrigin Condition="'$(BuildOrigin)' == '' and '$(OfficialReleaseBuild)' == 'true'">Official Release</BuildOrigin>
     <BuildOrigin Condition="'$(BuildOrigin)' == ''">Source Build</BuildOrigin>
   </PropertyGroup>

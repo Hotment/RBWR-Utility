@@ -2291,8 +2291,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
             ReleaseNotesText = info.ReleaseNotes;
             DownloadUrl = info.DownloadUrl;
             DownloadFileName = info.FileName;
-#if NIX
-            UpdateStatusText = "Auto update isn't available on the Nix build";
+#if MANAGED
+            UpdateStatusText = "Automatic updates aren't available for package-managed builds.";
 #else
             UpdateStatusText = "Update ready to install.";
 #endif
@@ -2301,8 +2301,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
         }
         else
         {
-#if NIX
-            var buildType = " Nix build";
+#if MANAGED
+            var buildType = " -> package-managed";
 #else
             var buildType = "";
 #endif
@@ -2327,8 +2327,8 @@ public partial class MainOverlayViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public async Task UpdateNowAsync()
     {
-#if NIX
-        UpdateStatusText = "Auto update isn't available on the Nix build";
+#if MANAGED
+        UpdateStatusText = "Automatic updates aren't available for package-managed builds.";
 #else
         if (string.IsNullOrEmpty(DownloadUrl)) return;
 

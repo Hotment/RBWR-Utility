@@ -111,7 +111,9 @@ Pre-compiled desktop releases are available on the [Releases](https://github.com
 
 ---
 
-### Nix Installation
+### Installing with a package manager
+
+#### Nix
 
 The repository includes a Nix flake for installing RBWR Desktop Overlay on x86_64 Linux.
 
@@ -153,6 +155,16 @@ The repository includes a Nix flake for installing RBWR Desktop Overlay on x86_6
   ```bash
   sudo nixos-rebuild switch --flake .
   ```
+
+#### Arch Linux
+
+Build and install using the included PKGBUILD:
+
+```bash
+git clone https://github.com/Hotment/RBWR-Utility.git
+cd RBWR-Utility
+makepkg -si
+```
 
 ---
 
