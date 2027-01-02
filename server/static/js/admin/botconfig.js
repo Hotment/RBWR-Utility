@@ -19,7 +19,7 @@ window.BotConfig = (() => {
 
     const channelOptions = (empty) => `<option value="">${esc(empty)}</option>` + discord.channels.map((c) =>
         `<option value="${esc(c.id)}">#${esc(c.name)}${c.category ? ` (${esc(c.category)})` : ""}</option>`).join("");
-    const roleOptions = () => '<option value="">— No ping —</option>' + discord.roles.map((r) =>
+    const roleOptions = () => '<option value="">No ping</option>' + discord.roles.map((r) =>
         `<option value="${esc(r.id)}">@${esc(r.name)}${!r.mentionable && !discord.canPingAll ? " (not pingable)" : ""}</option>`).join("");
     const channelName = (id) => discord.channels.find((c) => c.id === id)?.name;
     const roleName = (id) => discord.roles.find((r) => r.id === id)?.name;
@@ -58,7 +58,7 @@ window.BotConfig = (() => {
     }
 
     function renderWelcome(d) {
-        $("wl-alert").innerHTML = d.bot_online ? "" : '<div class="alert error">The Discord bot is offline — nobody is greeted right now.</div>';
+        $("wl-alert").innerHTML = d.bot_online ? "" : '<div class="alert error">The Discord bot is offline; welcome messages are paused.</div>';
         $("wl-forms").innerHTML = Object.entries(GREETINGS).map(([kind, [title, sub]]) => {
             const c = d[kind] || {};
             return `
@@ -80,7 +80,7 @@ window.BotConfig = (() => {
                     <div class="adm-field">
                         <label class="adm-label" for="wl-${kind}-template">Embed <span class="adm-optional">(template from the Embed Builder)</span></label>
                         <select id="wl-${kind}-template" class="adm-select">
-                            <option value="">— Text only —</option>
+                            <option value="">Text only</option>
                             ${d.templates.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")}
                         </select>
                     </div>
@@ -408,7 +408,7 @@ window.BotConfig = (() => {
         const savePrefix = async (prefix) => {
             try {
                 renderCommands(await api("/api/admin/commands/prefix", { method: "PUT", body: { prefix } }), true);
-                toast(`Prefix saved — commands now start with ${prefix}`);
+                toast(`Prefix saved. Commands now start with ${prefix}`);
             } catch (err) { toast(err.message, "error"); }
         };
         $("cc-prefix-form").addEventListener("submit", (e) => {

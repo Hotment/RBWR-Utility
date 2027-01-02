@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     {% if permissions.debug %}
@@ -22,17 +22,17 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                        display: ['Outfit', 'sans-serif'],
+                        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+                        display: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
                     },
                     colors: {
-                        background: '#0a0a0c',
-                        surface: '#121217',
-                        surfaceElevated: '#1a1a21',
-                        border: 'rgba(255, 255, 255, 0.08)',
-                        borderHover: 'rgba(255, 255, 255, 0.15)',
-                        primary: '#3b82f6',
+                        background: '#090A0C',
+                        surface: '#101215',
+                        surfaceElevated: '#16191D',
+                        border: '#1E2228',
+                        borderHover: '#272C35',
+                        primary: '#3B82F6',
                     }
                 }
             }
@@ -43,7 +43,7 @@
             @view-transition { navigation: auto; }
         }
         ::view-transition-old(root),
-        ::view-transition-new(root) { animation-duration: 0.28s; animation-timing-function: ease; }
+        ::view-transition-new(root) { animation-duration: 0.2s; animation-timing-function: ease; }
 
         html {
             scrollbar-gutter: stable;
@@ -51,40 +51,39 @@
         }
 
         body {
-            background-color: #0a0a0c;
-            color: #f3f4f6;
+            background-color: #090A0C;
+            color: #F2F4F7;
             overflow-x: hidden;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
+        .font-mono, table {
+            font-variant-numeric: tabular-nums;
+        }
+
         .cyber-panel {
-            background: #121217;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            backdrop-filter: blur(16px);
-            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            background: #101215;
+            border: 1px solid #1E2228;
+            transition: border-color 150ms ease-out, background-color 150ms ease-out;
         }
 
         .premium-glass {
-            background: #121217;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            backdrop-filter: blur(16px);
+            background: #101215;
+            border: 1px solid #1E2228;
         }
 
         .premium-input {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            color: #ffffff;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: #0C0E11;
+            border: 1px solid #272C35;
+            color: #F2F4F7;
+            transition: border-color 150ms ease-out, background-color 150ms ease-out;
         }
 
         .premium-input:focus {
             outline: none;
-            border-color: rgba(255, 255, 255, 0.2);
-            background: rgba(255, 255, 255, 0.05);
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+            border-color: #3B82F6;
+            background: #101215;
         }
 
         input[type="search"]::-webkit-search-decoration,
@@ -104,30 +103,28 @@
         }
 
         .hover-glow:hover {
-            border-color: rgba(59, 130, 246, 0.25);
-            box-shadow: 0 0 25px rgba(59, 130, 246, 0.15);
+            border-color: #363D49;
         }
 
         .glow-cyan {
-            border-color: rgba(255, 255, 255, 0.08);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-color: #1E2228;
         }
 
         .accent-cyan {
-            color: #3b82f6;
+            color: #3B82F6;
         }
 
         .accent-gold {
-            color: #f59e0b;
+            color: #F59E0B;
         }
 
         .accent-red {
-            color: #ef4444;
+            color: #EF4444;
         }
 
         select option {
-            background: #121217;
-            color: #ffffff;
+            background: #101215;
+            color: #F2F4F7;
         }
 
         ::-webkit-scrollbar {
@@ -136,21 +133,21 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: #0a0a0c;
+            background: #090A0C;
         }
 
         ::-webkit-scrollbar-thumb {
-            background: rgba(59, 130, 246, 0.25);
+            background: #272C35;
             border-radius: 3px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(59, 130, 246, 0.5);
+            background: #3B4250;
         }
 
         * {
             scrollbar-width: thin;
-            scrollbar-color: rgba(59, 130, 246, 0.25) #0a0a0c;
+            scrollbar-color: #272C35 #090A0C;
         }
     </style>
     <link rel="stylesheet" href="/static/css/admin.css">
@@ -161,21 +158,14 @@
     data-can-debug="{{ (permissions.debug or false)|lower }}">
 
     <aside class="w-full md:w-64 md:sticky md:top-0 md:h-screen bg-surface border-b md:border-b-0 md:border-r border-white/5 flex flex-col shrink-0">
-        <div class="p-6 border-b border-white/5 flex items-center gap-3">
-            <div class="relative w-8 h-8 flex items-center justify-center shrink-0">
-                <div
-                    class="absolute inset-0 rounded-full border border-dashed border-blue-500 animate-[spin_15s_linear_infinite] opacity-50">
-                </div>
-                <div
-                    class="w-5 h-5 rounded-full bg-blue-950/40 border border-blue-500/50 flex items-center justify-center">
-                    <div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping"></div>
-                </div>
-            </div>
-            <div>
-                <h1 class="font-display font-semibold text-sm tracking-wider text-slate-200 whitespace-nowrap">Admin
-                    Panel</h1>
-                <p class="text-[8px] text-slate-500 font-mono tracking-widest whitespace-nowrap">APRM Calculator</p>
-            </div>
+        <div class="p-5 border-b border-[#1E2228] flex items-center gap-2.5">
+            <svg class="w-5 h-5 text-blue-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.7"></circle>
+                <ellipse cx="12" cy="12" rx="9" ry="3" stroke="currentColor" stroke-width="1.5" transform="rotate(30 12 12)"></ellipse>
+                <ellipse cx="12" cy="12" rx="9" ry="3" stroke="currentColor" stroke-width="1.5" transform="rotate(90 12 12)"></ellipse>
+                <ellipse cx="12" cy="12" rx="9" ry="3" stroke="currentColor" stroke-width="1.5" transform="rotate(150 12 12)"></ellipse>
+            </svg>
+            <h1 class="font-display font-semibold text-sm tracking-tight text-white whitespace-nowrap">RBWR Admin</h1>
         </div>
 
         <div class="px-4 pt-4 relative">
@@ -341,7 +331,7 @@
             <a href="/admin/automod" id="nav-automod"
                 class="flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-mono tracking-wider transition group {% if active_view == 'automod' %}bg-blue-600/10 text-blue-500 border border-blue-500/20{% else %}text-slate-400 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
                 <svg class="w-4 h-4 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span class="whitespace-nowrap">Automod</span><span id="nav-count-automod" class="ml-auto px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300 text-[10px] font-bold whitespace-nowrap">–</span>
+                <span class="whitespace-nowrap">Automod</span><span id="nav-count-automod" class="ml-auto px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300 text-[10px] font-bold whitespace-nowrap">-</span>
             </a>
             {% endif %}
 
@@ -456,79 +446,68 @@
             <!-- one row of indicators, two per big tile (static/js/admin/overview.js) -->
             <div id="ov-stats" class="ov-stats" hidden></div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-8 grow-0">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 grow-0">
                 {% if permissions.suggestions %}
                 <a href="/admin/tickets" id="card-link-suggestions"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:bg-blue-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.12 2.95 2.68 3.22 1.24.22 2.5.34 3.79.34 1.29 0 2.55-.12 3.79-.34 1.56-.27 2.68-1.63 2.68-3.22V8.25A3.75 3.75 0 0012.75 4.5h-1.5a3.75 3.75 0 00-3.75 3.75v5.27h-.001z">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-blue-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-blue-400 transition whitespace-nowrap">
                             Tickets Feed</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
-                        Review incoming user tickets, bug reports & suggestions, chat directly with authors, update
-                        status, and manage user bans.
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
+                        Review incoming user tickets, bug reports & suggestions, chat directly with authors, update status, and manage user bans.
                     </p>
                 </a>
                 {% endif %}
 
                 {% if permissions.crashes %}
                 <a href="/admin/crashes" id="card-link-crashes"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 group-hover:bg-rose-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-rose-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-rose-400 transition whitespace-nowrap">
                             Crash Records</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
                         View diagnostic variables, application tracebacks, logs, and system details for crashes.
                     </p>
                 </a>
                 {% endif %}
 
                 {% if permissions.errors %}
-                <a href="/admin/errors" data-nav="errors" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Error Monitor</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Bot failures with tracebacks. Mark them resolved once fixed or send a test alert.</p>
+                <a href="/admin/errors" data-nav="errors" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Error Monitor</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Bot failures with tracebacks. Mark them resolved once fixed or send a test alert.</p>
                 </a>
                 {% endif %}
                 {% if permissions.contact %}
                 <a href="/admin/contact" id="card-link-contact"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:bg-purple-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-purple-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-purple-400 transition whitespace-nowrap">
                             Private Messages</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
                         Read confidential messages, data removal requests, and private feedback sent directly to admin.
                     </p>
                 </a>
@@ -536,151 +515,153 @@
 
                 {% if permissions.bans %}
                 <a href="/admin/bans" id="card-link-bans"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-amber-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-amber-400 transition whitespace-nowrap">
                             Banned IPs</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
-                        View, enforce, and manage prohibited client IP addresses, durations, and prohibition reasons.
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
+                        Manage banned IPs, durations, and ban reasons.
                     </p>
                 </a>
                 {% endif %}
                 {% if permissions.dms %}
-                <a href="/admin/dms" data-nav="dms" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 8h10M7 12h6"/><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Discord Messages</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Write to server members as the RBWR bot; their replies show up here.</p>
+                <a href="/admin/dms" data-nav="dms" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 8h10M7 12h6"/><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Discord Messages</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Write to server members as the RBWR bot; their replies show up here.</p>
                 </a>
                 {% endif %}
                 {% if permissions.moderation %}
-                <a href="/admin/moderation" data-nav="moderation" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 4 6 6M4 20l8-8M11 7l6 6M9.5 5.5l4-4 9 9-4 4z"/><path d="M2 22h8"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Moderation</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Warn, time out, rename, kick or ban Discord members, and manage warning rules.</p>
+                <a href="/admin/moderation" data-nav="moderation" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 4 6 6M4 20l8-8M11 7l6 6M9.5 5.5l4-4 9 9-4 4z"/><path d="M2 22h8"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Moderation</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Warn, time out, rename, kick or ban Discord members, and manage warning rules.</p>
                 </a>
                 {% endif %}
                 {% if permissions.automod %}
-                <a href="/admin/automod" data-nav="automod" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Automod</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Blocked words, invites, spam, raids and new-account protection.</p>
+                <a href="/admin/automod" data-nav="automod" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Automod</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Blocked words, invites, spam, raids and new-account protection.</p>
                 </a>
                 {% endif %}
                 {% if permissions.embeds %}
-                <a href="/admin/embeds" data-nav="embeds" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 4v16M7 9h8M7 13h10M7 17h5"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Embed Builder</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Design Discord embeds with a live preview and post them as the bot.</p>
+                <a href="/admin/embeds" data-nav="embeds" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-indigo-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 4v16M7 9h8M7 13h10M7 17h5"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Embed Builder</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Design Discord embeds with a live preview and post them as the bot.</p>
                 </a>
                 {% endif %}
                 {% if permissions.autorole %}
-                <a href="/admin/autorole" data-nav="autorole" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Autorole</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">The role the bot gives to everyone who joins the Discord server.</p>
+                <a href="/admin/autorole" data-nav="autorole" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Autorole</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">The role the bot gives to everyone who joins the Discord server.</p>
                 </a>
                 {% endif %}
                 {% if permissions.welcome %}
-                <a href="/admin/welcome" data-nav="welcome" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M5 11h14v6a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Welcome & Goodbye</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Greet new Discord members and say goodbye to leaving ones.</p>
+                <a href="/admin/welcome" data-nav="welcome" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M5 11h14v6a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Welcome & Goodbye</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Greet new Discord members and say goodbye to leaving ones.</p>
                 </a>
                 {% endif %}
                 {% if permissions.faq %}
-                <a href="/admin/faq" data-nav="faq" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">FAQ</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Ready answers that anyone can post on Discord with /faq.</p>
+                <a href="/admin/faq" data-nav="faq" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">FAQ</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Ready answers that anyone can post on Discord with /faq.</p>
                 </a>
                 {% endif %}
                 {% if permissions.commands %}
-                <a href="/admin/commands" data-nav="commands" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/><rect x="2" y="3" width="20" height="18" rx="2"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Custom Commands</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">Prefix commands like !bug that post a saved text or embed.</p>
+                <a href="/admin/commands" data-nav="commands" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-purple-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/><rect x="2" y="3" width="20" height="18" rx="2"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Custom Commands</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">Prefix commands like !bug that post a saved text or embed.</p>
                 </a>
                 {% endif %}
                 {% if permissions.community %}
-                <a href="/admin/community" data-nav="community" class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div class="w-12 h-12 rounded-lg bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 shrink-0"><svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M15 14.5a5 5 0 0 1 6.5 4.5"/></svg></div>
-                    <h2 class="text-xl font-bold tracking-wide font-display text-white">Community</h2>
-                    <p class="text-sm text-gray-400 leading-relaxed">A starboard for the best messages and live server stats in channel names.</p>
+                <a href="/admin/community" data-nav="community" class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-pink-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M15 14.5a5 5 0 0 1 6.5 4.5"/></svg>
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white">Community</h2>
+                    </div>
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">A starboard for the best messages and live server stats in channel names.</p>
                 </a>
                 {% endif %}
 
                 {% if is_root %}
                 <a href="/admin/accounts" id="card-link-accounts"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:bg-blue-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-blue-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-blue-400 transition whitespace-nowrap">
                             Admin Accounts</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
                         Manage administrator accounts, permissions, and Discord authorization IDs.
                     </p>
                 </a>
 
                 <a href="/admin/audit-logs" id="card-link-audit-logs"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-amber-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-amber-400 transition whitespace-nowrap">
                             Audit Logs</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
-                        Inspect detailed chronological records of administrator operations, security events, and configuration modifications.
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
+                        History of admin actions, security events, and config changes.
                     </p>
                 </a>
 
                 <a href="/admin/debug" id="card-link-debug"
-                    class="cyber-panel hover-glow p-5 sm:p-8 rounded-xl flex flex-col gap-4 text-left group">
-                    <div
-                        class="w-12 h-12 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-500/20 transition duration-300 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="cyber-panel hover-glow p-5 rounded-lg flex flex-col gap-2.5 text-left group">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                             xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z">
                             </path>
                         </svg>
-                    </div>
-                    <div>
-                        <h2
-                            class="text-xl font-bold tracking-wide font-display text-white group-hover:text-indigo-400 transition duration-300 whitespace-nowrap">
+                        <h2 class="text-base font-semibold tracking-tight font-display text-white group-hover:text-indigo-400 transition whitespace-nowrap">
                             Debug Inspector</h2>
                     </div>
-                    <p class="text-sm text-gray-400 leading-relaxed mt-2">
-                        Deep-scan server state structures across memory and compressed archives, pinpoint dictionary demand anomalies, and trace runtime exceptions.
+                    <p class="text-xs text-[#9BA3B0] leading-relaxed">
+                        Inspect server state across memory and compressed archives, check demand anomalies, and trace runtime exceptions.
                     </p>
                 </a>
                 {% endif %}
@@ -835,8 +816,8 @@
                     <button type="button" onclick="resetAdminTicketFilters()" class="mt-3 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase bg-white/10 hover:bg-white/20 text-white border border-white/10 transition">Reset Filters</button>
                 </div>
 
-                <div id="admin-changelog-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div class="cyber-panel max-w-2xl w-full rounded-2xl border border-emerald-500/30 p-6 flex flex-col gap-4 shadow-2xl font-mono">
+                <div id="admin-changelog-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                    <div class="cyber-panel max-w-2xl w-full rounded-lg border border-[#272C35] p-6 flex flex-col gap-4 font-mono">
                         <div class="flex items-center justify-between gap-3">
                             <div>
                                 <h3 class="text-base font-bold text-white font-display">Release Changelog Builder</h3>
@@ -1037,7 +1018,7 @@
             <div id="adminPaginationContainer"
                 class="hidden flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl cyber-panel border border-white/5 text-xs font-mono">
                 <div class="text-slate-400 text-center sm:text-left">
-                    Showing <span id="adminPageStartIdx" class="text-white font-semibold">1</span>–<span
+                    Showing <span id="adminPageStartIdx" class="text-white font-semibold">1</span>-<span
                         id="adminPageEndIdx" class="text-white font-semibold">20</span> of <span
                         id="adminPageTotalCount" class="text-white font-semibold">0</span> servers
                 </div>
@@ -1351,10 +1332,10 @@
             </header>
                 <div id="am-alert"></div>
                 <div class="tickets-stats">
-                    <div class="stat"><div class="value" id="am-stat-day">–</div><div class="label">Actions (24h)</div></div>
-                    <div class="stat"><div class="value" id="am-stat-week">–</div><div class="label">Actions (7 days)</div></div>
-                    <div class="stat"><div class="value" id="am-stat-top">–</div><div class="label">Top filter (7 days)</div></div>
-                    <div class="stat"><div class="value" id="am-stat-raid">–</div><div class="label">Raid mode</div></div>
+                    <div class="stat"><div class="value" id="am-stat-day">-</div><div class="label">Actions (24h)</div></div>
+                    <div class="stat"><div class="value" id="am-stat-week">-</div><div class="label">Actions (7 days)</div></div>
+                    <div class="stat"><div class="value" id="am-stat-top">-</div><div class="label">Top filter (7 days)</div></div>
+                    <div class="stat"><div class="value" id="am-stat-raid">-</div><div class="label">Raid mode</div></div>
                 </div>
                 <form id="am-form">
                     <div class="card" style="margin-bottom:20px">
@@ -1452,7 +1433,7 @@
                                 <label class="hidden" for="eb-role">Ping a role</label>
                                 <select id="eb-role" class="adm-select" style="flex:1"><option value="">Ping a role…</option></select>
                             </div>
-                            <div class="adm-hint">You can also type <code>@RoleName</code> — it's turned into a ping when sent. Pings only notify from the message text, not from the embed.</div>
+                            <div class="adm-hint">You can also type <code>@RoleName</code>, which gets turned into a ping when sent. Pings only notify from the message text, not from the embed.</div>
                         </div>
                         <label class="adm-check" style="margin-bottom:8px"><input type="checkbox" id="eb-mentions"> Allow pings (@everyone, @here, roles and users)</label>
 
@@ -1513,7 +1494,7 @@
                         <div class="card">
                             <div class="adm-field">
                                 <label class="adm-label" for="eb-edit-id">Edit an existing message <span class="adm-optional">(optional)</span></label>
-                                <input id="eb-edit-id" class="adm-input" inputmode="numeric" placeholder="Message ID — leave empty to send a new message">
+                                <input id="eb-edit-id" class="adm-input" inputmode="numeric" placeholder="Message ID (leave empty to send a new message)">
                                 <div class="adm-hint">The bot can only edit messages it sent itself.</div>
                             </div>
                             <div class="btn-row">
@@ -1698,7 +1679,7 @@
                             </div>
                         </div>
                         <div class="adm-field" style="margin-top:12px">
-                            <label class="adm-label" for="cc-response">Response text <span class="adm-optional">(optional with an embed — Markdown, links and emoji work)</span></label>
+                            <label class="adm-label" for="cc-response">Response text <span class="adm-optional">(optional with an embed; Markdown, links and emoji work)</span></label>
                             <textarea id="cc-response" class="adm-textarea" maxlength="2000" rows="3" placeholder="e.g. {target}, report bugs here: {site}/tickets#bug"></textarea>
                         </div>
                         <label class="adm-check cc-embed-toggle"><input type="checkbox" id="cc-use-embed"> Answer with an embed <span class="adm-optional">(e.g. <code><span class="cc-prefix">?</span>soon</code> posts a card with a title, text, color and image)</span></label>
@@ -1783,7 +1764,7 @@
                             <button type="button" class="mono-btn hidden" id="cc-cancel">Cancel editing</button>
                         </div>
                     </form>
-                    <p class="adm-hint" style="margin-top:12px">Placeholders (in the response and the embed, links may start with <code>{site}</code>): <code>{user}</code> mention of who used it, <code>{name}</code> their name, <code>{target}</code> the member they mentioned (or themselves — <code><span class="cc-prefix">?</span>bug @Alex</code>), <code>{target_name}</code>, <code>{channel}</code>, <code>{server}</code>, <code>{args}</code> the text after the command, <code>{site}</code> the website URL. Staff ignore the role and the cooldown.</p>
+                    <p class="adm-hint" style="margin-top:12px">Placeholders (in the response and the embed, links may start with <code>{site}</code>): <code>{user}</code> mention of who used it, <code>{name}</code> their name, <code>{target}</code> the member they mentioned (or themselves, e.g. <code><span class="cc-prefix">?</span>bug @Alex</code>), <code>{target_name}</code>, <code>{channel}</code>, <code>{server}</code>, <code>{args}</code> the text after the command, <code>{site}</code> the website URL. Staff ignore the role and the cooldown.</p>
                 </div>
                 <div class="card table-wrap">
                     <table class="admin-table">
@@ -2535,8 +2516,8 @@
     </div>
 
     <div id="ban-modal"
-        class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-        <div class="cyber-panel glow-cyan p-6 rounded-2xl max-w-sm w-full flex flex-col gap-4">
+        class="fixed inset-0 bg-black/80 hidden flex items-center justify-center p-4 z-50">
+        <div class="cyber-panel p-6 rounded-lg border-[#272C35] max-w-sm w-full flex flex-col gap-4">
             <h3 class="text-sm font-bold tracking-wide text-rose-500 font-display">Ban IP Address</h3>
             <div class="flex flex-col gap-1 text-xs font-mono">
                 <label class="text-slate-500 uppercase">Target IP Address</label>
@@ -3000,7 +2981,7 @@
             { label: "Need steps / logs", text: "Thanks for reporting this! Could you share exact steps to reproduce the issue, your app version, and any relevant log output so we can track it down?" },
             { label: "Confirmed & investigating", text: "We reproduced this issue and are actively investigating a fix. We'll update this ticket once it's ready." },
             { label: "Fixed in next release", text: "This has been fixed and will be included in the next release. Thanks for the report!" },
-            { label: "Planned for future update", text: "Great idea — we've added this to our roadmap for a future update. You'll receive a notification here when progress is made." },
+            { label: "Planned for future update", text: "Good idea, added to our list for a future update. You'll get a notification here once it's ready." },
             { label: "Duplicate / Merged", text: "Thanks for submitting this! We're tracking this under an existing ticket so all updates stay in one place." },
         ];
 
@@ -6641,7 +6622,7 @@
                     if (anomText) {
                         anomText.innerHTML = summaryEntry.anomalies.map(a => {
                             const rawStr = typeof a.raw_value === 'object' && a.raw_value !== null ? JSON.stringify(a.raw_value) : String(a.raw_value ?? '');
-                            return `<div class="py-0.5"><span class="text-rose-300 font-bold">${escapeHtml(a.unit)}.${escapeHtml(a.field)}</span> = <code class="text-amber-300">${escapeHtml(rawStr)}</code> — ${escapeHtml(a.message || 'Invalid field value')}</div>`;
+                            return `<div class="py-0.5"><span class="text-rose-300 font-bold">${escapeHtml(a.unit)}.${escapeHtml(a.field)}</span> = <code class="text-amber-300">${escapeHtml(rawStr)}</code>: ${escapeHtml(a.message || 'Invalid field value')}</div>`;
                         }).join('');
                     }
                 } else {
@@ -7161,7 +7142,7 @@
                                     if (!snap) return '';
                                     if (item.datasetIndex === 0) return `U1: ${fmtCompactDataNum(snap.u1_mw)} MW (${fmtCompactDataNum(snap.u1_pps, 2)} PPS)`;
                                     if (item.datasetIndex === 1) return `U2: ${fmtCompactDataNum(snap.u2_mw)} MW (${fmtCompactDataNum(snap.u2_pps, 2)} PPS)`;
-                                    return `OUTLIER: Total ${fmtCompactDataNum(snap.total_mw)} MW — ${(snap.reasons || []).join('; ')}`;
+                                    return `OUTLIER: Total ${fmtCompactDataNum(snap.total_mw)} MW (${(snap.reasons || []).join('; ')})`;
                                 },
                                 afterBody: () => 'Click point to inspect / edit / delete',
                             },
@@ -7716,15 +7697,13 @@
         }
     
     </script>
-    <div id="clear-audit-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-        <div class="cyber-panel p-6 sm:p-8 rounded-2xl max-w-md w-full border border-rose-500/30 flex flex-col gap-5 shadow-2xl shadow-rose-950/50">
-            <div class="flex items-center gap-3 text-rose-400">
-                <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
-                </div>
+    <div id="clear-audit-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 hidden">
+        <div class="cyber-panel p-6 rounded-lg max-w-md w-full border border-rose-500/35 flex flex-col gap-5">
+            <div class="flex items-start gap-3 text-rose-400">
+                <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
                 <div>
-                    <h3 class="text-lg font-bold font-display text-white">Purge All Audit Logs</h3>
-                    <span class="text-[10px] font-mono uppercase tracking-wider text-rose-400 font-bold">Irreversible Action</span>
+                    <h3 class="text-base font-semibold font-display text-white">Purge All Audit Logs</h3>
+                    <span class="text-[10px] font-mono uppercase tracking-wider text-rose-400 font-semibold">Irreversible Action</span>
                 </div>
             </div>
 

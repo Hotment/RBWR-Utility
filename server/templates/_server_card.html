@@ -1,6 +1,6 @@
 <!-- prettier-ignore-start -->
 <!-- beautify ignore:start -->
-<div class="server-card premium-glass rounded-2xl p-5 shadow-xl border border-white/10 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-5 interactive-card"
+<div class="server-card bg-[#101215] rounded-lg border border-[#1E2228] hover:border-[#363D49] transition-colors duration-150 flex flex-col justify-between overflow-hidden"
     data-job-id="{{ server.job_id }}"
     data-short-id="{{ server.short_id }}"
     data-is-private="{{ 'true' if server.is_private else 'false' }}"
@@ -17,65 +17,47 @@
     data-u2-running="{{ 'true' if server.u2_running else 'false' }}"
     data-points-rate="{{ server.points_rate | default(0) }}"
     data-top-score="{{ server.top_score | default(0) }}">
-    <div class="flex flex-col gap-2.5">
-        <div class="flex items-center justify-between gap-2.5">
+    <div class="flex flex-col">
+        <div class="px-4 py-3 flex items-center justify-between gap-2 border-b border-[#1E2228]">
             <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                {% if server.short_id %}
-                <span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-300 text-[10px] font-mono"
-                    title="In-game Server ID">
-                    ID: {{ server.short_id }}
+                {% if server.is_archived %}
+                <span class="px-1.5 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-cyan-300 text-[10px] font-mono font-medium uppercase">Archived</span>
+                {% elif server.is_historical %}
+                <span class="px-1.5 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[10px] font-mono font-medium uppercase">Historical</span>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-mono font-medium uppercase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Active
                 </span>
                 {% endif %}
                 {% if server.is_private %}
                 {% set clean_owner = server.privateServerOwnerId if (server.privateServerOwnerId and server.privateServerOwnerId != 'private') else none %}
-                <span class="px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-mono font-bold"
+                <span class="px-1.5 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[10px] font-mono font-medium"
                     {% if clean_owner %}title="Owner ID: {{ clean_owner }}"{% endif %}>
                     Private{% if clean_owner %} ({{ clean_owner }}){% endif %}
                 </span>
                 {% endif %}
                 {% if server.is_persistent %}
-                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold">
-                    Persistent
-                </span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[10px] font-mono font-medium">Persistent</span>
                 {% endif %}
-                {% if server.is_archived %}
-                <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
-                    Archived
-                </span>
-                {% elif server.is_historical %}
-                <span class="px-2 py-0.5 rounded-full bg-slate-500/15 border border-slate-500/30 text-slate-400 text-[10px] font-mono font-bold">
-                    Historical
-                </span>
-                {% else %}
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono font-bold">
-                    Active
-                </span>
+                {% if server.short_id %}
+                <span class="px-1.5 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[10px] font-mono"
+                    title="In-game Server ID">{{ server.short_id }}</span>
                 {% endif %}
-                <button type="button"
-                    onclick="openScoreInspectModal('{{ server.job_id }}', event)"
-                    class="px-2 py-0.5 rounded-full {% if server.top_score and server.top_score >= 80 %}bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25{% elif server.top_score and server.top_score >= 50 %}bg-blue-500/15 border-blue-500/30 text-blue-300 hover:bg-blue-500/25{% else %}bg-white/5 border-white/10 text-gray-400 hover:bg-white/10{% endif %} border text-[10px] font-mono font-bold whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors group/score"
-                    title="Click to inspect score calculation &amp; debug factors">
-                    <span>Score: {{ server.top_score | default(0) | fmt_score }}</span>
-                    <svg class="w-2.5 h-2.5 opacity-60 group-hover/score:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </button>
-                <span class="px-2 py-0.5 rounded-full {% if server.points_rate and server.points_rate > 0 %}bg-amber-500/15 border-amber-500/30 text-amber-300{% else %}bg-white/5 border-white/10 text-gray-400{% endif %} border text-[10px] font-mono font-bold whitespace-nowrap"
-                    title="Points Generation Rate">
-                    {{ server.points_rate_str | default('N/A') }}
-                </span>
             </div>
-            <span class="px-2.5 py-1 rounded-full {% if server.is_archived %}bg-cyan-500/15 border-cyan-500/30 text-cyan-300{% else %}bg-emerald-500/15 border-emerald-500/30 text-emerald-300{% endif %} border text-[10px] font-mono font-bold whitespace-nowrap shrink-0">
-                {{ server.snapshot_count }} snapshots
-            </span>
+            <button type="button"
+                onclick="openScoreInspectModal('{{ server.job_id }}', event)"
+                class="px-2 py-0.5 rounded {% if server.top_score and server.top_score >= 80 %}bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/20{% elif server.top_score and server.top_score >= 50 %}bg-[#16191D] border-[#272C35] text-[#F2F4F7] hover:border-[#363D49]{% else %}bg-[#16191D] border-[#272C35] text-[#9BA3B0] hover:text-[#F2F4F7]{% endif %} border text-[10px] font-mono font-medium tabular-nums whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                title="Inspect score breakdown">
+                <span>Score {{ server.top_score | default(0) | fmt_score }}</span>
+            </button>
         </div>
 
-        <div class="flex items-center gap-2 min-w-0">
-            <span class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold shrink-0">Job ID:</span>
-            <span class="font-mono text-xs text-gray-200 truncate select-all font-semibold flex-1 min-w-0"
+        <div class="px-4 py-2.5 flex items-center gap-2 min-w-0 border-b border-[#1E2228] bg-[#0C0E11]">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-[#636B78] shrink-0">Job</span>
+            <span class="font-mono text-xs text-[#F2F4F7] truncate select-all flex-1 min-w-0"
                 title="{{ server.job_id }}">{{ server.job_id }}</span>
             <button type="button" onclick="copyText('{{ server.job_id }}', this)"
-                class="p-1 text-gray-500 hover:text-amber-300 transition-colors rounded hover:bg-white/5 shrink-0 cursor-pointer"
+                class="p-1 text-[#636B78] hover:text-[#F2F4F7] transition-colors rounded hover:bg-[#16191D] shrink-0 cursor-pointer"
                 title="Copy Job ID">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -85,98 +67,70 @@
             </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-xs">
-            <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex flex-col gap-1">
+        <div class="grid grid-cols-2 divide-x divide-[#1E2228] border-b border-[#1E2228]">
+            <div class="px-4 py-3 flex flex-col gap-1 min-w-0">
                 <div class="flex items-center justify-between gap-1">
-                    <span class="text-gray-400 text-[11px] font-medium shrink-0">Unit 1 APRM</span>
+                    <span class="text-[#636B78] text-[10px] font-mono uppercase tracking-wider shrink-0">Unit 1</span>
                     {% if server.unit1.output_mw is defined and server.unit1.output_mw > 0 %}
-                    <span class="text-[10px] font-mono text-cyan-400 font-semibold truncate" title="Electrical Output: {{ server.unit1.output_mw | compact_num(0) }} MW{% if server.unit1.demand and server.unit1.demand > 0 %} (Demand: {{ server.unit1.demand | compact_num(0) }} MW){% endif %}">{{ server.unit1.output_mw | compact_num(0) }}{% if server.unit1.demand and server.unit1.demand > 0 %}/{{ server.unit1.demand | compact_num(0) }}{% endif %} MW</span>
+                    <span class="text-[10px] font-mono tabular-nums text-blue-400 truncate" title="Electrical Output: {{ server.unit1.output_mw | compact_num(0) }} MW{% if server.unit1.demand and server.unit1.demand > 0 %} (Demand: {{ server.unit1.demand | compact_num(0) }} MW){% endif %}">{{ server.unit1.output_mw | compact_num(0) }}{% if server.unit1.demand and server.unit1.demand > 0 %}/{{ server.unit1.demand | compact_num(0) }}{% endif %} MW</span>
                     {% endif %}
                 </div>
-                <span class="font-mono font-bold text-sm text-white truncate">{{ server.unit1.aprm | compact_num(2) }}%</span>
+                <span class="font-mono font-semibold tabular-nums text-sm text-[#F2F4F7] truncate">{{ server.unit1.aprm | compact_num(2) }}%</span>
             </div>
 
-            <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex flex-col gap-1">
+            <div class="px-4 py-3 flex flex-col gap-1 min-w-0">
                 <div class="flex items-center justify-between gap-1">
-                    <span class="text-gray-400 text-[11px] font-medium shrink-0">Unit 2 APRM</span>
+                    <span class="text-[#636B78] text-[10px] font-mono uppercase tracking-wider shrink-0">Unit 2</span>
                     {% if server.unit2.output_mw is defined and server.unit2.output_mw > 0 %}
-                    <span class="text-[10px] font-mono text-amber-400 font-semibold truncate" title="Electrical Output: {{ server.unit2.output_mw | compact_num(0) }} MW{% if server.unit2.demand and server.unit2.demand > 0 %} (Demand: {{ server.unit2.demand | compact_num(0) }} MW){% endif %}">{{ server.unit2.output_mw | compact_num(0) }}{% if server.unit2.demand and server.unit2.demand > 0 %}/{{ server.unit2.demand | compact_num(0) }}{% endif %} MW</span>
+                    <span class="text-[10px] font-mono tabular-nums text-amber-400 truncate" title="Electrical Output: {{ server.unit2.output_mw | compact_num(0) }} MW{% if server.unit2.demand and server.unit2.demand > 0 %} (Demand: {{ server.unit2.demand | compact_num(0) }} MW){% endif %}">{{ server.unit2.output_mw | compact_num(0) }}{% if server.unit2.demand and server.unit2.demand > 0 %}/{{ server.unit2.demand | compact_num(0) }}{% endif %} MW</span>
                     {% endif %}
                 </div>
-                <span class="font-mono font-bold text-sm text-white truncate">{{ server.unit2.aprm | compact_num(2) }}%</span>
+                <span class="font-mono font-semibold tabular-nums text-sm text-[#F2F4F7] truncate">{{ server.unit2.aprm | compact_num(2) }}%</span>
             </div>
+        </div>
 
-            <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex items-center justify-between col-span-2">
-                <span class="text-gray-400 text-[11px] font-medium flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
-                    </svg>
-                    <span>Points Generation</span>
-                </span>
-                <div class="flex items-center gap-2">
-                    <span class="font-mono font-bold text-xs {% if server.points_rate and server.points_rate > 0 %}text-amber-400{% else %}text-slate-400{% endif %}">
+        <div class="px-4 py-3 flex flex-col gap-1.5 text-xs font-mono">
+            <div class="flex items-center justify-between">
+                <span class="text-[#636B78]">Points Rate</span>
+                <div class="flex items-center gap-1.5">
+                    <span class="tabular-nums font-medium {% if server.points_rate and server.points_rate > 0 %}text-[#F2F4F7]{% else %}text-[#636B78]{% endif %}">
                         {{ server.points_rate_str | default('N/A') }}
                     </span>
                     {% if server.points_rate and server.points_rate >= 2.9 %}
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">MAX</span>
+                    <span class="px-1 py-0.2 rounded text-[9px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">MAX</span>
                     {% endif %}
                 </div>
             </div>
-
             {% if not server.is_private and server.player_count is not none %}
-            <div class="bg-white/5 rounded-xl p-2.5 border border-white/5 flex items-center justify-between col-span-2">
-                <span class="text-gray-400 text-[11px] font-medium flex items-center gap-1.5">
-                    Player Count
-                </span>
-                <span class="font-mono font-bold text-xs {% if server.player_count > 0 %}text-emerald-400{% else %}text-slate-400{% endif %}">
-                    {{ server.player_count }}{% if server.max_players %} / {{ server.max_players }}{% endif %} Players
+            <div class="flex items-center justify-between">
+                <span class="text-[#636B78]">Players</span>
+                <span class="tabular-nums {% if server.player_count > 0 %}text-[#F2F4F7]{% else %}text-[#636B78]{% endif %}">
+                    {{ server.player_count }}{% if server.max_players %}/{{ server.max_players }}{% endif %} Players
                 </span>
             </div>
             {% endif %}
-        </div>
-
-        <div class="flex flex-col gap-1.5 text-xs text-gray-400 font-mono px-1 pt-2 border-t border-white/5">
             <div class="flex items-center justify-between">
-                <span class="flex items-center gap-1.5 text-gray-400">
-                    <svg class="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <span>Server Uptime:</span>
-                </span>
-                <span class="text-blue-300 font-semibold">{{ server.uptime_str }}</span>
+                <span class="text-[#636B78]">Uptime</span>
+                <span class="text-[#9BA3B0] tabular-nums">{{ server.uptime_str }}</span>
             </div>
             <div class="flex items-center justify-between text-[11px]">
-                <span class="text-gray-500">Last heartbeat:</span>
-                <span class="text-gray-300">{{ server.latest_timestamp }}</span>
+                <span class="text-[#636B78]">Snapshots / Heartbeat</span>
+                <span class="text-[#9BA3B0] tabular-nums">{{ server.snapshot_count }} · {{ server.latest_timestamp }}</span>
             </div>
         </div>
     </div>
 
-    <div class="flex flex-col gap-2">
-        <div class="grid grid-cols-2 gap-2">
-            <a href="/servers/{{ server.job_id }}"
-                class="w-full py-2.5 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 rounded-xl text-xs font-semibold font-display transition-all flex items-center justify-center gap-1.5 group shadow-sm">
-                <span>Graphs & Details</span>
-                <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none"
-                    stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 5l7 7-7 7"></path>
-                </svg>
-            </a>
+    <div class="px-4 py-3 border-t border-[#1E2228] bg-[#0C0E11] grid grid-cols-2 gap-2">
+        <a href="/servers/{{ server.job_id }}"
+            class="w-full py-1.5 px-3 bg-[#16191D] hover:bg-[#1B1F25] text-[#F2F4F7] border border-[#272C35] hover:border-[#363D49] rounded-md text-xs font-medium transition-colors duration-150 flex items-center justify-center gap-1.5">
+            <span>Graphs &amp; Details</span>
+        </a>
 
-            <a href="/calculator?jobId={{ server.job_id }}"
-                class="w-full py-2.5 px-3 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 hover:text-blue-200 border border-blue-500/30 rounded-xl text-xs font-semibold font-display transition-all flex items-center justify-center gap-1.5 group shadow-sm"
-                title="Open RTP Web Calculator synced to this server instance">
-                <svg class="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" fill="none"
-                    stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
-                </svg>
-                <span>Calculator</span>
-            </a>
-        </div>
+        <a href="/calculator?jobId={{ server.job_id }}"
+            class="w-full py-1.5 px-3 bg-[#101215] hover:bg-[#16191D] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#1E2228] hover:border-[#272C35] rounded-md text-xs font-medium transition-colors duration-150 flex items-center justify-center gap-1.5"
+            title="Open RTP Web Calculator synced to this server">
+            <span>Calculator</span>
+        </a>
     </div>
 </div>
 <!-- beautify ignore:end -->

@@ -20,7 +20,7 @@ const AdminUtils = (() => {
             }
             if (data.error) return data.error;
         }
-        if (status === 401) return "Your admin session expired — reload the page and log in again.";
+        if (status === 401) return "Your admin session expired. Reload the page and log in again.";
         return status === 429 ? "Too many requests. Please wait a moment." : `Request failed (${status}).`;
     }
 

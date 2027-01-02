@@ -274,7 +274,7 @@ window.EmbedBuilder = (() => {
         try {
             ({ roles, can_ping_all: canPingAll } = await api("/api/admin/discord/roles"));
             sel.innerHTML = '<option value="">Ping a role…</option>' + roles.map((r) =>
-                `<option value="${r.id}">@${esc(r.name)}${r.mentionable || canPingAll ? "" : " (won't notify — not mentionable)"}</option>`).join("");
+                `<option value="${r.id}">@${esc(r.name)}${r.mentionable || canPingAll ? "" : " (not mentionable)"}</option>`).join("");
         } catch (err) {
             sel.innerHTML = `<option value="">Roles unavailable: ${esc(err.message)}</option>`;
         }
@@ -340,7 +340,7 @@ window.EmbedBuilder = (() => {
         if (newPost) {
             if (edit_message_id) return toast("To edit a message, pick the post it's in instead of \"+ New post\".", "error");
             if (!post_title) return toast("Give the new post a title.", "error");
-            if (forums.find((f) => f.id === channel_id)?.requires_tag && !post_tag_id) return toast("This forum requires a tag — pick one.", "error");
+            if (forums.find((f) => f.id === channel_id)?.requires_tag && !post_tag_id) return toast("This forum requires a tag. Pick one first.", "error");
         }
         const msg = readForm();
         if (edit_message_id && !confirm(`Edit message ${edit_message_id} in this channel?`)) return;
@@ -462,7 +462,7 @@ window.EmbedBuilder = (() => {
             if (btn.dataset.hist === "edit") {
                 selectTarget(h.channel_id, targetLabel(h));
                 $("eb-edit-id").value = h.message_id;
-                toast("Loaded — change it and click Send to update the message.");
+                toast("Loaded. Edit it and click Send to update the message.");
             } else {
                 $("eb-edit-id").value = "";
             }

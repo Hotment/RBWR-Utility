@@ -1,21 +1,21 @@
 /* Admin panel Discord bot & tools stylesheet */
 :root {
-    --bg-color: #0b0f19;
-    --card-bg: #121826;
-    --border-color: #1f293d;
-    --text-primary: #ffffff;
-    --text-secondary: #9ca3af;
-    --accent-gold: #3b82f6;
-    --accent-gold-hover: #2563eb;
+    --bg-color: #090A0C;
+    --card-bg: #101215;
+    --border-color: #1E2228;
+    --text-primary: #F2F4F7;
+    --text-secondary: #9BA3B0;
+    --accent-gold: #3B82F6;
+    --accent-gold-hover: #2563EB;
     --discord-blue: #5865F2;
     --discord-blue-hover: #4752C4;
-    --surface-2: #182033;
-    --danger: #f87171;
-    --success: #4ade80;
-    --info: #60a5fa;
-    --warning: #fbbf24;
-    --muted: #6b7280;
-    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+    --surface-2: #16191D;
+    --danger: #F87171;
+    --success: #4ADE80;
+    --info: #60A5FA;
+    --warning: #FBBF24;
+    --muted: #636B78;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 /* Base utility & buttons */
@@ -40,7 +40,6 @@
 
 .btn-gold:hover {
     background-color: var(--accent-gold-hover);
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
 }
 
 button.btn-gold {
@@ -976,8 +975,8 @@ a.qbtn {
     gap: 14px;
     margin-top: 20px;
     padding: 14px 0;
-    background: rgba(10, 11, 16, 0.92);
-    backdrop-filter: blur(6px);
+    background: #090A0C;
+    border-top: 1px solid var(--border-color);
 }
 
 .am-raid {
@@ -1613,57 +1612,31 @@ button.eb-item.active {
 
 /* ---------- overview tiles ---------- */
 .cyber-panel.hover-glow {
-    --tone: #60a5fa;
     position: relative;
-    overflow: hidden;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
 }
-.cyber-panel.hover-glow:has(> div.text-rose-400) { --tone: #fb7185; }
-.cyber-panel.hover-glow:has(> div.text-blue-400) { --tone: #60a5fa; }
-.cyber-panel.hover-glow:has(> div.text-amber-400) { --tone: #fbbf24; }
-.cyber-panel.hover-glow:has(> div.text-indigo-400) { --tone: #818cf8; }
-.cyber-panel.hover-glow:has(> div.text-emerald-400) { --tone: #34d399; }
-.cyber-panel.hover-glow:has(> div.text-purple-400) { --tone: #c084fc; }
-.cyber-panel.hover-glow:has(> div.text-pink-400) { --tone: #f472b6; }
-.cyber-panel.hover-glow:has(> div.text-cyan-400) { --tone: #22d3ee; }
 .cyber-panel.hover-glow::after {
     content: "\2192";
     position: absolute;
-    top: 26px;
-    right: 24px;
-    font-size: 1.1rem;
-    color: var(--tone);
+    top: 18px;
+    right: 18px;
+    font-size: 0.9rem;
+    color: #9BA3B0;
     opacity: 0;
-    transform: translateX(-8px);
-    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 150ms ease-out;
     pointer-events: none;
 }
-.cyber-panel.hover-glow > * { position: relative; }
-.cyber-panel.hover-glow > div:first-child { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease; }
 .cyber-panel.hover-glow:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--tone) 40%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 22px 44px -20px rgba(0, 0, 0, 0.9),
-        0 18px 50px -30px color-mix(in srgb, var(--tone) 70%, transparent);
+    border-color: #363D49;
+    background-color: #16191D;
 }
-.cyber-panel.hover-glow:hover::after { opacity: 1; transform: none; }
-.cyber-panel.hover-glow:hover > div:first-child { transform: scale(1.06) rotate(-3deg); }
-.cyber-panel.hover-glow:active { transform: translateY(-1px) scale(0.99); }
+.cyber-panel.hover-glow:hover::after { opacity: 1; }
+.cyber-panel.hover-glow:active { background-color: #1B1F25; }
 
 /* ---------- view switch ---------- */
-@keyframes adm-view-in {
-    from { opacity: 0; transform: translateY(6px); }
-}
-@media (prefers-reduced-motion: no-preference) {
-    .view-section:not(.hidden) { animation: adm-view-in 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-}
 @media (prefers-reduced-motion: reduce) {
     .cyber-panel.hover-glow,
-    .cyber-panel.hover-glow::after,
-    .cyber-panel.hover-glow > div:first-child { transition: none; }
-    .cyber-panel.hover-glow:hover,
-    .cyber-panel.hover-glow:active,
-    .cyber-panel.hover-glow:hover > div:first-child { transform: none; }
+    .cyber-panel.hover-glow::after { transition: none; }
 }
 
 /* ---------- overview: one row of indicators (js/admin/overview.js) ----------

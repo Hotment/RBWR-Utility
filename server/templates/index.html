@@ -39,207 +39,176 @@
 
 {% block content %}
 <main
-    class="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-20 w-full flex flex-col gap-16 md:gap-24 overflow-x-hidden">
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 items-center">
-        <div class="lg:col-span-7 flex flex-col gap-6">
-            <div
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-800/40 border border-zinc-700/50 text-xs font-medium text-zinc-300 w-fit whitespace-nowrap">
-                Latest Calculator Version {{ latest_version }}
+    class="flex-grow max-w-[1480px] min-[2100px]:max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-8 md:py-12 w-full flex flex-col gap-12 md:gap-14 overflow-x-hidden">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-6 flex flex-col gap-5">
+            <div class="flex items-center gap-3 text-xs font-mono text-[#636B78]">
+                <span class="text-[#F2F4F7]">v{{ latest_version }}</span>
+                <span class="text-[#272C35]">/</span>
+                <span>Windows, Linux, macOS</span>
             </div>
             <h1
-                class="text-3xl sm:text-4xl md:text-6xl font-display font-semibold tracking-tight text-white leading-tight">
-                APRM & Thermal Solver for <span class="text-blue-500">RBWR</span>
+                class="text-3xl sm:text-4xl lg:text-5xl 2xl:text-6xl font-semibold tracking-[-0.03em] text-[#F2F4F7] leading-[1.06]">
+                APRM &amp; Thermal Solver for RBWR
             </h1>
-            <p class="text-gray-400 text-base md:text-lg leading-relaxed max-w-xl">
-                A lightweight, borderless desktop overlay for the Realistic Boiling Water Reactor (RBWR) Roblox game.
-                Calculate reactor power (APRM) and steam flow requirements in real-time.
+            <p class="text-[#9BA3B0] text-base 2xl:text-lg leading-relaxed max-w-xl">
+                Borderless desktop overlay for Realistic Boiling Water Reactor on Roblox.
+                Calculates target reactor power (APRM) and steam flow from live demand.
             </p>
-            <div class="flex flex-col sm:flex-row gap-4 mt-2">
+            <div class="flex flex-wrap items-center gap-3 mt-1">
                 <a href="https://github.com/Hotment/RBWR-Utility/releases/latest"
-                    class="px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition flex items-center justify-center gap-3 shadow-lg shadow-blue-500/10 tracking-wide text-sm whitespace-nowrap">
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                    class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md transition-colors duration-150 inline-flex items-center justify-center gap-2 text-sm whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                         xmlns="http://www.w3.org/2000/svg">
                         <path stroke-linecap="round" stroke-linejoin="round"
                             d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3">
                         </path>
                     </svg>
-                    Download Latest (GitHub)
+                    Download v{{ latest_version }}
+                </a>
+                <a href="/calculator"
+                    class="px-4 py-2.5 border border-[#272C35] hover:border-[#363D49] bg-[#101215] hover:bg-[#16191D] rounded-md font-medium transition-colors duration-150 text-[#F2F4F7] inline-flex items-center justify-center text-sm whitespace-nowrap">
+                    Open Web Calculator
                 </a>
                 <a href="/discord" target="_blank" rel="noopener"
-                    class="px-6 py-3.5 bg-[#5865F2]/15 hover:bg-[#5865F2]/25 text-[#5865F2] hover:text-white border border-[#5865F2]/30 hover:border-[#5865F2]/60 rounded-xl font-medium transition flex items-center justify-center gap-2.5 text-sm tracking-wide shadow-lg shadow-[#5865F2]/5 whitespace-nowrap">
-                    <svg class="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24">
-                        <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-                    </svg>
-                    Discord Server
+                    class="px-3 py-2.5 text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors duration-150 inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
+                    Discord
                 </a>
-                <a href="https://github.com/Hotment/RBWR-Utility" target="_blank"
-                    class="px-6 py-3.5 border border-white/10 hover:border-white/20 rounded-xl font-medium transition text-gray-300 hover:text-white flex items-center justify-center gap-2 text-sm bg-white/5 hover:bg-white/10 whitespace-nowrap">
-                    Source Code
+                <a href="https://github.com/Hotment/RBWR-Utility" target="_blank" rel="noopener"
+                    class="px-3 py-2.5 text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors duration-150 inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
+                    Source
                 </a>
             </div>
         </div>
 
-        <div class="lg:col-span-5 flex justify-center items-center">
-            <div class="relative group max-w-full">
+        <div class="lg:col-span-6 flex justify-center lg:justify-end items-center">
+            <div class="max-w-full rounded-lg border border-[#1E2228] bg-[#101215] p-3">
                 <img src="/static/rbwrapp.png"
                     srcset="/static/rbwrapp-preview.png 1x, /static/rbwrapp.png 2x"
                     alt="RBWR Overlay HUD Preview"
-                    class="relative w-[480px] max-w-full drop-shadow-[0_20px_40px_rgba(0,0,0,0.8)] transition-transform duration-300 group-hover:scale-[1.01]"
+                    class="w-[460px] xl:w-[520px] min-[2100px]:w-[640px] max-w-full rounded"
                     loading="eager"
                     decoding="async">
             </div>
         </div>
     </section>
 
-    <section id="features" class="flex flex-col gap-12 scroll-mt-24">
-        <div class="text-center flex flex-col items-center gap-3">
-            <h2 class="text-3xl font-display font-semibold tracking-tight text-white">
-                Key Features
-            </h2>
-            <p class="text-gray-400 text-sm max-w-md">
-                Designed to sit seamlessly on top of Roblox for quick monitoring.
-            </p>
+    <section id="features" class="scroll-mt-20 border-y border-[#1E2228]">
+        <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#1E2228]">
+            <div class="py-6 md:pr-8 2xl:pr-10 flex flex-col gap-2">
+                <span class="font-mono text-[11px] text-[#636B78]">01</span>
+                <h2 class="text-base font-semibold text-[#F2F4F7] tracking-[-0.015em]">Borderless Overlay</h2>
+                <p class="text-[#9BA3B0] text-sm leading-relaxed">
+                    Stays on top of the game window with adjustable opacity from 30% to 100%.
+                </p>
+            </div>
+
+            <div class="py-6 md:px-8 2xl:px-10 flex flex-col gap-2">
+                <span class="font-mono text-[11px] text-[#636B78]">02</span>
+                <h2 class="text-base font-semibold text-[#F2F4F7] tracking-[-0.015em]">Live API Sync</h2>
+                <p class="text-[#9BA3B0] text-sm leading-relaxed">
+                    Pulls current demand, next demand, and demand timers directly from the official API.
+                </p>
+            </div>
+
+            <div class="py-6 md:pl-8 2xl:pl-10 flex flex-col gap-2">
+                <span class="font-mono text-[11px] text-[#636B78]">03</span>
+                <h2 class="text-base font-semibold text-[#F2F4F7] tracking-[-0.015em]">Pump Load Accounting</h2>
+                <p class="text-[#9BA3B0] text-sm leading-relaxed">
+                    Factors in feedwater, condenser, and recirculation pump power usage when solving for target APRM.
+                </p>
+            </div>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div class="premium-glass p-6 rounded-2xl flex flex-col gap-4 interactive-card">
-                <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M9 4.5v15m6-15v15m-10.5-3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z">
-                        </path>
-                    </svg>
-                </div>
-                <h3 class="text-lg font-semibold text-gray-200">Borderless HUD Mode</h3>
-                <p class="text-gray-400 text-sm leading-relaxed">
-                    A borderless window that stays on top of Roblox. You can easily adjust the window opacity from 30%
-                    to 100% in settings.
-                </p>
-            </div>
-
-            <div class="premium-glass p-6 rounded-2xl flex flex-col gap-4 interactive-card">
-                <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99">
-                        </path>
-                    </svg>
-                </div>
-                <h3 class="text-lg font-semibold text-gray-200">Automatic Updates via Official API</h3>
-                <p class="text-gray-400 text-sm leading-relaxed">
-                    Automatically synchronizes target demand values, and countdown timers in real-time
-                    directly through the official API.
-                </p>
-            </div>
-
-            <div class="premium-glass p-6 rounded-2xl flex flex-col gap-4 interactive-card">
-                <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M9 7.5L12 10.5M12 10.5L15 7.5M12 10.5V16.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
-                <h3 class="text-lg font-semibold text-gray-200">Dynamic Power Solver</h3>
-                <p class="text-gray-400 text-sm leading-relaxed">
-                    Calculates exact thermal requirements by dynamically factoring in power usage from feedwater,
-                    condenser, and recirculation pumps.
-                </p>
-            </div>
     </section>
 
-    <section id="download" class="scroll-mt-24">
-        <div class="premium-glass rounded-2xl p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-8 items-start shadow-xl">
-            <div class="md:col-span-8 flex flex-col gap-4 min-w-0">
-                <span class="font-mono text-[10px] font-bold w-fit uppercase whitespace-nowrap">CURRENT BUILD
-                    DETAILS</span>
-                <h3 class="text-2xl font-semibold text-gray-200">Release Package: v{{ latest_version }}</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono text-gray-500">
-                    <div class="whitespace-nowrap">COMPILED ON: <span class="text-gray-300">{{ release_date }}</span>
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <section id="download" class="xl:col-span-7 scroll-mt-20">
+            <div class="bg-[#101215] border border-[#1E2228] rounded-lg p-5 sm:p-6 flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2228] pb-3.5">
+                    <div class="flex items-baseline gap-3">
+                        <h2 class="text-lg font-semibold text-[#F2F4F7]">Release v{{ latest_version }}</h2>
+                        <span class="text-xs font-mono text-[#636B78]">Built {{ release_date }}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <a href="https://github.com/Hotment/RBWR-Utility/releases" target="_blank" rel="noopener"
+                            class="py-1.5 px-3 bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-[#9BA3B0] hover:text-[#F2F4F7] font-mono rounded-md transition-colors duration-150 text-xs whitespace-nowrap">
+                            All Releases
+                        </a>
+                        <a href="https://github.com/Hotment/RBWR-Utility/releases/latest"
+                            class="py-1.5 px-3.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md inline-flex items-center gap-1.5 transition-colors duration-150 text-xs whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3">
+                                </path>
+                            </svg>
+                            Download Release
+                        </a>
                     </div>
                 </div>
                 <div
-                    class="text-sm text-gray-400 bg-black/20 p-4 rounded-xl border border-white/5 leading-relaxed font-mono flex flex-col min-w-0">
-                    <strong class="text-gray-200 block mb-2 shrink-0">Release Changelog:</strong>
-                    <div class="max-h-64 sm:max-h-80 overflow-y-auto pr-2 break-words">
+                    class="text-sm text-[#9BA3B0] bg-[#0C0E11] p-4 rounded-md border border-[#1E2228] leading-relaxed font-mono flex flex-col min-w-0">
+                    <div class="text-[11px] uppercase tracking-wider text-[#636B78] mb-2">Changelog</div>
+                    <div class="max-h-72 xl:max-h-80 overflow-y-auto pr-2 break-words">
                         <div class="text-xs sm:text-sm leading-relaxed">{{ release_notes | release_md }}</div>
                     </div>
                 </div>
             </div>
-            <div class="md:col-span-4 flex flex-col gap-4 self-start">
-                <a href="https://github.com/Hotment/RBWR-Utility/releases/latest"
-                    class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl flex items-center justify-center gap-3 transition tracking-wide text-sm shadow-lg shadow-blue-500/10 whitespace-nowrap">
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5"
-                        viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3">
-                        </path>
-                    </svg>
-                    Download
-                </a>
-            </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="feedback" class="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12">
-        <div class="lg:col-span-5 flex flex-col gap-4">
-            <h2 class="text-3xl font-display font-semibold tracking-tight text-white">
-                Send Feedback
-            </h2>
-            <p class="text-gray-400 text-sm leading-relaxed">
-                Have an idea or a suggestion to improve the calculator? Send it directly to the developer.
-            </p>
-            <div
-                class="text-xs text-gray-500 font-mono flex flex-col gap-2 bg-black/20 p-4 rounded-xl border border-white/5">
-                <div class="text-gray-300 font-semibold">// SUGGESTION / FEEDBACK GUIDELINES</div>
-                <div>1. Please do not spam suggestions.</div>
-                <div>2. Submissions are limited to 1 suggestion every 30 minutes.</div>
-            </div>
-        </div>
+        <section id="feedback" class="xl:col-span-5 scroll-mt-20">
+            <div class="bg-[#101215] border border-[#1E2228] p-5 sm:p-6 rounded-lg flex flex-col gap-4">
+                <div class="flex flex-col gap-1 border-b border-[#1E2228] pb-3.5">
+                    <h2 class="text-lg font-semibold tracking-[-0.015em] text-[#F2F4F7]">
+                        Send Feedback
+                    </h2>
+                    <p class="text-[#9BA3B0] text-xs leading-relaxed">
+                        Send a suggestion directly to the developer. Limited to 1 submission every 30 minutes.
+                    </p>
+                </div>
 
-        <div class="lg:col-span-7 premium-glass p-5 md:p-8 rounded-2xl">
-            <form id="feedback-form" class="flex flex-col gap-5">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="flex flex-col gap-2 group">
-                        <label for="name"
-                            class="text-xs font-medium text-gray-400 group-focus-within:text-blue-400 transition-colors">Name</label>
-                        <input type="text" id="name" placeholder="Leave empty for anonymous"
-                            class="premium-input px-4 py-3 rounded-xl text-sm font-mono h-11">
+                <form id="feedback-form" class="flex flex-col gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex flex-col gap-1.5">
+                            <label for="name"
+                                class="text-xs font-medium text-[#9BA3B0]">Name</label>
+                            <input type="text" id="name" placeholder="Leave empty for anonymous"
+                                class="premium-input px-3 py-2 rounded-md text-xs font-mono h-9">
+                        </div>
+                        <div class="flex items-center sm:pt-5">
+                            <label
+                                class="flex items-center gap-2 cursor-pointer text-xs text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors duration-150 whitespace-nowrap">
+                                <input type="checkbox" id="anonymous" class="premium-checkbox">
+                                <span>Submit as Anonymous</span>
+                            </label>
+                        </div>
                     </div>
-                    <div class="flex items-center pt-2 md:pt-6">
-                        <label
-                            class="flex items-center gap-3 cursor-pointer group text-sm font-medium text-gray-400 group-hover:text-gray-300 transition-colors whitespace-nowrap">
-                            <input type="checkbox" id="anonymous" class="premium-checkbox">
-                            <span>Submit as Anonymous</span>
-                        </label>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="suggestion"
+                            class="text-xs font-medium text-[#9BA3B0]">Suggestion or Feedback</label>
+                        <textarea id="suggestion" required rows="5" placeholder="Write your suggestion or feedback here..."
+                            class="premium-input px-3 py-2.5 rounded-md text-xs font-mono resize-none"></textarea>
                     </div>
-                </div>
 
-                <div class="flex flex-col gap-2 group">
-                    <label for="suggestion"
-                        class="text-xs font-medium text-gray-400 group-focus-within:text-blue-400 transition-colors">Suggestion
-                        or Feedback</label>
-                    <textarea id="suggestion" required rows="4" placeholder="Write your suggestion or feedback here..."
-                        class="premium-input px-4 py-3 rounded-xl text-sm font-mono resize-none"></textarea>
-                </div>
+                    {% if turnstile_enabled and not is_authenticated_user %}
+                    <div>
+                        <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="dark"></div>
+                    </div>
+                    {% endif %}
 
-                {% if turnstile_enabled and not is_authenticated_user %}
-                <div>
-                    <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="dark"></div>
-                </div>
-                {% endif %}
+                    <div id="form-status" class="hidden text-xs font-mono p-3 rounded-md"></div>
 
-                <div id="form-status" class="hidden text-xs font-mono p-3 rounded-xl"></div>
-
-                <button type="submit" id="submit-btn"
-                    class="px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition text-sm tracking-wide shadow-lg shadow-blue-500/10 whitespace-nowrap">
-                    Submit Suggestion
-                </button>
-            </form>
-        </div>
-    </section>
+                    <div class="flex justify-end">
+                        <button type="submit" id="submit-btn"
+                            class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md transition-colors duration-150 text-xs whitespace-nowrap">
+                            Submit Suggestion
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
 
 </main>
 {% endblock %}
@@ -268,7 +237,7 @@
             const tsInput = document.querySelector('#feedback-form [name="cf-turnstile-response"]');
             turnstileToken = tsInput ? tsInput.value.trim() : "";
             if (!turnstileToken) {
-                statusDiv.className = 'text-xs font-mono p-3 rounded-xl bg-red-950/20 text-red-400 border border-red-500/20';
+                statusDiv.className = 'text-xs font-mono p-3 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/25';
                 statusDiv.innerText = "Error: Please complete the CAPTCHA verification.";
                 statusDiv.classList.remove('hidden');
                 return;
@@ -298,8 +267,8 @@
             const data = await response.json();
 
             if (response.ok) {
-                statusDiv.className = 'text-xs font-mono p-3 rounded-xl bg-emerald-950/20 text-emerald-400 border border-emerald-500/20';
-                statusDiv.innerText = "Success: Feedback submitted successfully.";
+                statusDiv.className = 'text-xs font-mono p-3 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+                statusDiv.innerText = "Feedback submitted.";
                 statusDiv.classList.remove('hidden');
 
                 nameField.value = '';
@@ -311,12 +280,12 @@
                 }
             } else {
                 const errorMsg = data.detail || "Server failed to process suggestion.";
-                statusDiv.className = 'text-xs font-mono p-3 rounded-xl bg-red-950/20 text-red-400 border border-red-500/20';
+                statusDiv.className = 'text-xs font-mono p-3 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/25';
                 statusDiv.innerText = `Error: ${errorMsg}`;
                 statusDiv.classList.remove('hidden');
             }
         } catch (err) {
-            statusDiv.className = 'text-xs font-mono p-3 rounded-xl bg-red-950/20 text-red-400 border border-red-500/20';
+            statusDiv.className = 'text-xs font-mono p-3 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/25';
             statusDiv.innerText = "Error: Failed to connect to server.";
             statusDiv.classList.remove('hidden');
         } finally {

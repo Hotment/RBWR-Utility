@@ -1,4 +1,4 @@
-/* Admin panel: Discord bot sections — direct messages, moderation & warnings, autorole and the error monitor.
+/* Admin panel: Discord bot sections (direct messages, moderation & warnings, autorole, error monitor).
    The embed builder, automod and welcome/FAQ/custom commands live in embeds.js, automod.js and botconfig.js.
    admin_panel.html calls AdminBot.show(view) whenever a section is opened. */
 window.AdminBot = (() => {
@@ -39,7 +39,7 @@ window.AdminBot = (() => {
             if (ov) ov.textContent = open;
             $("errors-alert").innerHTML = data.alerts_configured
                 ? ""
-                : '<div class="alert info">Discord alerts are off — set <code>DISCORD_BOT_TOKEN</code> and <code>DISCORD_ERROR_ALERT_CHANNEL_ID</code> in <code>.env</code>. Errors are still recorded here.</div>';
+                : '<div class="alert info">Discord alerts are off. Set <code>DISCORD_BOT_TOKEN</code> and <code>DISCORD_ERROR_ALERT_CHANNEL_ID</code> in <code>.env</code>. Errors are still recorded here.</div>';
             if (state.view === "errors") renderErrors();
         } catch (err) {
             if (state.view === "errors") toast(err.message, "error");
@@ -83,7 +83,7 @@ window.AdminBot = (() => {
     async function sendTestAlert() {
         try {
             const res = await api("/api/admin/errors/test", { method: "POST", body: {} });
-            toast(res.sent ? "Test alert recorded and sent to Discord." : "Test alert recorded (it couldn't be sent to Discord — check the bot token and alert channel).");
+            toast(res.sent ? "Test alert recorded and sent to Discord." : "Test alert recorded (could not send to Discord; check the bot token and alert channel).");
             await loadErrors();
         } catch (err) { toast(err.message, "error"); }
     }
@@ -210,7 +210,7 @@ window.AdminBot = (() => {
                             <span title="${esc(AdminUtils.fmtDate(m.at))}">${esc(AdminUtils.timeAgo(m.at))}</span></div>
                         ${dmBody(m)}
                     </div>
-                </div>`).join("") : '<div class="tk-empty">No messages yet — say hi.</div>';
+                </div>`).join("") : '<div class="tk-empty">No messages yet.</div>';
 
             if (atBottom || box.dataset.loaded !== open.user_id) box.scrollTop = box.scrollHeight;
             box.dataset.loaded = open.user_id;
@@ -361,14 +361,14 @@ window.AdminBot = (() => {
         const m = state.modMember;
         const timedOut = m.timeout_until && new Date(m.timeout_until) > new Date();
         const off = m.problem ? "disabled" : "";
-        const when = (iso) => iso ? `<span title="${esc(AdminUtils.fmtDate(iso))}">${esc(AdminUtils.timeAgo(iso))}</span>` : "—";
+        const when = (iso) => iso ? `<span title="${esc(AdminUtils.fmtDate(iso))}">${esc(AdminUtils.timeAgo(iso))}</span>` : "-";
         $("mod-member").innerHTML = `
             <div class="dm-head">${AdminUtils.avatar(m.avatar, m.name)}
                 <div><strong>${esc(m.name)}</strong><div class="tk-sub">@${esc(m.username)} · <code>${esc(m.id)}</code>${m.bot ? " · bot" : ""}</div></div>
             </div>
             ${m.problem ? `<div class="alert error">${esc(m.problem)}</div>` : ""}
             <div class="mod-info">
-                <div><span class="adm-label">Nickname</span>${esc(m.nick || "—")}</div>
+                <div><span class="adm-label">Nickname</span>${esc(m.nick || "-")}</div>
                 <div><span class="adm-label">Account created</span>${when(m.created_at)}</div>
                 <div><span class="adm-label">Joined server</span>${when(m.joined_at)}</div>
                 <div><span class="adm-label">Timeout</span>${timedOut ? `until ${esc(AdminUtils.fmtDate(m.timeout_until))}` : "None"}</div>
@@ -445,13 +445,13 @@ window.AdminBot = (() => {
         document.querySelectorAll("#mod-member [data-mod-action]").forEach((b) => { b.disabled = true; });
         try {
             const res = await api(`/api/admin/moderation/members/${encodeURIComponent(m.id)}`, { method: "POST", body });
-            toast(`${m.name} — ${res.result}.`);
+            toast(`${m.name}: ${res.result}.`);
             if (res.member) {
                 state.modMember = res.member;
                 renderModMember();
             } else {
                 state.modMember = null;
-                $("mod-member").innerHTML = `<div class="empty">${esc(m.name)} — ${esc(res.result)}.</div>`;
+                $("mod-member").innerHTML = `<div class="empty">${esc(m.name)}: ${esc(res.result)}.</div>`;
                 renderModResults();
                 loadModBans();
             }
@@ -469,7 +469,7 @@ window.AdminBot = (() => {
                     <tr>
                         <td><div class="auth-user">${AdminUtils.avatar(b.avatar, b.name, "sm")}
                             <div class="eb-item-main"><strong>${esc(b.name)}</strong><span class="tk-sub">@${esc(b.username)} · <code>${esc(b.id)}</code></span></div></div></td>
-                        <td>${esc(b.reason || "—")}</td>
+                        <td>${esc(b.reason || "-")}</td>
                         <td style="text-align:right"><button type="button" class="qbtn c-green" data-mod-unban="${esc(b.id)}" data-name="${esc(b.name)}">Unban</button></td>
                     </tr>`).join("")
                 : '<tr><td colspan="3" class="adm-hint">Nobody is banned.</td></tr>';
@@ -523,7 +523,7 @@ window.AdminBot = (() => {
                 </select>
                 <button type="button" class="qbtn c-red" data-rule-remove="${i}">Remove</button>
             </div>`).join("")
-            : '<div class="adm-hint">No rules — warnings never trigger an automatic action.</div>';
+            : '<div class="adm-hint">No rules configured. Warnings will not trigger automatic actions.</div>';
     }
 
     // ------------------------------------------------------------ autorole
@@ -546,15 +546,15 @@ window.AdminBot = (() => {
         if (d.role?.problem) problems.push(d.role.problem);
         if (!d.members_intent) problems.push("The Server Members Intent is disabled in the Discord Developer Portal, so the bot doesn't see members joining.");
         let alert;
-        if (!d.role) alert = '<div class="alert info">No autorole is set — new members don\'t get any role. Pick a role below.</div>';
+        if (!d.role) alert = '<div class="alert info">No autorole is set. New members will not receive a role until you pick one below.</div>';
         else if (problems.length) alert = `<div class="alert error"><strong>Autorole can't work right now:</strong><br>${problems.map(esc).join("<br>")}</div>`;
-        else if (!d.enabled) alert = `<div class="alert info">Autorole is disabled — <strong>@${esc(d.role.name)}</strong> is set but not given to new members.</div>`;
-        else alert = `<div class="alert success">Autorole is working — new members get <strong>@${esc(d.role.name)}</strong>.</div>`;
+        else if (!d.enabled) alert = `<div class="alert info">Autorole is disabled. <strong>@${esc(d.role.name)}</strong> is selected but not assigned to new members.</div>`;
+        else alert = `<div class="alert success">Autorole is active. New members receive <strong>@${esc(d.role.name)}</strong>.</div>`;
         $("ar-alert").innerHTML = alert;
         $("ar-guild").textContent = d.guild;
 
         if (withForm) {
-            $("ar-role").innerHTML = '<option value="">— No role —</option>' + d.roles.map((r) =>
+            $("ar-role").innerHTML = '<option value="">No role</option>' + d.roles.map((r) =>
                 `<option value="${esc(r.id)}">@${esc(r.name)}${r.problem ? " (bot can't assign it)" : ""}</option>`).join("");
             $("ar-role").value = d.configured_role_id || "";
             $("ar-enabled").checked = d.enabled;

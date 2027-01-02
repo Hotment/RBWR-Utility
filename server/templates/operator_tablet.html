@@ -18,19 +18,19 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RBWR Utility">
 <meta property="og:title" content="RBWR Web Operator Tablet Emulator">
-<meta property="og:description" content="Virtual RBWR Operator Tablet interface. Reactor metrics, and plant monitoring from any browser.">
+<meta property="og:description" content="Virtual RBWR Operator Tablet interface for live reactor metrics and plant monitoring in the browser.">
 <meta property="og:image" content="{{ url_for('static', filename='favicon.png', _external=True) }}">
 
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RBWR Web Operator Tablet Emulator">
-<meta name="twitter:description" content="Virtual RBWR Operator Tablet interface. Reactor metrics, and plant monitoring from any browser.">
+<meta name="twitter:description" content="Virtual RBWR Operator Tablet interface for live reactor metrics and plant monitoring in the browser.">
 <meta name="twitter:image" content="{{ url_for('static', filename='favicon.png', _external=True) }}">
 
 {% from "_discord_embed.html" import standard_component_embed %}
 {{ standard_component_embed(
     title="RBWR Web Operator Tablet Emulator",
     subtitle="Virtual Annunciator & Monitoring Panel",
-    description="Virtual RBWR Operator Tablet interface. Reactor metrics, and plant monitoring from any browser.",
+    description="Virtual RBWR Operator Tablet interface for live reactor metrics and plant monitoring in the browser.",
     accent_color="#3b82f6",
     primary_label="Launch Tablet",
     primary_url=request.url if request else url_for('operator_tablet_page', _external=True),
@@ -237,14 +237,11 @@
     }
 
     .tablet-theme-overlay .tablet-bezel {
-        background: rgba(18, 18, 23, 0.75);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 24px;
-        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9),
-            0 0 30px rgba(59, 130, 246, 0.08),
-            inset 0 1px 0 rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(16px);
-        padding: 16px;
+        background: #101215;
+        border: 1px solid #272C35;
+        border-radius: 10px;
+        box-shadow: none;
+        padding: 12px;
     }
 
     .tablet-theme-overlay .tablet-camera-notch,
@@ -253,11 +250,11 @@
     }
 
     .tablet-theme-overlay .tablet-screen {
-        background-color: #0b0c10;
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
-        font-family: 'JetBrains Mono', monospace;
+        background-color: #090A0C;
+        border-radius: 6px;
+        border: 1px solid #1E2228;
+        box-shadow: none;
+        font-family: 'IBM Plex Mono', monospace;
     }
 
     .tablet-theme-overlay .tablet-header {
@@ -390,28 +387,27 @@
 <div
     class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start w-full overflow-x-hidden">
     <div class="w-full lg:w-96 shrink-0 flex flex-col gap-4">
-        <div class="bg-surfaceElevated border border-border p-4 sm:p-5 rounded-2xl shadow-xl backdrop-blur-md">
-            <h1 class="text-base font-bold text-white flex items-center gap-2 mb-3 whitespace-nowrap">
+        <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg">
+            <h1 class="text-base font-semibold text-[#F2F4F7] mb-2.5 whitespace-nowrap">
                 RBWR Operator Tablet
             </h1>
-            <p class="text-xs text-gray-400 mb-4">
+            <p class="text-xs text-[#9BA3B0] mb-4 leading-relaxed">
                 Enter your server's <code
-                    class="text-blue-400 bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-800/40 whitespace-nowrap">Job ID</code>
+                    class="text-[#F2F4F7] bg-[#16191D] px-1.5 py-0.5 rounded border border-[#272C35] whitespace-nowrap">Job ID</code>
                 or <code
-                    class="text-blue-400 bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-800/40 whitespace-nowrap">Server ID</code>
+                    class="text-[#F2F4F7] bg-[#16191D] px-1.5 py-0.5 rounded border border-[#272C35] whitespace-nowrap">Server ID</code>
                 (e.g. <span class="text-amber-300 font-mono whitespace-nowrap">77f6-4b2f</span> or run <span
                     class="text-amber-300 font-mono whitespace-nowrap">!serverinfo</span> in game).
             </p>
 
             <label for="jobIdInput"
-                class="block text-[11px] font-medium text-gray-400 mb-1 tracking-wider uppercase whitespace-nowrap">Select
-                / Enter Job ID or Server ID</label>
+                class="block text-[11px] font-mono text-[#636B78] mb-1.5 tracking-wider uppercase whitespace-nowrap">Job ID or Server ID</label>
             <div class="flex gap-2 items-center">
                 <input type="text" id="jobIdInput" list="jobIdDatalist" autocomplete="off"
                     placeholder="Paste or select Job ID or Server ID..."
-                    class="flex-1 min-w-0 bg-background border border-white/15 focus:border-blue-500 text-white text-sm rounded-xl px-3.5 py-2.5 outline-none font-mono transition-all">
+                    class="premium-input flex-1 min-w-0 text-sm rounded-md px-3 py-2 outline-none font-mono">
                 <button id="refreshApiBtn" title="Refresh Servers API"
-                    class="p-2.5 bg-white/5 hover:bg-white/10 border border-white/15 text-gray-300 hover:text-white rounded-xl transition-all shrink-0 flex items-center justify-center">
+                    class="p-2 bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-[#9BA3B0] hover:text-[#F2F4F7] rounded-md transition-colors duration-150 shrink-0 flex items-center justify-center">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
@@ -423,35 +419,33 @@
         </div>
 
         <div
-            class="bg-surfaceElevated border border-border p-4 rounded-2xl shadow-xl backdrop-blur-md flex flex-col gap-2 text-xs text-gray-400">
-            <span id="activeServersCount" class="font-mono text-zinc-300 whitespace-nowrap">Servers Active: --</span>
-            <span id="lastHeartbeatText" class="font-mono text-zinc-400 whitespace-nowrap">Last Heartbeat: --</span>
-            <div class="flex items-center gap-2 pt-1 border-t border-white/5">
+            class="bg-[#101215] border border-[#1E2228] p-4 rounded-lg flex flex-col gap-2 text-xs text-[#9BA3B0]">
+            <span id="activeServersCount" class="font-mono text-[#F2F4F7] whitespace-nowrap">Servers Active: --</span>
+            <span id="lastHeartbeatText" class="font-mono text-[#9BA3B0] whitespace-nowrap">Last Heartbeat: --</span>
+            <div class="flex items-center gap-2 pt-2 border-t border-[#1E2228]">
                 <span id="statusIndicator"
                     class="inline-flex items-center text-emerald-400 font-medium whitespace-nowrap">
                     Live Auto-syncing
                 </span>
             </div>
-            <span class="text-zinc-500 whitespace-nowrap">Refreshes every 1 min</span>
+            <span class="text-[#636B78] font-mono text-[11px] whitespace-nowrap">Refreshes every 1 min</span>
         </div>
 
         <div
-            class="bg-surfaceElevated border border-border p-4 rounded-2xl shadow-xl backdrop-blur-md flex flex-col gap-2.5">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-white font-display">Tablet Style</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/10 text-xs font-mono">
+            class="bg-[#101215] border border-[#1E2228] p-4 rounded-lg flex flex-col gap-2.5">
+            <span class="text-xs font-semibold text-[#F2F4F7]">Tablet Style</span>
+            <div class="grid grid-cols-2 gap-1 p-1 bg-[#0C0E11] rounded-md border border-[#1E2228] text-xs font-mono">
                 <button type="button" id="btnThemeOg" onclick="setTabletTheme('og')"
-                    class="py-2 px-2.5 rounded-lg text-center transition-all cursor-pointer font-medium bg-white/15 text-white shadow-sm">
+                    class="py-1.5 px-2.5 rounded text-center transition-colors duration-150 cursor-pointer font-medium bg-[#1B1F25] text-[#F2F4F7]">
                     Classic (OG)
                 </button>
                 <button type="button" id="btnThemeOverlay" onclick="setTabletTheme('overlay')"
-                    class="py-2 px-2.5 rounded-lg text-center transition-all cursor-pointer font-medium text-gray-400 hover:text-white hover:bg-white/5">
+                    class="py-1.5 px-2.5 rounded text-center transition-colors duration-150 cursor-pointer font-medium text-[#9BA3B0] hover:text-[#F2F4F7]">
                     Overlay HUD
                 </button>
             </div>
-            <p class="text-[11px] text-gray-400">
-                Switch between the in-game physical tablet simulation and the dark cyber overlay style.
+            <p class="text-[11px] text-[#636B78]">
+                Switch between the in-game tablet look and the dark overlay style.
             </p>
         </div>
     </div>
@@ -463,10 +457,10 @@
 
             <div class="tablet-screen relative">
                 <div id="tabPausedOverlay"
-                    class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6 rounded-xl cursor-pointer"
+                    class="hidden absolute inset-0 bg-[#090A0C]/90 z-50 flex flex-col items-center justify-center text-center p-6 rounded-md cursor-pointer"
                     onclick="resumeTabletSync()">
                     <div
-                        class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mb-3 animate-pulse">
+                        class="w-10 h-10 rounded-md bg-[#16191D] border border-[#272C35] text-amber-400 flex items-center justify-center mb-3">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                         </svg>
@@ -792,15 +786,13 @@
                     statusEl.innerText = 'Job ID Not Found in Data';
                 }
                 container.innerHTML = `
-                    <div class="py-12 px-6 text-center">
-                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-rose-500/10 text-rose-400 mb-4 border border-rose-500/20">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                            </svg>
-                        </div>
-                        <h3 class="text-lg font-bold text-white mb-1">Job ID Not Found in Server Data</h3>
-                        <p class="text-sm text-white max-w-md mx-auto">
-                            The Job ID or Server ID <code class="px-2 py-0.5 rounded bg-black/40 text-rose-300 font-mono text-xs border border-rose-500/20">${currentJobId}</code> was not found in active server data. Please select an active server from the dropdown above.
+                    <div class="py-12 px-6 text-center flex flex-col items-center gap-2">
+                        <svg class="w-6 h-6 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <h3 class="text-base font-semibold text-white">Job ID Not Found in Server Data</h3>
+                        <p class="text-xs text-[#9BA3B0] max-w-md mx-auto">
+                            The Job ID or Server ID <code class="px-1.5 py-0.5 rounded bg-[#0C0E11] text-rose-300 font-mono text-xs border border-[#272C35]">${currentJobId}</code> was not found in active server data. Select an active server from the dropdown above.
                         </p>
                     </div>`;
             } else {

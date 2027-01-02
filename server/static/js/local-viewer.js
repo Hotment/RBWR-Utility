@@ -1032,7 +1032,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (localGainedStatusTag) {
             if (diffHeldMinusGained === 0) {
                 localGainedStatusTag.className = "kpi-tag tag-match";
-                localGainedStatusTag.textContent = "✓ 100% Match";
+                localGainedStatusTag.textContent = "100% Match";
             } else if (diffHeldMinusGained > 0) {
                 localGainedStatusTag.className = "kpi-tag tag-surplus";
                 localGainedStatusTag.textContent = `+${diffAbs.toLocaleString()} Surplus`;
@@ -1076,7 +1076,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (reconcileStatusBadge) {
             reconcileStatusBadge.className = `reconcile-status-badge ${diffHeldMinusGained === 0 ? 'badge-match' : (diffHeldMinusGained > 0 ? 'badge-surplus' : 'badge-diff')}`;
             reconcileStatusBadge.textContent = diffHeldMinusGained === 0
-                ? "✓ Exact Balance Match"
+                ? "Exact Balance Match"
                 : (diffHeldMinusGained > 0 ? `Account Surplus (+${diffAbs.toLocaleString()} pts)` : `Discrepancy (-${diffAbs.toLocaleString()} pts)`);
         }
 
@@ -1258,7 +1258,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
             }
 
-            updateLoadingOverlay("Parsing telemetry records...", 85);
+            updateLoadingOverlay("Parsing activity records...", 85);
             await new Promise(r => setTimeout(r, 20));
 
             const parsed = JSON.parse(jsonText);

@@ -1,26 +1,26 @@
 :root {
-    --bg-dark: #0a0a0c;
-    --card-bg: #121217;
-    --card-header-bg: #1a1a21;
-    --card-border: rgba(255, 255, 255, 0.08);
-    --card-hover: rgba(255, 255, 255, 0.15);
+    --bg-dark: #090A0C;
+    --card-bg: #101215;
+    --card-header-bg: #16191D;
+    --card-border: #1E2228;
+    --card-hover: #363D49;
 
-    --text-primary: #f3f4f6;
-    --text-secondary: #9ca3af;
-    --text-muted: #6b7280;
+    --text-primary: #F2F4F7;
+    --text-secondary: #9BA3B0;
+    --text-muted: #636B78;
 
-    --unit1-color: #5294e2;
-    --unit2-color: #f0715d;
+    --unit1-color: #3B82F6;
+    --unit2-color: #F59E0B;
 
-    --accent-green: #10b981;
-    --accent-yellow: #f59e0b;
-    --accent-purple: #8b5cf6;
+    --accent-green: #22C55E;
+    --accent-yellow: #F59E0B;
+    --accent-purple: #6366F1;
 
-    --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-heading: 'Outfit', 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-main: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --shadow-card: none;
 }
 
 * {
@@ -28,7 +28,7 @@
     padding: 0;
     box-sizing: border-box;
     scrollbar-width: thin;
-    scrollbar-color: rgba(59, 130, 246, 0.25) #0a0a0c;
+    scrollbar-color: #272C35 #090A0C;
 }
 
 ::-webkit-scrollbar {
@@ -37,20 +37,20 @@
 }
 
 ::-webkit-scrollbar-track {
-    background: #0a0a0c;
+    background: #090A0C;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(59, 130, 246, 0.25);
+    background: #272C35;
     border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(59, 130, 246, 0.5);
+    background: #3B4250;
 }
 
 ::-webkit-scrollbar-corner {
-    background: #0a0a0c;
+    background: #090A0C;
 }
 
 a {
@@ -68,23 +68,28 @@ body {
 }
 
 .app-container {
-    max-width: 1440px;
+    max-width: 1480px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 24px;
 }
 
+@media (min-width: 2100px) {
+    .app-container {
+        max-width: 1800px;
+    }
+}
+
 .privacy-guarantee-banner {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: rgba(16, 185, 129, 0.06);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    border-radius: 16px;
-    padding: 12px 20px;
-    color: #e5e7eb;
-    backdrop-filter: blur(16px);
+    background: var(--card-bg);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    border-radius: 8px;
+    padding: 12px 18px;
+    color: var(--text-primary);
 }
 
 .banner-subtext {
@@ -108,7 +113,6 @@ body {
     font-size: 0.8rem;
     color: #fef3c7;
     line-height: 1.45;
-    backdrop-filter: blur(16px);
 }
 
 .disclaimer-header {
@@ -146,7 +150,6 @@ body {
     color: #fef3c7;
     font-size: 0.88rem;
     font-weight: 500;
-    backdrop-filter: blur(16px);
 }
 
 .banner-content {
@@ -164,11 +167,10 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: 16px 24px;
-    background: #121217;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    box-shadow: none;
 }
 
 .header-left {
@@ -285,12 +287,12 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 16px;
-    border-radius: 10px;
-    font-size: 0.875rem;
-    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
     border: 1px solid transparent;
     font-family: var(--font-main);
     user-select: none;
@@ -302,14 +304,12 @@ body {
 }
 
 .btn-primary {
-    background: #3b82f6;
+    background: #3B82F6;
     color: #ffffff;
-    box-shadow: 0 0 12px rgba(59, 130, 246, 0.1);
 }
 
 .btn-primary:hover {
-    background: #2563eb;
-    box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+    background: #2563EB;
 }
 
 .btn-secondary {
@@ -374,18 +374,17 @@ body {
 }
 
 .kpi-card {
-    background: #121217;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 18px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
+    gap: 10px;
+    box-shadow: none;
     position: relative;
     overflow: hidden;
-    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+    transition: border-color 150ms ease-out;
 }
 
 .kpi-card::before {
@@ -419,9 +418,7 @@ body {
 }
 
 .kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: var(--card-hover);
 }
 
 .kpi-header {
@@ -514,12 +511,11 @@ body {
 }
 
 .chart-card {
-    background: #121217;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 24px;
-    box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -721,13 +717,12 @@ body {
 .chart-tooltip {
     position: fixed;
     pointer-events: none;
-    background: #121217;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    padding: 14px 16px;
+    background: var(--card-bg);
+    border: 1px solid #272C35;
+    border-radius: 8px;
+    padding: 12px 14px;
     min-width: 240px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.03);
-    backdrop-filter: blur(16px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
     z-index: 999999;
     margin: 0;
 }
@@ -1012,7 +1007,6 @@ body {
     border-radius: 16px;
     padding: 20px;
     box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -1397,7 +1391,6 @@ body {
     border-radius: 20px;
     padding: 32px 28px;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(16px);
     display: flex;
     flex-direction: column;
     gap: 22px;
@@ -1495,7 +1488,6 @@ body {
     justify-content: center;
     z-index: 1000;
     padding: 20px;
-    backdrop-filter: blur(4px);
 }
 
 .modal-card {
@@ -1641,7 +1633,6 @@ body {
     color: #ffffff;
     font-size: 0.85rem;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03);
-    backdrop-filter: blur(16px);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -2070,7 +2061,6 @@ body {
     box-shadow: 0 8px 32px -8px rgba(6, 182, 212, 0.08), var(--shadow-card);
     position: relative;
     overflow: hidden;
-    backdrop-filter: blur(16px);
 }
 
 .points-reconciliation-card::before {

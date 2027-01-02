@@ -53,116 +53,97 @@
     }
 </style>
 <main
-    class="flex-grow max-w-[1400px] mx-auto px-4 sm:px-6 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8">
-    <div class="text-center md:text-left flex flex-col gap-2">
-        <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-semibold tracking-tight text-white">
-            Points & Rank Calculator
+    class="flex-grow max-w-[1480px] min-[2100px]:max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8">
+    <div class="flex flex-col gap-1 border-b border-[#1E2228] pb-5">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#F2F4F7]">
+            Points &amp; Rank Calculator
         </h1>
-        <p class="text-gray-400 text-sm max-w-2xl">
-            Simulate your active reactor point generation rates and estimate the time remaining to rank up.
+        <p class="text-[#9BA3B0] text-sm max-w-2xl">
+            Estimate active point generation rates and time remaining to rank up.
         </p>
     </div>
 
     <div
-        class="premium-glass rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-emerald-500/25 bg-emerald-950/15 shadow-xl">
-        <div class="flex items-start sm:items-center gap-3.5">
-            <div
-                class="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0 border border-emerald-500/30">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                </svg>
-            </div>
-            <div class="flex flex-col">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-semibold text-white font-display whitespace-nowrap">Track Your Point
-                        Progression Over Time</span>
-                </div>
-                <p class="text-xs text-gray-400 mt-0.5">
-                    Visualize historical point curves, unit splits, gain breakdowns, and timelines with the <strong>RBWR
-                        Point History Graph</strong> & Local Viewer.
-                </p>
-            </div>
+        class="bg-[#101215] rounded-lg px-4 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 border border-[#1E2228]">
+        <div class="flex flex-col">
+            <span class="text-sm font-medium text-[#F2F4F7]">Point History Graph</span>
+            <p class="text-xs text-[#9BA3B0] mt-0.5">
+                Inspect historical point curves, unit splits, and mission streaks locally from your SAR export.
+            </p>
         </div>
         <a href="/points-graph"
-            class="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold font-display shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 shrink-0 whitespace-nowrap">
-            <span>Open History Graph</span>
+            class="w-full sm:w-auto px-3.5 py-2 bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-[#F2F4F7] rounded-md text-xs font-medium transition-colors duration-150 flex items-center justify-center shrink-0 whitespace-nowrap">
+            Open History Graph
         </a>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-start w-full">
-        <div class="lg:col-span-7 flex flex-col gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
+        <div class="lg:col-span-7 flex flex-col gap-5">
             <div
-                class="premium-glass rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-xl border border-blue-500/20 bg-blue-950/10">
+                class="bg-[#101215] rounded-lg p-4 sm:p-5 flex flex-col gap-3 border border-[#1E2228]">
                 <div
-                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-2">
-                    <div class="flex items-center gap-2">
-                        <h3 class="text-sm font-semibold text-gray-200 font-display whitespace-nowrap">
-                            Import Live Server Sync
-                        </h3>
-                    </div>
-                    <span class="text-[11px] text-gray-400 font-mono">Run <code
-                            class="text-amber-300 font-mono">!serverinfo</code> for Job ID or use Server ID</span>
+                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#1E2228] pb-2.5">
+                    <h3 class="text-sm font-semibold text-[#F2F4F7] whitespace-nowrap">
+                        Import Live Server Sync
+                    </h3>
+                    <span class="text-[11px] text-[#636B78] font-mono">Run <code
+                            class="text-[#9BA3B0] font-mono">!serverinfo</code> for Job ID or use Server ID</span>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="flex flex-col sm:flex-row gap-2">
                     <div class="relative flex-grow min-w-0">
                         <input type="text" id="importJobIdInput" list="importJobIdDatalist" autocomplete="off"
                             placeholder="Enter or select Job ID or Server ID..."
-                            class="premium-input w-full px-3.5 py-2 text-xs font-mono rounded-xl bg-background/80">
+                            class="premium-input w-full px-3 py-2 text-xs font-mono rounded-md">
                         <datalist id="importJobIdDatalist"></datalist>
                     </div>
                     <button type="button" onclick="importServerSync()"
-                        class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold font-display shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
-                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                        </svg>
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-medium transition-colors duration-150 flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
                         Import Data
                     </button>
                 </div>
-                <div id="import-status-msg" class="hidden text-[11px] font-mono p-2.5 rounded-lg border"></div>
+                <div id="import-status-msg" class="hidden text-[11px] font-mono p-2.5 rounded border"></div>
             </div>
 
-            <div class="premium-glass rounded-2xl p-4 sm:p-5 flex flex-col gap-4 shadow-xl">
-                <h3 class="text-sm font-semibold text-gray-200 border-b border-white/5 pb-2 whitespace-nowrap">
+            <div class="bg-[#101215] rounded-lg p-4 sm:p-5 flex flex-col gap-4 border border-[#1E2228]">
+                <h3 class="text-sm font-semibold text-[#F2F4F7] border-b border-[#1E2228] pb-2.5 whitespace-nowrap">
                     Total Points
                 </h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="flex flex-col gap-1.5 group">
+                    <div class="flex flex-col gap-1.5">
                         <label for="unit1"
-                            class="text-xs font-medium text-gray-400 group-focus-within:text-blue-400 transition-colors flex justify-between items-center">
+                            class="text-xs font-medium text-[#9BA3B0] flex justify-between items-center">
                             <span class="whitespace-nowrap">Unit 1 Points</span>
-                            <span class="font-mono text-gray-500 whitespace-nowrap">U1</span>
+                            <span class="font-mono text-[#636B78] whitespace-nowrap">U1</span>
                         </label>
-                        <div class="flex items-stretch w-full h-10 shadow-sm">
+                        <div class="flex items-stretch w-full h-10">
                             <button type="button" onclick="adjustPoints('unit1', -1000)"
-                                class="px-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 border-r-0 rounded-l-xl transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
+                                class="px-2.5 bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] border-r-0 rounded-l-md transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
                                 -1k
                             </button>
                             <input type="number" id="unit1" min="0" value="0"
-                                class="premium-input flex-grow w-full px-3 text-center text-sm border-y border-x-0 h-full font-mono min-w-0">
+                                class="premium-input flex-grow w-full px-3 text-center text-sm border-y border-x-0 h-full font-mono tabular-nums min-w-0">
                             <button type="button" onclick="adjustPoints('unit1', 1000)"
-                                class="px-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 border-l-0 rounded-r-xl transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
+                                class="px-2.5 bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] border-l-0 rounded-r-md transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
                                 +1k
                             </button>
                         </div>
                     </div>
 
-                    <div class="flex flex-col gap-1.5 group">
+                    <div class="flex flex-col gap-1.5">
                         <label for="unit2"
-                            class="text-xs font-medium text-gray-400 group-focus-within:text-blue-400 transition-colors flex justify-between items-center">
+                            class="text-xs font-medium text-[#9BA3B0] flex justify-between items-center">
                             <span class="whitespace-nowrap">Unit 2 Points</span>
-                            <span class="font-mono text-gray-500 whitespace-nowrap">U2</span>
+                            <span class="font-mono text-[#636B78] whitespace-nowrap">U2</span>
                         </label>
-                        <div class="flex items-stretch w-full h-10 shadow-sm">
+                        <div class="flex items-stretch w-full h-10">
                             <button type="button" onclick="adjustPoints('unit2', -1000)"
-                                class="px-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 border-r-0 rounded-l-xl transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
+                                class="px-2.5 bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] border-r-0 rounded-l-md transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
                                 -1k
                             </button>
                             <input type="number" id="unit2" min="0" value="0"
-                                class="premium-input flex-grow w-full px-3 text-center text-sm border-y border-x-0 h-full font-mono min-w-0">
+                                class="premium-input flex-grow w-full px-3 text-center text-sm border-y border-x-0 h-full font-mono tabular-nums min-w-0">
                             <button type="button" onclick="adjustPoints('unit2', 1000)"
-                                class="px-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 border-l-0 rounded-r-xl transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
+                                class="px-2.5 bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] border-l-0 rounded-r-md transition-colors font-mono text-xs focus:outline-none whitespace-nowrap shrink-0">
                                 +1k
                             </button>
                         </div>
@@ -170,19 +151,19 @@
                 </div>
             </div>
 
-            <div class="flex flex-col gap-6 mt-2">
+            <div class="flex flex-col gap-4 mt-1">
                 <div class="flex justify-between items-center">
-                    <h3 class="text-xl font-display font-semibold text-gray-200 whitespace-nowrap">
+                    <h3 class="text-base font-semibold text-[#F2F4F7] whitespace-nowrap">
                         System Configuration
                     </h3>
                     <button type="button" onclick="resetToggles()"
-                        class="text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors bg-blue-500/5 hover:bg-blue-500/10 border border-blue-500/10 px-3 py-1.5 rounded-lg whitespace-nowrap">
+                        class="text-xs font-mono text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors bg-[#101215] hover:bg-[#16191D] border border-[#272C35] px-3 py-1.5 rounded-md whitespace-nowrap">
                         Reset Defaults
                     </button>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="premium-glass p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg flex flex-col gap-4">
                         <div class="flex justify-between items-center border-b border-white/5 pb-2 gap-2">
                             <h4 class="text-sm font-semibold text-blue-400 font-display">Unit 1 Control (Max: 1.0 pts/s)
                             </h4>
@@ -253,9 +234,9 @@
                         </div>
                     </div>
 
-                    <div class="premium-glass p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
-                        <div class="flex justify-between items-center border-b border-white/5 pb-2 gap-2">
-                            <h4 class="text-sm font-semibold text-purple-400 font-display">Unit 2 Control (Max: 1.167
+                    <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg flex flex-col gap-4">
+                        <div class="flex justify-between items-center border-b border-[#1E2228] pb-2 gap-2">
+                            <h4 class="text-sm font-semibold text-amber-400">Unit 2 Control (Max: 1.167
                                 pts/s)</h4>
                             <span id="u2-warning-badge"
                                 class="hidden px-2 py-0.5 rounded bg-red-950/40 border border-red-500/30 text-[10px] font-medium text-red-400 uppercase tracking-wider whitespace-nowrap">No
@@ -313,9 +294,9 @@
                         </div>
                     </div>
 
-                    <div class="premium-glass p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
-                        <div class="flex justify-between items-center border-b border-white/5 pb-2">
-                            <h4 class="text-sm font-semibold text-teal-400 font-display">TCR Control (Max: 0.33 pts/s)
+                    <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg flex flex-col gap-4">
+                        <div class="flex justify-between items-center border-b border-[#1E2228] pb-2">
+                            <h4 class="text-sm font-semibold text-[#F2F4F7]">TCR Control (Max: 0.33 pts/s)
                             </h4>
                         </div>
                         <div class="flex flex-col gap-3 text-sm">
@@ -334,9 +315,9 @@
                         </div>
                     </div>
 
-                    <div class="premium-glass p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
-                        <div class="flex justify-between items-center border-b border-white/5 pb-2">
-                            <h4 class="text-sm font-semibold text-emerald-400 font-display">Plant Demands (Max: 0.4
+                    <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg flex flex-col gap-4">
+                        <div class="flex justify-between items-center border-b border-[#1E2228] pb-2">
+                            <h4 class="text-sm font-semibold text-emerald-400">Plant Demands (Max: 0.4
                                 pts/s)</h4>
                         </div>
                         <div class="flex flex-col gap-3 text-sm">
@@ -365,7 +346,7 @@
                     </div>
                 </div>
 
-                <div class="premium-glass p-4 sm:p-5 rounded-2xl flex flex-col gap-4 mt-2">
+                <div class="bg-[#101215] border border-[#1E2228] p-4 sm:p-5 rounded-lg flex flex-col gap-4">
                     <div class="flex justify-between items-center border-b border-white/5 pb-2 gap-2">
                         <h4 class="text-sm font-semibold text-rose-400 font-display">Unit 2 Abnormal Configuration
                             (Decreases Points Rate)</h4>
@@ -481,7 +462,7 @@
                     class="hidden col-span-full mt-3 pt-3 border-t border-yellow-500/20 flex flex-col gap-2 bg-yellow-500/[0.03] p-3 rounded-xl border border-yellow-500/10">
                     <div
                         class="flex justify-between items-center text-xs text-yellow-400 font-semibold font-mono uppercase tracking-wider">
-                        <span>🛠️ Debug Mode: Add Custom Penalty</span>
+                        <span>Debug Mode: Add Custom Penalty</span>
                         <span class="text-[10px] text-yellow-500/70 font-normal">In-Code Toggle: DEBUG_MODE</span>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2">
@@ -498,35 +479,28 @@
             </div>
         </div>
 
-        <div class="lg:col-span-5 flex flex-col gap-6 lg:gap-8 lg:sticky lg:top-20">
+        <div class="lg:col-span-5 flex flex-col gap-5 lg:sticky lg:top-20">
             <div id="status-screen"
-                class="rounded-xl bg-surfaceElevated border border-white/5 p-6 flex flex-col justify-center relative overflow-hidden transition-all duration-500 shadow-2xl min-h-[200px]">
-                <div
-                    class="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2">
-                </div>
+                class="rounded-lg bg-[#101215] border border-[#1E2228] p-5 flex flex-col justify-center relative overflow-hidden min-h-[200px]">
 
-                <div class="absolute top-6 left-6 right-6 flex justify-between items-start z-10">
-                    <div class="flex items-center gap-2">
-                        <span id="rate-label" class="text-xs font-medium text-gray-400 tracking-wide uppercase">Rate
-                            Active</span>
-                    </div>
+                <div class="flex justify-between items-center border-b border-[#1E2228] pb-3">
+                    <span id="rate-label" class="text-[11px] font-mono text-[#9BA3B0] tracking-wider uppercase">Rate Active</span>
                     <span
-                        class="text-[10px] font-mono text-gray-500 px-2 py-1 rounded bg-white/5 border border-white/5">TOTAL
-                        RATE</span>
+                        class="text-[10px] font-mono text-[#636B78] px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35]">TOTAL RATE</span>
                 </div>
 
-                <div class="text-center mt-8 mb-4 z-10">
+                <div class="text-center my-6">
                     <div id="display-total-rate"
-                        class="text-6xl md:text-7xl font-display font-light tracking-tight text-white mb-0 drop-shadow-sm font-mono">
-                        2.900<span class="text-xl md:text-2xl text-gray-500 font-medium ml-1">pts/s</span>
+                        class="text-5xl sm:text-6xl font-mono font-medium tracking-tight tabular-nums text-[#F2F4F7]">
+                        2.900<span class="text-xl text-[#636B78] font-normal ml-1">pts/s</span>
                     </div>
-                    <div class="flex justify-center gap-6 text-xs text-gray-400 mt-2 font-mono">
-                        <div>U1: <span id="display-u1-net-rate" class="text-gray-200 font-medium">1.200</span> / 1.200
+                    <div class="flex justify-center gap-6 text-xs text-[#9BA3B0] mt-2 font-mono tabular-nums">
+                        <div>U1: <span id="display-u1-net-rate" class="text-[#F2F4F7] font-medium">1.200</span> / 1.200
                             pts/s</div>
-                        <div>U2: <span id="display-u2-net-rate" class="text-gray-200 font-medium">1.700</span> / 1.700
+                        <div>U2: <span id="display-u2-net-rate" class="text-[#F2F4F7] font-medium">1.700</span> / 1.700
                             pts/s</div>
                     </div>
-                    <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest mt-4">
+                    <div class="text-[10px] font-mono text-[#636B78] uppercase tracking-wider mt-3">
                         Points Accumulation Rate
                     </div>
                 </div>
@@ -560,7 +534,7 @@
                 </div>
             </div>
 
-            <div class="premium-glass rounded-2xl p-6 flex flex-col gap-6 shadow-xl">
+            <div class="bg-[#101215] border border-[#1E2228] rounded-lg p-5 flex flex-col gap-5">
                 <h3 class="text-lg font-semibold text-gray-200 border-b border-white/5 pb-3 flex justify-between">
                     <span>Rank Progression</span>
                     <span class="text-xs text-gray-400 font-normal">Active Simulation</span>
@@ -1295,7 +1269,7 @@
 
         statusEl.className = "text-[11px] font-mono p-2.5 rounded-lg border bg-emerald-950/40 border-emerald-500/30 text-emerald-300";
         statusEl.innerHTML = `
-            <div>✓ <strong>Imported Job ID:</strong> ${srv.jobId.slice(0, 13)}...</div>
+            <div><strong>Imported Job ID:</strong> ${srv.jobId.slice(0, 13)}...</div>
             <div class="mt-1 text-gray-300">
                 U1 Target: <strong>${u1PPS.toFixed(3)}</strong> pts/s | U2 Target: <strong>${u2PPS.toFixed(3)}</strong> pts/s
             </div>

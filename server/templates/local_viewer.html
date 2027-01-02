@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="flex-grow max-w-[1440px] mx-auto px-4 sm:px-6 py-6 w-full flex flex-col gap-6 overflow-x-hidden">
+<main class="flex-grow max-w-[1480px] min-[2100px]:max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-6 w-full flex flex-col gap-6 overflow-x-hidden">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-5">
         <div class="flex flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2.5">
@@ -61,7 +61,11 @@
 
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <div class="user-session-box" id="localFileBadgeBox" style="display: none;">
-                <span class="user-avatar-badge">📁</span>
+                <span class="user-avatar-badge" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+                    </svg>
+                </span>
                 <span class="user-name-text" id="localFileNameBadge">file.json</span>
                 <span class="detail-badge" id="localFileSizeBadge">0 MB</span>
             </div>
@@ -103,7 +107,7 @@
             <div id="dropzoneContent">
                 <h2 style="font-family: var(--font-heading); color: #ffffff; margin-top: 8px;">Select or Drop your SAR JSON or Archive</h2>
                 <p class="dropzone-text">Click anywhere here or drag and drop <code>sar_data.json</code>, <code>.zip</code>, or <code>.gz</code></p>
-                <span class="privacy-note">File processing and in-memory decompression strictly execute locally on your device.</span>
+                <span class="privacy-note">Files are decompressed and parsed locally in your browser.</span>
             </div>
 
             <div class="dropzone-loading-overlay" id="localDropzoneLoadingOverlay" style="display: none;">

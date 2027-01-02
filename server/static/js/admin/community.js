@@ -97,7 +97,7 @@ window.Community = (() => {
             <tr>
                 <td><b>${esc(x.type)}</b><br><span class="adm-hint">${esc(types[x.type]?.label || "")}</span></td>
                 <td><input class="adm-input" data-template="${esc(x.type)}" value="${esc(x.template)}" maxlength="90"></td>
-                <td>${x.preview ? esc(x.preview) : '<span class="adm-hint">—</span>'}${x.exists === false ? '<br><span class="adm-hint" style="color:var(--danger)">Channel was deleted</span>' : ""}</td>
+                <td>${x.preview ? esc(x.preview) : '<span class="adm-hint">-</span>'}${x.exists === false ? '<br><span class="adm-hint" style="color:var(--danger)">Channel was deleted</span>' : ""}</td>
                 <td><button type="button" class="qbtn c-red" data-act="ss-remove" data-type="${esc(x.type)}" ${offline()}>Remove</button></td>
             </tr>`).join("");
         return `
@@ -120,7 +120,7 @@ window.Community = (() => {
             ${free.length ? `
             <div class="inline-form" style="margin-top:16px">
                 <div><label class="adm-label" for="cm-ss-add-type">Add a counter</label>
-                    <select class="adm-select" id="cm-ss-add-type">${free.map((k) => `<option value="${esc(k)}">${esc(k)} — ${esc(types[k].label)}</option>`).join("")}</select></div>
+                    <select class="adm-select" id="cm-ss-add-type">${free.map((k) => `<option value="${esc(k)}">${esc(k)}: ${esc(types[k].label)}</option>`).join("")}</select></div>
                 <div><label class="adm-label" for="cm-ss-add-name">Name <span class="adm-optional">(optional)</span></label>
                     <input class="adm-input" id="cm-ss-add-name" maxlength="90" placeholder="e.g. Operators: {value}"></div>
                 <div><button type="button" class="btn-gold" data-act="ss-add" ${offline()} style="width:100%;padding:10px">Add</button></div>

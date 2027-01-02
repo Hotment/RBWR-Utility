@@ -12,7 +12,7 @@ window.Automod = (() => {
     const FILTERS = [
         {
             key: "words", native: true, desc: "Messages with a blocked word. Matching ignores case, accents and look-alikes (h3ll0 = hello).",
-            fields: [{ name: "words", type: "list", label: "Blocked words — one per line, * matches any letters (spam*)" }]
+            fields: [{ name: "words", type: "list", label: "Blocked words (one per line, * matches any letters, e.g. spam*)" }]
         },
         {
             key: "invites", native: true, desc: "Discord invite links (discord.gg/…) to other servers.",
@@ -20,7 +20,7 @@ window.Automod = (() => {
         },
         {
             key: "links", native: true, desc: "Links to any site that isn't on the list below. Subdomains are allowed too.",
-            fields: [{ name: "allowed", type: "list", label: "Allowed domains — one per line" }]
+            fields: [{ name: "allowed", type: "list", label: "Allowed domains (one per line)" }]
         },
         {
             key: "mentions", native: true, desc: "Messages that mention many members or roles, or try to ping @everyone / @here without permission.",
@@ -98,7 +98,7 @@ window.Automod = (() => {
     function renderAlerts(d) {
         const c = d.config;
         const alerts = [];
-        if (!d.bot_online) alerts.push('<div class="alert error">The Discord bot is offline — automod isn\'t running.</div>');
+        if (!d.bot_online) alerts.push('<div class="alert error">The Discord bot is offline; automod is not running.</div>');
         if (d.bot_online && !d.message_content_intent) {
             alerts.push('<div class="alert error">The <strong>Message Content Intent</strong> is disabled in the Discord Developer Portal, so the bot can\'t read messages and the message filters don\'t work.</div>');
         }
@@ -136,7 +136,7 @@ window.Automod = (() => {
         const counts = {};
         week.forEach((i) => { counts[i.filter] = (counts[i.filter] || 0) + 1; });
         const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-        $("am-stat-top").textContent = top ? d.labels[top[0]] || top[0] : "—";
+        $("am-stat-top").textContent = top ? d.labels[top[0]] || top[0] : "-";
         $("am-stat-raid").textContent = d.raid_until ? "On" : "Off";
     }
 
@@ -150,7 +150,7 @@ window.Automod = (() => {
                 <td>${esc(i.detail)}${i.content ? `<div class="am-content">${esc(i.content)}</div>` : ""}</td>
                 <td><span class="pill">${esc(i.result || i.action)}</span></td>
             </tr>`).join("")
-            : '<tr><td colspan="5" class="adm-hint">Nothing yet — incidents show up here as soon as automod acts.</td></tr>';
+            : '<tr><td colspan="5" class="adm-hint">No incidents yet.</td></tr>';
     }
 
     function actionControls(key, rule, actions, withDuration) {
@@ -311,7 +311,7 @@ window.Automod = (() => {
                 const { hit } = await api("/api/admin/automod/test", { method: "POST", body: { text: $("am-test").value } });
                 $("am-test-result").innerHTML = hit
                     ? `<span class="pill am-hit">${esc(am.data.labels[hit.filter])}: ${esc(hit.detail)} → ${esc(ACTIONS[hit.action])}</span>`
-                    : '<span class="pill am-ok">No filter matches — the message would stay.</span>';
+                    : '<span class="pill am-ok">No filter matches; message would be allowed.</span>';
             } catch (err) { toast(err.message, "error"); }
         });
         $("am-clear").addEventListener("click", async () => {

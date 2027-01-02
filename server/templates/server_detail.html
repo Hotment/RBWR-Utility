@@ -106,7 +106,7 @@
 
 {% block content %}
 <main
-    class="flex-grow max-w-[1600px] mx-auto px-4 sm:px-6 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8 overflow-x-hidden">
+    class="flex-grow max-w-[1560px] min-[2100px]:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8 overflow-x-hidden">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex flex-col gap-1.5 min-w-0">
             <div class="flex items-center gap-2">
@@ -121,82 +121,58 @@
                 <span class="text-gray-600">/</span>
                 <span class="text-xs font-mono text-gray-400">Server Diagnostics &amp; Graphs</span>
             </div>
-            <div class="flex items-center gap-3 flex-wrap">
-                <h1 class="text-2xl sm:text-3xl md:text-4xl font-mono font-bold tracking-tight text-white truncate"
+            <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-xl sm:text-2xl md:text-3xl font-mono font-semibold tracking-tight text-[#F2F4F7] truncate"
                     title="{{ job_id }}">
                     {{ job_id }}
                 </h1>
+                {% if is_archived %}
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-cyan-300 text-[11px] font-mono font-medium uppercase">Archived</span>
+                {% elif is_historical %}
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[11px] font-mono font-medium uppercase">Historical</span>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-mono font-medium uppercase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Active
+                </span>
+                {% endif %}
                 {% if is_private %}
                 {% set clean_owner = privateServerOwnerId if (privateServerOwnerId and privateServerOwnerId != 'private') else none %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-mono font-bold"
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[11px] font-mono"
                     {% if clean_owner %}title="Owner ID: {{ clean_owner }}"{% endif %}>
-                    Private Server{% if clean_owner %} (Owner ID: {{ clean_owner }}){% endif %}
+                    Private{% if clean_owner %} ({{ clean_owner }}){% endif %}
                 </span>
                 {% else %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-bold">
-                    Public Server
-                </span>
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[11px] font-mono">Public</span>
                 {% endif %}
                 {% if is_persistent %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold">
-                    Persistent Server
-                </span>
-                {% endif %}
-                {% if is_archived %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold">
-                    Archived Server
-                </span>
-                {% elif is_historical %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-slate-500/15 border border-slate-500/30 text-slate-400 text-xs font-mono font-bold">
-                    Historical Server
-                </span>
-                {% else %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-bold">
-                    Active Server
-                </span>
+                <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-mono">Persistent</span>
                 {% endif %}
                 {% if not is_private and player_count is not none %}
-                <span
-                    class="px-2.5 py-1 rounded-full {% if player_count > 0 %}bg-emerald-500/15 border border-emerald-500/30 text-emerald-300{% else %}bg-slate-500/15 border border-slate-500/30 text-slate-400{% endif %} text-xs font-mono font-bold flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#F2F4F7] text-[11px] font-mono tabular-nums">
                     {{ player_count }}{% if max_players %}/{{ max_players }}{% endif %} Players
                 </span>
                 {% endif %}
-                <span
-                    class="px-2.5 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-mono font-bold flex items-center gap-1.5"
-                    title="Server Uptime">
-                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <span>Uptime: {{ uptime_str }}</span>
+                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[11px] font-mono tabular-nums" title="Server Uptime">
+                    Uptime {{ uptime_str }}
                 </span>
                 <button type="button"
                     onclick="openScoreInspectModal('{{ job_id }}', event)"
-                    class="px-2.5 py-1 rounded-full {% if top_score and top_score >= 80 %}bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25{% elif top_score and top_score >= 50 %}bg-blue-500/15 border-blue-500/30 text-blue-300 hover:bg-blue-500/25{% else %}bg-white/5 border-white/10 text-gray-400 hover:bg-white/10{% endif %} border text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors group/score"
-                    title="Click to inspect score breakdown &amp; debugging factors">
-                    <span>Score: {{ top_score | default(0) | fmt_score }}</span>
-                    <svg class="w-3 h-3 opacity-60 group-hover/score:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
+                    class="px-2 py-0.5 rounded {% if top_score and top_score >= 80 %}bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/20{% elif top_score and top_score >= 50 %}bg-[#16191D] border-[#272C35] text-[#F2F4F7] hover:border-[#363D49]{% else %}bg-[#16191D] border-[#272C35] text-[#9BA3B0] hover:text-[#F2F4F7]{% endif %} border text-[11px] font-mono font-medium tabular-nums flex items-center gap-1 cursor-pointer transition-colors"
+                    title="Inspect score breakdown">
+                    <span>Score {{ top_score | default(0) | fmt_score }}</span>
                 </button>
                 {% if is_admin %}
                 <button type="button"
                     onclick="toggleServerPersist('{{ job_id }}', {{ 'false' if is_persistent else 'true' }})"
                     id="btnPersistToggle"
-                    class="px-3 py-1 rounded-xl {% if is_persistent %}bg-amber-500/20 text-amber-300 border-amber-500/40{% else %}bg-white/5 text-gray-300 border-white/10 hover:bg-white/10{% endif %} border text-xs font-mono transition-all flex items-center gap-1.5 cursor-pointer">
+                    class="px-2.5 py-0.5 rounded {% if is_persistent %}bg-amber-500/15 text-amber-300 border-amber-500/30{% else %}bg-[#16191D] text-[#9BA3B0] border-[#272C35] hover:text-[#F2F4F7]{% endif %} border text-[11px] font-mono transition-colors cursor-pointer">
                     <span>{{ 'Marked Persistent' if is_persistent else 'Mark Persistent' }}</span>
                 </button>
                 {% endif %}
                 <button type="button" onclick="copyText('{{ job_id }}', this)"
-                    class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-amber-300 transition-colors shrink-0"
+                    class="p-1.5 rounded bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors shrink-0"
                     title="Copy Job ID">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z">
                         </path>
@@ -205,332 +181,240 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0 flex-wrap">
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
             <button type="button" onclick="openFloatingCalc()"
-                class="px-4 py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 hover:text-blue-200 border border-blue-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md group"
+                class="px-3.5 py-2 rounded-md bg-[#101215] hover:bg-[#16191D] text-[#F2F4F7] border border-[#272C35] text-xs font-medium transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
                 title="Toggle Floating RTP Calculator window">
-                <svg class="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
-                </svg>
                 <span>RTP Calculator</span>
             </button>
             <a href="/operator-tablet?jobId={{ job_id }}"
-                class="px-4 py-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md group"
-                title="Open this server in the Operator Tablet HUD">
-                <svg class="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
-                </svg>
+                class="px-3.5 py-2 rounded-md bg-[#101215] hover:bg-[#16191D] text-[#F2F4F7] border border-[#272C35] text-xs font-medium transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
+                title="Open this server in the Operator Tablet">
                 <span>Operator Tablet</span>
             </a>
             <button type="button" onclick="refreshPage()" id="refreshBtn"
-                class="px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md">
-                <svg id="refreshIcon" class="w-4 h-4 text-amber-400 transition-transform duration-500" fill="none"
+                class="px-3.5 py-2 rounded-md bg-[#16191D] hover:bg-[#1B1F25] text-[#F2F4F7] border border-[#272C35] text-xs font-medium transition-colors duration-150 flex items-center gap-1.5 cursor-pointer">
+                <svg id="refreshIcon" class="w-3.5 h-3.5 text-[#9BA3B0] transition-transform duration-500" fill="none"
                     stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
                     </path>
                 </svg>
-                <span>Refresh Data</span>
+                <span>Refresh</span>
             </button>
             <div id="autoRefreshBadge"
-                class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-gray-400 text-xs font-mono flex items-center gap-2">
-                <span id="autoRefreshLabel">{% if is_archived %}Archived (Read-only){% elif is_historical %}Historical
-                    (Inactive){% else %}Auto-refresh: 30s{% endif %}</span>
+                class="px-2.5 py-2 rounded-md bg-[#0C0E11] border border-[#1E2228] text-[#636B78] text-xs font-mono">
+                <span id="autoRefreshLabel">{% if is_archived %}Archived{% elif is_historical %}Historical{% else %}Auto: 30s{% endif %}</span>
             </div>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
-        <div class="premium-glass rounded-2xl p-5 shadow-xl border border-white/10 flex flex-col justify-between gap-3">
-            <div class="flex items-center justify-between">
+    <div class="bg-[#101215] border border-[#1E2228] rounded-lg grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#1E2228]">
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+            <span class="text-[10px] uppercase tracking-wider font-mono text-[#636B78]">
+                {% if is_private %}Instance Privacy{% elif player_count is not none %}Active Players{% else %}Visibility{% endif %}
+            </span>
+            <div>
                 {% if is_private %}
-                <span class="text-xs uppercase tracking-wider font-mono text-purple-400 font-semibold">Instance
-                    Privacy</span>
-                <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
-                    </path>
-                </svg>
+                <span class="text-2xl font-mono font-semibold text-[#F2F4F7]">Private</span>
                 {% elif player_count is not none %}
-                <span class="text-xs uppercase tracking-wider font-mono text-emerald-400 font-semibold">Active
-                    Players</span>
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z">
-                    </path>
-                </svg>
-                {% else %}
-                <span class="text-xs uppercase tracking-wider font-mono text-emerald-400 font-semibold">Instance
-                    Visibility</span>
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
-                    </path>
-                </svg>
-                {% endif %}
-            </div>
-            <div class="flex flex-col items-center justify-center py-1">
-                {% if is_private %}
-                <span class="text-xs text-gray-400 font-mono">Server Access</span>
-                <span class="text-2xl sm:text-3xl font-mono font-bold text-purple-300 tracking-tight mt-0.5">
-                    Private Server
-                </span>
-                {% elif player_count is not none %}
-                <span class="text-xs text-gray-400 font-mono">Current Players Online</span>
-                <span
-                    class="text-3xl sm:text-4xl font-mono font-bold tabular-nums {% if player_count > 0 %}text-emerald-300{% else %}text-slate-400{% endif %} tracking-tight mt-0.5">
-                    {{ player_count }}{% if max_players %} / {{ max_players }}{% endif %}
+                <span class="text-2xl sm:text-3xl font-mono font-semibold tabular-nums {% if player_count > 0 %}text-[#F2F4F7]{% else %}text-[#636B78]{% endif %}">
+                    {{ player_count }}{% if max_players %}<span class="text-base text-[#636B78] font-normal"> / {{ max_players }}</span>{% endif %}
                 </span>
                 {% else %}
-                <span class="text-xs text-gray-400 font-mono">Server Access</span>
-                <span class="text-2xl sm:text-3xl font-mono font-bold text-emerald-300 tracking-tight mt-0.5">
-                    Public Server
-                </span>
+                <span class="text-2xl font-mono font-semibold text-[#F2F4F7]">Public</span>
                 {% endif %}
             </div>
-            <div
-                class="text-[11px] font-mono text-center {% if is_archived %}text-cyan-400/80{% elif is_historical %}text-slate-500{% else %}text-emerald-400{% endif %}">
-                {% if is_archived %}Archived{% elif is_persistent and is_historical %}Persistent Server (Historical ·
-                Saved permanently){% elif
-                is_persistent %}Persistent Server (Active · Saved permanently){% elif is_historical %}Historical
-                (Retained up to 48 hours){% else %}Live Server Instance{% endif %}
-            </div>
-            <div
-                class="text-[11px] font-mono text-center text-blue-300/90 pt-2 border-t border-white/5 flex items-center justify-center gap-1.5">
-                <span class="text-gray-400">Server Uptime:</span>
-                <span class="font-bold text-blue-300">{{ uptime_str }}</span>
+            <div class="flex items-center justify-between text-[11px] font-mono text-[#636B78] pt-2 border-t border-[#1E2228]">
+                <span>{% if is_archived %}Archived{% elif is_persistent %}Persistent{% elif is_historical %}Historical (48h){% else %}Live{% endif %}</span>
+                <span class="text-[#9BA3B0]">Uptime {{ uptime_str }}</span>
             </div>
         </div>
 
-        <div class="premium-glass rounded-2xl p-5 shadow-xl border border-cyan-500/20 bg-cyan-950/10 flex flex-col justify-between gap-3">
-            <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider font-mono text-cyan-400 font-semibold">Plant Generation</span>
-                <span id="sd-plant-pps-badge" class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-mono font-bold text-cyan-300 tabular-nums">
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase tracking-wider font-mono text-[#636B78]">Plant Generation</span>
+                <span id="sd-plant-pps-badge" class="text-[11px] font-mono font-medium text-[#9BA3B0] tabular-nums">
                     {{ points_rate_str | default('0.00 pts/s') }}
                 </span>
             </div>
-            <div class="flex flex-col items-center justify-center py-1">
-                <span class="text-xs text-gray-400 font-mono">Combined Plant Output</span>
-                <span id="sd-plant-total-mw" class="text-3xl sm:text-4xl font-mono font-bold tabular-nums text-white tracking-tight mt-0.5">
-                    {{ ((u1_output_mw | default(0, true)) + (u2_output_mw | default(0, true))) | round(1) }} <span class="text-lg text-gray-400 font-medium">MW</span>
-                </span>
-            </div>
-            <div class="space-y-1.5">
-                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div id="sd-plant-pps-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full transition-all duration-500"
+            <span id="sd-plant-total-mw" class="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-[#F2F4F7]">
+                {{ ((u1_output_mw | default(0, true)) + (u2_output_mw | default(0, true))) | round(1) }} <span class="text-sm text-[#636B78] font-normal">MW</span>
+            </span>
+            <div class="space-y-1.5 pt-1">
+                <div class="w-full h-1 rounded-sm bg-[#1E2228] overflow-hidden">
+                    <div id="sd-plant-pps-bar" class="h-full bg-blue-500 transition-all duration-300"
                         style="width: {{ ([(((points_rate | default(0, true)) / 2.9) * 100), 100] | min) | round(1) }}%;"></div>
                 </div>
-                <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
-                    <span>U1: <span id="sd-plant-u1-mw" class="text-blue-300 font-semibold">{{ u1_output_mw | default(0, true) }} MW</span></span>
-                    <span>U2: <span id="sd-plant-u2-mw" class="text-amber-300 font-semibold">{{ u2_output_mw | default(0, true) }} MW</span></span>
+                <div class="flex items-center justify-between text-[11px] font-mono text-[#636B78] tabular-nums">
+                    <span>U1 <span id="sd-plant-u1-mw" class="text-blue-400">{{ u1_output_mw | default(0, true) }} MW</span></span>
+                    <span>U2 <span id="sd-plant-u2-mw" class="text-amber-400">{{ u2_output_mw | default(0, true) }} MW</span></span>
                 </div>
             </div>
         </div>
 
-        <div
-            class="premium-glass rounded-2xl p-5 shadow-xl border border-amber-500/30 bg-amber-950/10 flex flex-col justify-between gap-3">
-            <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider font-mono text-amber-400 font-semibold">Demand
-                    Schedule</span>
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-            </div>
-            <div class="flex flex-col items-center justify-center py-1">
-                <span class="text-xs text-gray-400 font-mono">Time to next demand shift</span>
-                <span id="demand-timer"
-                    class="text-3xl sm:text-4xl font-mono font-bold tabular-nums text-amber-300 tracking-tight mt-0.5">
-                    {{ time_to_next_demand | round | int }}s
-                </span>
-            </div>
-            <div class="text-[11px] font-mono text-center text-gray-400">
-                Live dynamic countdown synced to heartbeat
-            </div>
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+            <span class="text-[10px] uppercase tracking-wider font-mono text-[#636B78]">Next Demand Shift</span>
+            <span id="demand-timer"
+                class="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-amber-400">
+                {{ time_to_next_demand | round | int }}s
+            </span>
+            <span class="text-[11px] font-mono text-[#636B78] pt-2 border-t border-[#1E2228]">
+                Synced to latest heartbeat
+            </span>
         </div>
 
-        <div class="premium-glass rounded-2xl p-5 shadow-xl border border-white/10 flex flex-col justify-between gap-3">
-            <div class="flex items-center justify-between">
-                <span class="text-xs uppercase tracking-wider font-mono text-purple-400 font-semibold">Demand
-                    Targets</span>
-                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
-                </svg>
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+            <span class="text-[10px] uppercase tracking-wider font-mono text-[#636B78]">Demand Targets</span>
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs text-[#9BA3B0]">Total Next</span>
+                <span id="sd-summary-total-next" class="font-mono font-semibold tabular-nums text-lg text-[#F2F4F7]">{{ next_demand_formatted | default(next_demand ~ ' MW') }}</span>
             </div>
-            <div class="space-y-2 pt-1 text-xs">
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
-                    <span class="text-gray-300 font-medium">Total Next Demand</span>
-                    <span id="sd-summary-total-next" class="font-mono font-bold text-sm text-white">{{ next_demand_formatted | default(next_demand
-                        ~ ' MW') }}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                    <div class="p-2 rounded-lg bg-white/5 border border-white/5 text-center">
-                        <span class="text-blue-400">U1:</span> <span id="sd-summary-u1-dem" class="text-gray-200 font-semibold">{{
-                            dmandU1_formatted | default(dmandU1 ~ ' MW') }}</span>
-                    </div>
-                    <div class="p-2 rounded-lg bg-white/5 border border-white/5 text-center">
-                        <span class="text-amber-400">U2:</span> <span id="sd-summary-u2-dem" class="text-gray-200 font-semibold">{{
-                            dmandU2_formatted | default(dmandU2 ~ ' MW') }}</span>
-                    </div>
-                </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-[#636B78] pt-2 border-t border-[#1E2228] tabular-nums">
+                <span>U1 <span id="sd-summary-u1-dem" class="text-[#F2F4F7]">{{ dmandU1_formatted | default(dmandU1 ~ ' MW') }}</span></span>
+                <span>U2 <span id="sd-summary-u2-dem" class="text-[#F2F4F7]">{{ dmandU2_formatted | default(dmandU2 ~ ' MW') }}</span></span>
             </div>
         </div>
     </div>
 
-    <!-- Live Unit Operational Metrics Board (above historical graphs) -->
     <section id="unitOperationalSection" class="flex flex-col gap-4">
-        <div class="premium-glass rounded-2xl p-4 sm:p-5 shadow-xl border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div class="bg-[#101215] rounded-lg p-4 border border-[#1E2228] flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div class="flex flex-col gap-0.5">
                 <div class="flex items-center gap-2.5 flex-wrap">
-                    <h2 class="text-lg sm:text-xl font-display font-semibold text-white">Reactor Unit Operational State</h2>
+                    <h2 class="text-base sm:text-lg font-semibold text-[#F2F4F7]">Reactor Unit Operational State</h2>
                     <span id="sd-live-state-badge"
-                        class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider {% if is_archived %}bg-cyan-500/15 border border-cyan-500/30 text-cyan-300{% elif is_historical %}bg-slate-500/15 border border-slate-500/30 text-slate-300{% else %}bg-emerald-500/15 border border-emerald-500/30 text-emerald-300{% endif %}">
-                        {% if is_archived %}Archived Snapshot{% elif is_historical %}Last Recorded Snapshot{% else %}Live Heartbeat Sync{% endif %}
+                        class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium uppercase tracking-wider {% if is_archived %}bg-[#16191D] border border-[#272C35] text-cyan-300{% elif is_historical %}bg-[#16191D] border border-[#272C35] text-[#9BA3B0]{% else %}bg-emerald-500/10 border border-emerald-500/25 text-emerald-400{% endif %}">
+                        {% if is_archived %}Archived{% elif is_historical %}Last Snapshot{% else %}Live Sync{% endif %}
                     </span>
                 </div>
-                <p id="sd-live-state-subtitle" class="text-xs text-gray-400 font-mono">
-                    Categorized core, feedwater, turbine, and electrical status for Unit 1 and Unit 2
+                <p id="sd-live-state-subtitle" class="text-xs text-[#636B78] font-mono">
+                    Core, feedwater, turbine, and electrical readings for Unit 1 and Unit 2
                 </p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap w-full md:w-auto justify-between md:justify-end">
-                <div class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono">
+                <div class="flex items-center gap-0.5 p-0.5 bg-[#0C0E11] rounded-md border border-[#1E2228] text-xs font-mono">
                     <button type="button" id="unit-view-btn-both" onclick="setUnitOverviewMode('both')"
-                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap">
+                        class="unit-view-btn px-2.5 py-1 rounded border border-transparent text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer whitespace-nowrap">
                         Side by Side
                     </button>
                     <button type="button" id="unit-view-btn-1" onclick="setUnitOverviewMode('unit1')"
-                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-sm bg-blue-400 inline-block"></span>
+                        class="unit-view-btn px-2.5 py-1 rounded border border-transparent text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-sm bg-blue-500 inline-block"></span>
                         <span>Unit 1</span>
                     </button>
                     <button type="button" id="unit-view-btn-2" onclick="setUnitOverviewMode('unit2')"
-                        class="unit-view-btn px-3 py-1.5 rounded-lg border border-transparent text-gray-400 hover:text-white transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-sm bg-amber-400 inline-block"></span>
+                        class="unit-view-btn px-2.5 py-1 rounded border border-transparent text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-sm bg-amber-500 inline-block"></span>
                         <span>Unit 2</span>
                     </button>
                 </div>
                 <a href="#reactorGraphsSection"
-                    class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
-                    <span>Jump to Graphs</span>
-                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
+                    class="px-2.5 py-1.5 rounded-md bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-xs font-mono text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors whitespace-nowrap">
+                    Jump to Graphs
                 </a>
             </div>
         </div>
 
-        <div id="unitOperationalGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <!-- Populated by renderUnitOperationalBoard() -->
+        <div id="unitOperationalGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         </div>
 
-        <div id="plantMiscStrip" class="hidden premium-glass rounded-2xl p-4 shadow-lg border border-white/10">
-            <!-- Populated when plant-wide Misc operational fields exist -->
+        <div id="plantMiscStrip" class="hidden bg-[#101215] rounded-lg p-4 border border-[#1E2228]">
         </div>
     </section>
 
-    <div id="reactorGraphsSection" class="flex flex-col gap-5 relative">
+    <div id="reactorGraphsSection" class="flex flex-col gap-4 relative">
         <div id="tabPausedOverlay"
-            class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6 rounded-2xl cursor-pointer transition-all"
+            class="hidden absolute inset-0 bg-[#090A0C]/90 z-50 flex flex-col items-center justify-center text-center p-6 rounded-lg cursor-pointer"
             onclick="resumePageSync()">
             <div
-                class="w-14 h-14 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mb-3 animate-pulse shadow-lg shadow-amber-500/10">
-                <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                class="w-11 h-11 rounded-md bg-[#16191D] border border-[#272C35] text-amber-400 flex items-center justify-center mb-3">
+                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
                     <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
                 </svg>
             </div>
-            <h3 class="text-white font-bold text-lg sm:text-xl mb-1 whitespace-nowrap font-display">Sync Paused (Tab
-                Inactive)</h3>
-            <p class="text-gray-300 text-xs sm:text-sm max-w-sm font-mono">Click anywhere or switch back to this tab to
-                resume live metric updates.</p>
+            <h3 class="text-[#F2F4F7] font-semibold text-base mb-1 whitespace-nowrap">Sync Paused (Tab Inactive)</h3>
+            <p class="text-[#9BA3B0] text-xs max-w-sm font-mono">Click anywhere or switch back to this tab to resume.</p>
         </div>
 
         <div
-            class="premium-glass rounded-2xl p-4 sm:p-5 shadow-xl border border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-            <div class="flex flex-col gap-1">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-lg sm:text-xl font-display font-semibold text-white">Reactor Metrics History</h2>
-                </div>
-                <p class="text-xs text-gray-400 font-mono">
-                    Drag horizontally to pan through history · Scroll wheel / pinch to zoom
+            class="bg-[#101215] rounded-lg p-4 border border-[#1E2228] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="text-base sm:text-lg font-semibold text-[#F2F4F7]">Reactor Metrics History</h2>
+                <p class="text-xs text-[#636B78] font-mono">
+                    Drag horizontally to pan · Scroll wheel / pinch to zoom
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                 <div
-                    class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono">
-                    <span class="text-gray-500 text-[11px] px-2 font-medium">Time Window:</span>
+                    class="flex items-center gap-0.5 p-0.5 bg-[#0C0E11] rounded-md border border-[#1E2228] text-xs font-mono">
+                    <span class="text-[#636B78] text-[11px] px-2">Window</span>
                     <button type="button" onclick="setTimeWindow(600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">10m</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">10m</button>
                     <button type="button" onclick="setTimeWindow(1800, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">30m</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">30m</button>
                     <button type="button" onclick="setTimeWindow(3600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">1h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">1h</button>
                     <button type="button" onclick="setTimeWindow(21600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">6h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">6h</button>
                     <button type="button" onclick="setTimeWindow(86400, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">24h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">24h</button>
                     <button type="button" onclick="setTimeWindow(null, this)" id="btnRangeAll"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer active">All</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer active">All</button>
                 </div>
 
                 <button type="button" onclick="toggleIncidentMarkers()" id="btnToggleIncidentMarkers"
-                    class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-200 hover:text-white transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                    class="px-2.5 py-1.5 rounded-md bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 text-xs font-mono text-rose-200 hover:text-white transition-colors flex items-center gap-2 cursor-pointer shrink-0"
                     title="Show or hide Reactor SCRAM and Turbine Trip markers on all graphs">
-                    <span id="incidentMarkersToggleDot" class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span id="incidentMarkersToggleDot" class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
                     <span>Incident Markers</span>
                     <span id="incidentMarkersCountBadge"
-                        class="px-1.5 py-0.25 rounded bg-black/30 text-[10px] text-gray-200 font-semibold">0</span>
+                        class="px-1.5 py-0.25 rounded bg-[#0C0E11] text-[10px] text-[#F2F4F7] font-semibold">0</span>
                 </button>
 
                 <button type="button" onclick="resetAllZooms()"
-                    class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                    class="px-2.5 py-1.5 rounded-md bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-xs font-mono text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer shrink-0"
                     title="Reset pan and zoom across all charts">
-                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4">
-                        </path>
-                    </svg>
-                    <span>Reset View</span>
+                    Reset View
                 </button>
             </div>
         </div>
 
         <div id="incidentMarkersBar"
-            class="hidden premium-glass rounded-xl px-3.5 py-2 border border-white/10 flex flex-col gap-2">
+            class="hidden bg-[#101215] rounded-lg px-3.5 py-2 border border-[#1E2228] flex flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-gray-400">Recorded Incidents</span>
+                    <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#636B78]">Recorded Incidents</span>
                     <span id="incidentMarkersSummaryPills" class="flex items-center gap-1 text-[10px] font-mono"></span>
                 </div>
                 <div id="incidentMarkersChipList" class="flex flex-wrap items-center gap-1 flex-1 min-w-0"></div>
                 <button type="button" id="incidentMarkersExpandBtn" onclick="toggleIncidentMarkersExpanded()"
-                    class="hidden shrink-0 px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 text-[10px] font-mono font-semibold transition-colors cursor-pointer"></button>
+                    class="hidden shrink-0 px-2 py-0.5 rounded bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] text-[10px] font-mono transition-colors cursor-pointer"></button>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {% for chart in charts %}
             <div
-                class="premium-glass rounded-2xl p-5 shadow-xl border border-white/10 flex flex-col gap-3 interactive-card">
-                <div class="flex items-center justify-between border-b border-white/5 pb-2.5">
-                    <h3 class="text-base font-display font-semibold text-white flex items-center gap-2">
+                class="bg-[#101215] rounded-lg p-4 sm:p-5 border border-[#1E2228] flex flex-col gap-3">
+                <div class="flex items-center justify-between border-b border-[#1E2228] pb-2.5">
+                    <h3 class="text-sm font-semibold text-[#F2F4F7] flex items-center gap-2">
                         <span>{{ chart.metric }}</span>
                         <span id="chart-offscale-{{ loop.index0 }}"
-                            class="hidden px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[9px] font-mono font-bold uppercase tracking-wider"
+                            class="hidden px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[9px] font-mono font-semibold uppercase tracking-wider"
                             title="Contains offscale sandbox values">OFFSCALE</span>
                     </h3>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5">
                         <span id="chart-points-{{ loop.index0 }}"
-                            class="text-[11px] font-mono text-gray-400 bg-white/5 px-2 py-0.5 rounded border border-white/5">
+                            class="text-[11px] font-mono text-[#636B78] bg-[#0C0E11] px-2 py-0.5 rounded border border-[#1E2228]">
                             -- points
                         </span>
                         <button type="button" id="chart-scale-btn-{{ loop.index0 }}" onclick="toggleChartLogScale({{ loop.index0 }})"
-                            class="px-1.5 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-gray-400 hover:text-cyan-300 border border-white/5 text-[10px] font-mono font-bold transition-colors"
+                            class="px-1.5 py-0.5 rounded bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] text-[10px] font-mono font-semibold transition-colors"
                             title="Toggle between linear and logarithmic (symlog) Y-axis scale">LIN</button>
                         <button type="button" onclick="resetSingleChartZoom({{ loop.index0 }})"
-                            class="p-1 rounded-md bg-white/5 hover:bg-white/10 text-gray-400 hover:text-amber-300 border border-white/5 text-[10px] font-mono transition-colors"
+                            class="p-1 rounded bg-[#16191D] hover:bg-[#1B1F25] text-[#9BA3B0] hover:text-[#F2F4F7] border border-[#272C35] text-[10px] font-mono transition-colors"
                             title="Reset zoom on this graph">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -540,7 +424,7 @@
                         </button>
                     </div>
                 </div>
-                <div class="h-[300px] sm:h-[340px] w-full relative chart-canvas-container">
+                <div class="h-[290px] sm:h-[330px] w-full relative chart-canvas-container">
                     <canvas id="chart-{{ loop.index0 }}" class="w-full h-full"></canvas>
                 </div>
             </div>
@@ -549,20 +433,18 @@
     </div>
     {% include "_score_inspect_modal.html" %}
     <div id="incidentHoverPopover"
-        class="hidden fixed z-[60] pointer-events-none w-[310px] sm:w-[345px] max-w-[calc(100vw-1rem)] rounded-xl bg-[#0b0b11]/95 backdrop-blur-md border border-white/15 shadow-2xl p-3 text-xs font-mono text-gray-200"
+        class="hidden fixed z-[60] pointer-events-none w-[310px] sm:w-[345px] max-w-[calc(100vw-1rem)] rounded-lg bg-[#101215] border border-[#272C35] shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-3 text-xs font-mono text-[#F2F4F7]"
         role="tooltip" aria-hidden="true"></div>
 </main>
 
 <aside id="sd-floating-calc" class="fixed right-3 sm:right-5 bottom-3 sm:bottom-5 z-40 flex flex-col items-end select-none font-sans" aria-label="Reactor Thermal Power Calculator Floating Window">
     <div id="sd-floating-calc-window"
-        class="w-[320px] sm:w-[350px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-y-auto bg-[#0d0d12] border border-white/10 rounded-xl shadow-2xl p-3 flex flex-col gap-2.5 transition-all duration-200">
-        <div class="flex items-center justify-between border-b border-white/10 pb-2">
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-bold font-display text-white tracking-wide">RTP Calculator</span>
-            </div>
+        class="w-[320px] sm:w-[350px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-y-auto bg-[#101215] border border-[#272C35] rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between border-b border-[#1E2228] pb-2">
+            <span class="text-xs font-semibold text-[#F2F4F7]">RTP Calculator</span>
             <div class="flex items-center gap-1">
                 <a href="/calculator?jobId={{ job_id }}" target="_blank"
-                    class="p-1 rounded hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+                    class="p-1 rounded hover:bg-[#16191D] text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors"
                     title="Open calculator in standalone full page">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
@@ -1920,11 +1802,11 @@
             const chartMarkers = getChartIncidentMarkers(chart);
             const suppressCanvasIncidents = activeHoveredChart === chart && activeHoveredMarkers.length > 0;
             const nearbyIncidents = [];
-            for (let i = 0; i < chartMarkers.length; i++) {
-                const m = chartMarkers[i];
-                const mx = chart.scales.x.getPixelForValue(m.x);
-                if (!isNaN(mx) && Math.abs(mx - xPixel) <= 12) {
-                    nearbyIncidents.push(m);
+            if (!suppressCanvasIncidents) {
+                for (let i = 0; i < chartMarkers.length; i++) {
+                    const m = chartMarkers[i];
+                    const mx = chart.scales.x.getPixelForValue(m.x);
+                    if (!isNaN(mx) && Math.abs(mx - xPixel) <= 12) {
                         nearbyIncidents.push(m);
                     }
                 }
@@ -2384,11 +2266,11 @@
             if (chartInstance.chartArea &&
                 x >= chartInstance.chartArea.left && x <= chartInstance.chartArea.right &&
                 y >= chartInstance.chartArea.top && y <= chartInstance.chartArea.bottom) {
-                const xVal = chartInstance.scales.x.getValueForPixel(x);
-                if (xVal !== undefined && !isNaN(xVal)) {
-                    scheduleSyncHover(xVal);
                 const hit = findHoveredIncident(chartInstance, x, y);
                 if (hit && hit.markers.length > 0) {
+                    ctx.style.cursor = hit.pill ? 'pointer' : '';
+                    activeHoveredChart = chartInstance;
+                    activeHoveredMarkers = hit.markers;
                     activeHoveredPill = hit.pill;
 
                     if (hit.pill) {
@@ -3309,21 +3191,21 @@
         };
 
         return `
-            <div class="premium-glass rounded-2xl p-5 shadow-xl border ${accentBorder} flex flex-col gap-5">
-                <div class="flex items-center justify-between flex-wrap gap-3 border-b border-white/5 pb-3.5">
+            <div class="bg-[#101215] rounded-lg p-5 border ${accentBorder} flex flex-col gap-5">
+                <div class="flex items-center justify-between flex-wrap gap-3 border-b border-[#1E2228] pb-3.5">
                     <div class="flex items-center gap-2.5 flex-wrap">
-                        <span class="w-2.5 h-2.5 rounded-sm ${accentDot} inline-block"></span>
-                        <h3 class="text-base sm:text-lg font-display font-bold text-white">Unit ${unitNum}</h3>
-                        <span class="px-2.5 py-0.5 rounded-full border ${badge.cls} text-[11px] font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span class="w-2 h-2 rounded-sm ${accentDot} inline-block"></span>
+                        <h3 class="text-base sm:text-lg font-display font-semibold tracking-tight text-white">Unit ${unitNum}</h3>
+                        <span class="px-2 py-0.5 rounded border ${badge.cls} text-[11px] font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
                             <span class="w-1.5 h-1.5 rounded-full ${badge.dot} inline-block"></span>
                             <span>${escapeSdHtml(badge.label)}</span>
                         </span>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap font-mono text-[11px]">
-                        ${pps !== null ? `<span class="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-gray-200 tabular-nums">${fmtNum(pps, 2)} pts/s</span>` : ''}
-                        ${fuelEst !== null && fuelEst > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 tabular-nums">Fuel ~${fmtNum(Math.min(100, fuelEst), 1)}%</span>` : ''}
+                        ${pps !== null ? `<span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#F2F4F7] tabular-nums">${fmtNum(pps, 2)} pts/s</span>` : ''}
+                        ${fuelEst !== null && fuelEst > 0 ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 tabular-nums">Fuel ~${fmtNum(Math.min(100, fuelEst), 1)}%</span>` : ''}
                         <button type="button" onclick="openFloatingCalcForUnit(${unitNum})"
-                            class="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 ${accentText} transition-colors cursor-pointer whitespace-nowrap"
+                            class="px-2.5 py-0.5 rounded bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] ${accentText} transition-colors cursor-pointer whitespace-nowrap"
                             title="Open floating RTP Calculator on Unit ${unitNum}">
                             Calc U${unitNum}
                         </button>
@@ -3339,7 +3221,7 @@
                     ${renderHeroTile('Turbine', fmtNum(rpm, 0, true), 'rpm')}
                 </div>
 
-                <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/5 flex flex-col gap-2">
+                <div class="p-3.5 rounded-md bg-[#0C0E11] border border-[#1E2228] flex flex-col gap-2">
                     <div class="flex items-center justify-between flex-wrap gap-2 text-xs font-mono">
                         <span class="text-gray-400 font-sans font-medium">Output vs Demand</span>
                         <div class="flex items-center flex-wrap">${demandRightHtml}</div>

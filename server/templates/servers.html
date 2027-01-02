@@ -64,148 +64,133 @@
 
 {% block content %}
 <main
-    class="flex-grow max-w-[1500px] mx-auto px-4 sm:px-6 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8 overflow-x-hidden relative">
+    class="flex-grow max-w-[1560px] min-[2100px]:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10 py-6 md:py-8 w-full flex flex-col gap-6 md:gap-8 overflow-x-hidden relative">
     <div id="serversTopProgressBar" class="fixed top-0 left-0 right-0 h-1 z-[9999] pointer-events-none overflow-hidden opacity-0 transition-opacity duration-300">
-        <div id="serversTopProgressBarFill" class="h-full bg-amber-400 shadow-[0_0_14px_rgba(245,158,11,0.9)] transition-all duration-300 ease-out" style="width: 0%;"></div>
+        <div id="serversTopProgressBarFill" class="h-full bg-amber-400 transition-all duration-300 ease-out" style="width: 0%;"></div>
     </div>
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div class="flex flex-col gap-2">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1E2228] pb-5">
+        <div class="flex flex-col gap-1">
             <h1
-                class="text-3xl sm:text-4xl md:text-5xl font-display font-semibold tracking-tight text-white flex items-center gap-3">
+                class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#F2F4F7]">
                 Server Browser
             </h1>
-            <p class="text-gray-400 text-sm max-w-2xl">
-                Real-time monitoring for all active public Realistic Boiling Water Reactor servers. Inspect reactor
-                metrics,
-                SCRAM states, and demand information.
+            <p class="text-[#9BA3B0] text-sm max-w-2xl">
+                Active public RBWR servers with live unit metrics, SCRAM states, and demand timers.
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button type="button" onclick="refreshData()" id="refreshBtn"
-                class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-200 hover:text-white border border-white/10 text-xs font-semibold font-display transition-all flex items-center gap-2 cursor-pointer shadow-md">
-                <svg id="refreshIcon" class="w-4 h-4 text-amber-400 transition-transform duration-500" fill="none"
+                class="px-3.5 py-2 rounded-md bg-[#101215] hover:bg-[#16191D] text-[#F2F4F7] border border-[#272C35] text-xs font-medium transition-colors duration-150 flex items-center gap-2 cursor-pointer">
+                <svg id="refreshIcon" class="w-3.5 h-3.5 text-[#9BA3B0] transition-transform duration-500" fill="none"
                     stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
                     </path>
                 </svg>
-                <span>Refresh Data</span>
+                <span>Refresh</span>
             </button>
         </div>
     </div>
 
     {% if charts and charts|length > 0 %}
-    <div class="premium-glass rounded-2xl p-5 md:p-6 shadow-xl border border-white/10 flex flex-col gap-4 relative">
+    <div class="bg-[#101215] rounded-lg p-4 sm:p-5 border border-[#1E2228] flex flex-col gap-4 relative">
         <div id="tabPausedOverlay"
-            class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6 rounded-2xl cursor-pointer transition-all"
+            class="hidden absolute inset-0 bg-[#090A0C]/90 z-50 flex flex-col items-center justify-center text-center p-6 rounded-lg cursor-pointer"
             onclick="resumePageSync()">
             <div
-                class="w-14 h-14 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mb-3 animate-pulse shadow-lg shadow-amber-500/10">
-                <svg class="w-6 h-6 text-amber-400" fill="currentColor" viewBox="0 0 24 24">
+                class="w-11 h-11 rounded-md bg-[#16191D] border border-[#272C35] text-amber-400 flex items-center justify-center mb-3">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
                 </svg>
             </div>
-            <h3 class="text-white font-bold text-lg sm:text-xl mb-1 whitespace-nowrap font-display">Sync Paused (Tab
-                Inactive)</h3>
-            <p class="text-gray-300 text-xs sm:text-sm max-w-sm font-mono">Click anywhere or switch back to this tab to
-                resume auto-syncing.</p>
+            <h3 class="text-[#F2F4F7] font-semibold text-base mb-1 whitespace-nowrap">Sync Paused (Tab Inactive)</h3>
+            <p class="text-[#9BA3B0] text-xs max-w-sm font-mono">Click anywhere or switch back to this tab to resume.</p>
         </div>
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/5 pb-3">
-            <div class="flex flex-col gap-1">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#1E2228] pb-3">
+            <div class="flex flex-col gap-0.5">
                 <div class="flex items-center gap-2">
-                    <span class="text-xs uppercase tracking-wider font-mono text-amber-400 font-semibold">Grid
-                        Analytics</span>
+                    <h2 class="text-base font-semibold text-[#F2F4F7]">Global Total Power Output (MW)</h2>
                     <span id="globalPointsLabel"
-                        class="text-[11px] font-mono text-gray-400 bg-white/5 px-2 py-0.5 rounded border border-white/5">--
+                        class="text-[11px] font-mono text-[#636B78] bg-[#16191D] px-2 py-0.5 rounded border border-[#272C35]">--
                         points</span>
                 </div>
-                <h2 class="text-xl font-display font-semibold text-white">Global Total Power Output (MW)</h2>
-                <p class="text-xs text-gray-400 font-mono">
+                <p class="text-xs text-[#636B78] font-mono">
                     Drag horizontally to pan · Scroll wheel to zoom
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <div
-                    class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono">
-                    <span class="text-gray-500 text-[11px] px-2 font-medium">Time Window:</span>
+                    class="flex items-center gap-0.5 p-0.5 bg-[#0C0E11] rounded-md border border-[#1E2228] text-xs font-mono">
+                    <span class="text-[#636B78] text-[11px] px-2">Window</span>
                     <button type="button" onclick="setGlobalTimeWindow(600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">10m</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">10m</button>
                     <button type="button" onclick="setGlobalTimeWindow(1800, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">30m</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">30m</button>
                     <button type="button" onclick="setGlobalTimeWindow(3600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">1h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">1h</button>
                     <button type="button" onclick="setGlobalTimeWindow(21600, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">6h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">6h</button>
                     <button type="button" onclick="setGlobalTimeWindow(86400, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">24h</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">24h</button>
                     <button type="button" onclick="setGlobalTimeWindow(604800, this)"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer">7d</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer">7d</button>
                     <button type="button" onclick="setGlobalTimeWindow(null, this)" id="btnGlobalRangeAll"
-                        class="time-range-btn px-2.5 py-1 rounded-lg hover:bg-white/10 text-gray-300 transition-all cursor-pointer active">All</button>
+                        class="time-range-btn px-2 py-1 rounded hover:bg-[#16191D] text-[#9BA3B0] transition-colors cursor-pointer active">All</button>
                 </div>
 
                 <button type="button" onclick="resetGlobalZoom()"
-                    class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-gray-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                    class="px-2.5 py-1.5 rounded-md bg-[#16191D] hover:bg-[#1B1F25] border border-[#272C35] text-xs font-mono text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                     title="Reset pan and zoom on global power chart">
-                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
-                        </path>
-                    </svg>
                     <span>Reset View</span>
                 </button>
 
-                <div class="flex items-center gap-3 text-xs font-mono pl-2 border-l border-white/10">
+                <div class="flex items-center gap-3 text-xs font-mono pl-2 border-l border-[#1E2228]">
                     <div class="flex items-center gap-1.5 text-blue-400">
+                        <span class="w-2 h-2 rounded-sm bg-blue-500"></span>
                         <span>Unit 1</span>
                     </div>
                     <div class="flex items-center gap-1.5 text-amber-400">
+                        <span class="w-2 h-2 rounded-sm bg-amber-500"></span>
                         <span>Unit 2</span>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="h-[280px] sm:h-[320px] w-full relative chart-canvas-container">
+        <div class="h-[260px] sm:h-[300px] w-full relative chart-canvas-container">
             <canvas id="globalChart" class="w-full h-full"></canvas>
         </div>
     </div>
     {% endif %}
 
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
-            <h2 id="serverSectionHeading" class="text-xl sm:text-2xl font-display font-semibold text-white">Active
+            <h2 id="serverSectionHeading" class="text-lg sm:text-xl font-semibold text-[#F2F4F7]">Active
                 Server Instances</h2>
-            <p id="serverCountLabel" class="text-xs text-gray-400 font-mono mt-0.5">Showing {{ servers |
+            <p id="serverCountLabel" class="text-xs text-[#636B78] font-mono mt-0.5">Showing {{ servers |
                 rejectattr('is_private') | rejectattr('is_historical') | list | length }}
                 active servers</p>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
             <div
-                class="flex items-center gap-1 p-1 bg-[#121217] rounded-xl border border-white/10 text-xs font-mono shrink-0">
+                class="flex items-center gap-0.5 p-0.5 bg-[#0C0E11] rounded-md border border-[#1E2228] text-xs font-mono shrink-0">
                 <button type="button" onclick="setStatusFilter('all', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">All</button>
+                    class="status-filter-btn px-2.5 py-1 rounded text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer">All</button>
                 <button type="button" onclick="setStatusFilter('active', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-300 transition-all cursor-pointer active bg-white/10 text-white font-semibold">Active</button>
+                    class="status-filter-btn px-2.5 py-1 rounded transition-colors cursor-pointer active bg-[#1B1F25] text-[#F2F4F7] font-medium">Active</button>
                 <button type="button" onclick="setStatusFilter('historical', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">Historical</button>
+                    class="status-filter-btn px-2.5 py-1 rounded text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer">Historical</button>
                 <button type="button" onclick="setStatusFilter('persistent', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">Persistent</button>
+                    class="status-filter-btn px-2.5 py-1 rounded text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer">Persistent</button>
                 <button type="button" onclick="setStatusFilter('archives', this)"
-                    class="status-filter-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition-all cursor-pointer">Archives</button>
+                    class="status-filter-btn px-2.5 py-1 rounded text-[#9BA3B0] hover:text-[#F2F4F7] transition-colors cursor-pointer">Archives</button>
             </div>
 
-            <div id="serverSortWrapper" class="relative w-full sm:w-[260px] min-w-[220px] shrink-0">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path>
-                    </svg>
-                </div>
+            <div id="serverSortWrapper" class="relative w-full sm:w-[240px] min-w-[200px] shrink-0">
                 <select id="serverSort" onchange="setSortOption(this.value)"
-                    class="premium-input w-full pl-8 pr-8 py-2.5 text-xs font-mono rounded-xl bg-[#121217] text-gray-200 border border-white/10 focus:border-amber-500/50 appearance-none cursor-pointer">
+                    class="premium-input w-full pl-3 pr-8 py-2 text-xs font-mono rounded-md appearance-none cursor-pointer">
                     <option value="top_servers" selected>Sort: Top Servers</option>
                     <option value="newest">Sort: Newest Servers</option>
                     <option value="oldest">Sort: Oldest Servers</option>
@@ -216,26 +201,26 @@
                     <option value="snapshots_desc">Sort: Most Snapshots</option>
                     <option value="snapshots_asc">Sort: Fewest Snapshots</option>
                 </select>
-                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
+                <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-[#636B78]">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                     </svg>
                 </div>
             </div>
 
-            <div class="relative min-w-[280px] sm:min-w-[320px]">
-                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="relative min-w-[260px] sm:min-w-[300px]">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#636B78]">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                 </div>
                 <input type="text" autocomplete="off" spellcheck="false" id="serverSearch"
                     placeholder="Search by Job ID or Server ID..."
-                    class="premium-input w-full pl-10 pr-10 py-2.5 text-xs font-mono rounded-xl bg-[#121217] placeholder:text-gray-500 focus:border-amber-500/50" />
+                    class="premium-input w-full pl-9 pr-9 py-2 text-xs font-mono rounded-md placeholder:text-[#636B78]" />
                 <button type="button" id="clearSearchBtn" onclick="clearSearch()"
-                    class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-white cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-[#636B78] hover:text-[#F2F4F7] cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
                         </path>
                     </svg>
@@ -244,12 +229,14 @@
         </div>
     </div>
 
-    <div id="serversLoadingIndicator" class="hidden flex-col gap-2.5 p-4 rounded-2xl bg-[#121217]/90 border border-amber-500/25 backdrop-blur-md shadow-lg shadow-amber-500/5 transition-all duration-300">
+    <div id="serversLoadingIndicator" class="hidden flex-col gap-2 p-3.5 rounded-lg bg-[#101215] border border-[#272C35]">
         <div class="flex items-center justify-between gap-3 text-xs font-mono">
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="relative flex items-center justify-center w-5 h-5 shrink-0">
-                    <div class="absolute w-5 h-5 rounded-full bg-amber-400/20 animate-ping"></div>
-                    <div class="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400"></div>
+                <div class="flex items-center justify-center w-4 h-4 shrink-0">
+                    <svg class="w-4 h-4 text-amber-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
                 </div>
                 <span id="serversLoadingTitle" class="font-display font-semibold text-white tracking-wide shrink-0">Syncing Server Data</span>
                 <span class="text-gray-600 hidden sm:inline">|</span>
@@ -264,14 +251,14 @@
         </div>
     </div>
 
-    <div id="serverGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+    <div id="serverGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 min-[2100px]:grid-cols-4 gap-5">
         {% if servers and servers|length > 0 %}
         {% for server in servers %}
         {% include "_server_card.html" %}
         {% endfor %}
         {% else %}
         <div
-            class="col-span-full premium-glass rounded-2xl p-12 text-center flex flex-col items-center justify-center gap-3 border border-white/10">
+            class="col-span-full bg-[#101215] rounded-lg p-12 text-center flex flex-col items-center justify-center gap-3 border border-[#1E2228]">
             <svg class="w-10 h-10 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                     d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
@@ -289,7 +276,7 @@
     <div id="paginationContainer"
         class="hidden flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/5 text-xs font-mono">
         <div id="paginationInfo" class="text-gray-400">
-            Showing <span id="pageStartIdx" class="text-white font-semibold">1</span>–<span id="pageEndIdx"
+            Showing <span id="pageStartIdx" class="text-white font-semibold">1</span>-<span id="pageEndIdx"
                 class="text-white font-semibold">20</span> of <span id="pageTotalCount"
                 class="text-white font-semibold">0</span> servers
         </div>
@@ -298,7 +285,7 @@
     </div>
 
     <div id="noResultsNotice"
-        class="hidden premium-glass rounded-2xl p-8 text-center flex-col items-center justify-center gap-2 border border-white/10">
+        class="hidden bg-[#101215] rounded-lg p-8 text-center flex-col items-center justify-center gap-2 border border-[#1E2228]">
         <p id="noResultsMessage" class="text-sm font-semibold text-gray-300">No servers found matching your search.</p>
         <button type="button" onclick="clearSearch()" class="text-xs font-mono text-amber-400 hover:underline">Clear
             search query</button>
@@ -391,7 +378,7 @@
         if (pctEl) pctEl.textContent = '100%';
         if (fillEl) fillEl.style.width = '100%';
         if (topFill) topFill.style.width = '100%';
-        if (detailEl) detailEl.textContent = success ? 'Data synchronized successfully' : 'Sync completed';
+        if (detailEl) detailEl.textContent = success ? 'Updated' : 'Sync completed';
 
         setTimeout(() => {
             if (topBar) {
@@ -448,7 +435,7 @@
                         grid.innerHTML = data.cards_html;
                     } else {
                         grid.innerHTML = `
-                            <div class="col-span-full premium-glass rounded-2xl p-12 text-center flex flex-col items-center justify-center gap-3 border border-white/10">
+                            <div class="col-span-full bg-[#101215] rounded-lg p-12 text-center flex flex-col items-center justify-center gap-3 border border-[#1E2228]">
                                 <svg class="w-10 h-10 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
                                 </svg>
@@ -832,14 +819,10 @@
         if (grid) {
             grid.innerHTML = `
                 <div class="col-span-full py-20 text-center flex flex-col items-center justify-center gap-5">
-                    <div class="relative flex items-center justify-center">
-                        <div class="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center shadow-lg shadow-cyan-500/10">
-                            <svg class="w-7 h-7 text-cyan-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
-                            </svg>
-                        </div>
-                        <div class="absolute -inset-1 rounded-2xl border border-cyan-500/20 animate-ping pointer-events-none"></div>
-                    </div>
+                    <svg class="w-6 h-6 text-blue-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
                     <div class="flex flex-col items-center gap-1.5">
                         <span class="text-base font-display font-semibold text-white tracking-wide">Loading Server Archives...</span>
                         <span id="archivesFetchStatus" class="text-xs font-mono text-gray-400">Connecting to archive repository...</span>
@@ -918,9 +901,7 @@
             if (grid) {
                 grid.innerHTML = `
                     <div class="col-span-full py-16 text-center flex flex-col items-center justify-center gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        </div>
+                        <svg class="w-6 h-6 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                         <div class="flex flex-col items-center gap-1">
                             <span class="text-sm font-display font-semibold text-white">Failed to Load Archives</span>
                             <span class="text-xs font-mono text-rose-400 max-w-md">${err.message || 'Network error fetching archive catalog'}</span>
@@ -958,7 +939,7 @@
         if (allDays.length === 0) {
             if (grid) {
                 grid.innerHTML = `
-                    <div class="col-span-full premium-glass rounded-2xl p-12 text-center flex flex-col items-center justify-center gap-3 border border-white/10">
+                    <div class="col-span-full bg-[#101215] rounded-lg p-12 text-center flex flex-col items-center justify-center gap-3 border border-[#1E2228]">
                         <svg class="w-10 h-10 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
                         </svg>
@@ -1040,62 +1021,62 @@
 
         if (grid) {
             grid.innerHTML = matchingDays.map(day => `
-                <div class="archive-day-card premium-glass rounded-2xl p-5 shadow-xl border border-white/10 hover:border-cyan-500/40 transition-all flex flex-col justify-between gap-5 interactive-card">
+                <div class="archive-day-card bg-[#101215] rounded-lg p-5 border border-[#1E2228] hover:border-[#363D49] transition-colors flex flex-col justify-between gap-4">
                     <div class="flex flex-col gap-3">
-                        <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-3">
+                        <div class="flex items-center justify-between gap-2 border-b border-[#1E2228] pb-3">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold">
+                                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#F2F4F7] text-xs font-mono font-medium">
                                     ${day.date}
                                 </span>
                                 ${day.is_compressed ? `
-                                <span class="px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[10px] font-mono font-bold flex items-center gap-1" title="Gzip Compressed Archive">
-                                    <span>Compressed</span>
+                                <span class="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/25 text-blue-300 text-[10px] font-mono font-medium" title="Gzip Compressed Archive">
+                                    Compressed
                                 </span>` : `
-                                <span class="px-2 py-0.5 rounded-full bg-slate-500/15 border border-slate-500/30 text-slate-400 text-[10px] font-mono">
+                                <span class="px-2 py-0.5 rounded bg-[#16191D] border border-[#272C35] text-[#9BA3B0] text-[10px] font-mono">
                                     JSON
                                 </span>`}
                             </div>
-                            <span class="text-xs font-mono text-gray-400" title="File Size">
+                            <span class="text-xs font-mono text-[#636B78] tabular-nums" title="File Size">
                                 ${day.size_str || ''}
                             </span>
                         </div>
 
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <h3 class="text-lg font-display font-semibold text-white hover:text-cyan-300 transition-colors">
+                                <h3 class="text-base font-display font-semibold tracking-tight text-white">
                                     ${day.date_formatted || day.date}
                                 </h3>
-                                ${day.day_of_week ? `<span class="text-xs font-mono text-gray-400">${day.day_of_week}</span>` : ''}
+                                ${day.day_of_week ? `<span class="text-xs font-mono text-[#636B78]">${day.day_of_week}</span>` : ''}
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-                            <div class="bg-white/5 rounded-xl p-3 border border-white/5 flex flex-col gap-1">
-                                <span class="text-gray-400 text-[11px] font-medium flex items-center gap-1.5">
+                        <div class="grid grid-cols-2 divide-x divide-[#1E2228] border border-[#1E2228] rounded-md bg-[#0C0E11] text-xs">
+                            <div class="p-3 flex flex-col gap-0.5">
+                                <span class="text-[#636B78] text-[10px] font-mono uppercase tracking-wider">
                                     Archived Servers
                                 </span>
-                                <span class="font-mono font-bold text-base text-cyan-300">
+                                <span class="font-mono font-semibold text-base text-white tabular-nums">
                                     ${(day.server_count || 0).toLocaleString()}
                                 </span>
                             </div>
 
-                            <div class="bg-white/5 rounded-xl p-3 border border-white/5 flex flex-col gap-1">
-                                <span class="text-gray-400 text-[11px] font-medium flex items-center gap-1.5">
+                            <div class="p-3 flex flex-col gap-0.5">
+                                <span class="text-[#636B78] text-[10px] font-mono uppercase tracking-wider">
                                     Total Snapshots
                                 </span>
-                                <span class="font-mono font-bold text-base text-emerald-300">
+                                <span class="font-mono font-semibold text-base text-emerald-400 tabular-nums">
                                     ${(day.snapshot_count || 0).toLocaleString()}
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="pt-2 border-t border-white/5">
+                    <div class="pt-2 border-t border-[#1E2228]">
                         <a href="/archives/${day.date}"
                             onclick="handleArchiveNavigation(event, this, '${day.date}')"
-                            class="w-full py-2.5 px-4 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 rounded-xl text-xs font-semibold font-display transition-all flex items-center justify-center gap-2 group shadow-sm cursor-pointer">
-                            <span>Browse All Servers (${day.server_count || 0})</span>
-                            <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            class="w-full py-2 px-3 bg-[#16191D] hover:bg-[#1B1F25] text-[#F2F4F7] border border-[#272C35] hover:border-[#363D49] rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                            <span>Browse Servers (${day.server_count || 0})</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                             </svg>
                         </a>
@@ -1111,7 +1092,7 @@
             bar = document.createElement('div');
             bar.id = 'globalArchiveTopBar';
             bar.className = 'fixed top-0 left-0 right-0 h-1 z-[9999] pointer-events-none overflow-hidden';
-            bar.innerHTML = '<div class="h-full bg-cyan-400 shadow-[0_0_12px_#22d3ee] animate-pulse" style="width: 85%; transition: width 0.3s ease;"></div>';
+            bar.innerHTML = '<div class="h-full bg-cyan-400" style="width: 85%; transition: width 0.3s ease;"></div>';
             document.body.appendChild(bar);
         }
     }
@@ -1213,9 +1194,9 @@
 
             if (serverCountLabel) {
                 if (query.length > 0) {
-                    serverCountLabel.textContent = `Showing ${startIdx}–${endIdx} of ${historicalTotalCount.toLocaleString()} matching historical servers`;
+                    serverCountLabel.textContent = `Showing ${startIdx}-${endIdx} of ${historicalTotalCount.toLocaleString()} matching historical servers`;
                 } else {
-                    serverCountLabel.textContent = `Showing ${startIdx}–${endIdx} of ${historicalTotalCount.toLocaleString()} historical servers`;
+                    serverCountLabel.textContent = `Showing ${startIdx}-${endIdx} of ${historicalTotalCount.toLocaleString()} historical servers`;
                 }
             }
 
@@ -1445,7 +1426,7 @@
                     serverCountLabel.textContent = `Showing ${totalItems} matching server${totalItems === 1 ? '' : 's'}`;
                 }
             } else {
-                const rangeText = `${startIdx + 1}–${Math.min(endIdx, totalItems)}`;
+                const rangeText = `${startIdx + 1}-${Math.min(endIdx, totalItems)}`;
                 if (query.length === 0 && currentStatusFilter === 'active') {
                     serverCountLabel.textContent = `Showing ${rangeText} of ${totalItems} active servers`;
                 } else if (query.length === 0 && currentStatusFilter === 'all') {
