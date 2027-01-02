@@ -2168,34 +2168,7 @@ def server_detail_page(job_id):
 
     if server and isinstance(server.get('state'), dict):
         live_ts = server.get('lastHeartbeat') or datetime.now(timezone.utc).isoformat()
-        live_sec_ago = convert_ISO_to_secs(live_ts)
-        markers_list = payload.setdefault("incident_markers", [])
-        for unit_num in (1, 2):
-            live_u = server['state'].get(f"Unit{unit_num}")
-            if not isinstance(live_u, dict):
-                continue
-            for kind, is_active, reason_key, label_suffix in (
-                ("scram", bool(live_u.get("Reactor Scram State") or live_u.get("SCRAM")), "SCRAMreason", "SCRAM"),
-                ("turbine_trip", bool(live_u.get("TurbineTrip") or live_u.get("Turbine Trip")), "TRIPreason", "TRIP"),
-            ):
-                if not is_active:
-                    continue
-                already_present = any(
-                    m.get("unit") == unit_num and m.get("kind") == kind and abs(float(m.get("x", 0)) - live_sec_ago) <= 120
-                    for m in markers_list
-                )
-                if not already_present:
-                    raw_reason = str(live_u.get(reason_key) or "").strip()
-                    if raw_reason.lower() in ("", "none", "no reason given", "n/a", "null"):
-                        raw_reason = ""
-                    markers_list.append({
-                        "x": live_sec_ago,
-                        "timestamp": live_ts,
-                        "unit": unit_num,
-                        "kind": kind,
-                        "label": f"U{unit_num} {label_suffix}",
-                        "reason": raw_reason,
-                    })
+        core.merge_live_incident_markers(payload, server['state'], live_ts)
 
     persistent_data = load_persistent_servers()
     is_persistent = job_id in persistent_data.get("persistent", {})

@@ -548,6 +548,9 @@
         </div>
     </div>
     {% include "_score_inspect_modal.html" %}
+    <div id="incidentHoverPopover"
+        class="hidden fixed z-[60] pointer-events-none w-[310px] sm:w-[345px] max-w-[calc(100vw-1rem)] rounded-xl bg-[#0b0b11]/95 backdrop-blur-md border border-white/15 shadow-2xl p-3 text-xs font-mono text-gray-200"
+        role="tooltip" aria-hidden="true"></div>
 </main>
 
 <aside id="sd-floating-calc" class="fixed right-3 sm:right-5 bottom-3 sm:bottom-5 z-40 flex flex-col items-end select-none font-sans" aria-label="Reactor Thermal Power Calculator Floating Window">
@@ -894,6 +897,10 @@
     let currentWindowSeconds = null;
     let currentHoveredX = null;
     let isSyncingZoom = false;
+    let activeHoveredChart = null;
+    let activeHoveredMarkers = [];
+    let activeHoveredPill = null;
+    let activePopoverKey = '';
     let showIncidentMarkers = true;
     try {
         const storedMarkersPref = localStorage.getItem(MARKERS_VISIBILITY_KEY);
@@ -906,25 +913,317 @@
         if (kind === 'scram') {
             return {
                 line: 'rgba(244, 63, 94, 0.78)',
+                lineHover: 'rgba(251, 113, 133, 1)',
                 band: 'rgba(244, 63, 94, 0.10)',
+                bandHover: 'rgba(244, 63, 94, 0.24)',
                 pillBg: 'rgba(136, 19, 55, 0.92)',
+                pillBgHover: 'rgba(159, 18, 57, 0.98)',
                 pillBorder: 'rgba(251, 113, 133, 0.80)',
+                pillBorderHover: '#fda4af',
                 pillText: '#ffe4e6',
                 dot: '#f43f5e',
                 dash: [5, 3],
-                shortName: 'SCRAM'
+                shortName: 'SCRAM',
+                fullName: 'Reactor SCRAM'
             };
         }
         return {
             line: 'rgba(251, 146, 60, 0.82)',
+            lineHover: 'rgba(253, 186, 116, 1)',
             band: 'rgba(251, 146, 60, 0.10)',
+            bandHover: 'rgba(251, 146, 60, 0.24)',
             pillBg: 'rgba(124, 45, 18, 0.92)',
+            pillBgHover: 'rgba(154, 52, 18, 0.98)',
             pillBorder: 'rgba(253, 186, 116, 0.82)',
+            pillBorderHover: '#fed7aa',
             pillText: '#ffedd5',
             dot: '#fb923c',
             dash: [3, 3],
-            shortName: 'TRIP'
+            shortName: 'TRIP',
+            fullName: 'Turbine Trip'
         };
+    }
+
+    function escapeIncidentHtml(val) {
+        return String(val === null || val === undefined ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatIncidentDuration(sec) {
+        if (typeof sec !== 'number' || isNaN(sec) || sec < 0) return null;
+        const s = Math.round(sec);
+        if (s < 60) return `${s}s`;
+        const m = Math.floor(s / 60);
+        const remS = s % 60;
+        if (m < 60) return remS > 0 ? `${m}m ${remS}s` : `${m}m`;
+        const h = Math.floor(m / 60);
+        const remM = m % 60;
+        return remM > 0 ? `${h}h ${remM}m` : `${h}h`;
+    }
+
+    function formatIncidentClock(isoStr) {
+        if (!isoStr || typeof isoStr !== 'string') return '';
+        try {
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function formatIncidentDemandVal(val) {
+        if (val === null || val === undefined || isNaN(val)) return null;
+        if (val < 0) {
+            const code = formatDemandCode(Math.round(val));
+            if (code) return code;
+            return '0 MW';
+        }
+        return `${formatCompactNumber(val, 0)} MW`;
+    }
+
+    function formatIncidentMetricPair(beforeVal, afterVal, unit, decimals, isDemand) {
+        const fmt = (v) => {
+            if (v === null || v === undefined || isNaN(v)) return null;
+            if (isDemand) return formatIncidentDemandVal(v);
+            const numStr = formatCompactNumber(v, decimals);
+            return unit ? `${numStr} ${unit}` : numStr;
+        };
+        const bStr = fmt(beforeVal);
+        const aStr = fmt(afterVal);
+        if (bStr === null && aStr === null) return null;
+        if (bStr !== null && aStr !== null) {
+            if (bStr === aStr) {
+                return `<span class="text-gray-100">${escapeIncidentHtml(aStr)}</span>`;
+            }
+            const bCompact = isDemand ? bStr : formatCompactNumber(beforeVal, decimals);
+            return `<span class="text-gray-400">${escapeIncidentHtml(bCompact)}</span> <span class="text-gray-600">-&gt;</span> <span class="text-white font-semibold">${escapeIncidentHtml(aStr)}</span>`;
+        }
+        return `<span class="text-gray-100">${escapeIncidentHtml(aStr !== null ? aStr : bStr)}</span>`;
+    }
+
+    function buildIncidentPopoverHtml(markers) {
+        return markers.map((m, idx) => {
+            const st = getIncidentStyle(m.kind);
+            const isScram = m.kind === 'scram';
+            const titleText = `Unit ${m.unit} ${st.fullName}`;
+            const reasonRaw = (m.reason && String(m.reason).trim()) ? String(m.reason).trim() : '';
+            const statusBadge = m.active === true
+                ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${isScram ? 'bg-rose-500/20 text-rose-200 border-rose-500/40' : 'bg-orange-500/20 text-orange-200 border-orange-500/40'}">Active</span>`
+                : (m.active === false
+                    ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border bg-slate-500/20 text-slate-300 border-slate-500/35">Cleared</span>`
+                    : '');
+
+            const preTimeAgo = formatTimeAgo(m.x);
+            const preClock = formatIncidentClock(m.timestamp);
+            const placedBefore = Boolean(m.placed_before_trip);
+            const detX = (typeof m.detected_x === 'number' && !isNaN(m.detected_x)) ? m.detected_x : null;
+            const detDelta = (placedBefore && detX !== null) ? Math.max(0, Math.round(m.x - detX)) : null;
+            const detTimeAgo = detX !== null ? formatTimeAgo(detX) : null;
+            const detClock = formatIncidentClock(m.detected_timestamp);
+            const durText = typeof m.duration_seconds === 'number' ? formatIncidentDuration(m.duration_seconds) : null;
+
+            const timingRows = [];
+            timingRows.push(`
+                <div class="flex items-center justify-between gap-2 text-[10px]">
+                    <span class="text-gray-400">${placedBefore ? 'Pre-incident snap' : 'Recorded at'}</span>
+                    <span class="text-gray-100 tabular-nums">${escapeIncidentHtml(preTimeAgo)}${preClock ? ` <span class="text-gray-500">(${escapeIncidentHtml(preClock)})</span>` : ''}</span>
+                </div>
+            `);
+            if (placedBefore && detTimeAgo) {
+                timingRows.push(`
+                    <div class="flex items-center justify-between gap-2 text-[10px]">
+                        <span class="text-gray-400">Trip state observed</span>
+                        <span class="text-gray-200 tabular-nums">${escapeIncidentHtml(detTimeAgo)}${detDelta !== null ? ` <span class="text-gray-500">(+${detDelta}s)</span>` : (detClock ? ` <span class="text-gray-500">(${escapeIncidentHtml(detClock)})</span>` : '')}</span>
+                    </div>
+                `);
+            }
+            if (durText !== null) {
+                const durLabel = m.active === true
+                    ? (m.duration_seconds > 0 ? `${durText} (ongoing)` : 'Ongoing')
+                    : durText;
+                timingRows.push(`
+                    <div class="flex items-center justify-between gap-2 text-[10px]">
+                        <span class="text-gray-400">Incident duration</span>
+                        <span class="${m.active === true ? (isScram ? 'text-rose-300' : 'text-orange-300') : 'text-gray-100'} tabular-nums font-semibold">${escapeIncidentHtml(durLabel)}</span>
+                    </div>
+                `);
+            }
+
+            const b = (m.before && typeof m.before === 'object') ? m.before : {};
+            const a = (m.after && typeof m.after === 'object') ? m.after : {};
+            const statDefs = [
+                { label: 'Output', key: 'output_mw', unit: 'MW', dec: 0, isDemand: false },
+                { label: 'APRM', key: 'aprm', unit: '%', dec: 1, isDemand: false },
+                { label: 'Demand', key: 'demand', unit: 'MW', dec: 0, isDemand: true },
+                { label: 'Pressure', key: 'pressure', unit: 'kPa', dec: 0, isDemand: false },
+                { label: 'Core Temp', key: 'reactor_temp', unit: '°C', dec: 1, isDemand: false },
+                { label: 'Water Lvl', key: 'reactor_level', unit: 'm', dec: 2, isDemand: false },
+                { label: 'Turbine', key: 'turbine_health', unit: '%', dec: 0, isDemand: false }
+            ];
+            const statItems = [];
+            for (let i = 0; i < statDefs.length; i++) {
+                const def = statDefs[i];
+                const pairHtml = formatIncidentMetricPair(b[def.key], a[def.key], def.unit, def.dec, def.isDemand);
+                if (pairHtml) {
+                    statItems.push(`
+                        <div class="flex flex-col gap-0.5 px-2 py-1 rounded-md bg-white/[0.03] border border-white/5 min-w-0">
+                            <span class="text-[9px] uppercase tracking-wider text-gray-500">${def.label}</span>
+                            <span class="text-[10px] tabular-nums truncate">${pairHtml}</span>
+                        </div>
+                    `);
+                }
+            }
+
+            const flags = [];
+            if (a.offsite_power === false) {
+                flags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[9px] font-semibold uppercase tracking-wider">${b.offsite_power === true ? 'Offsite Power Lost' : 'No Offsite Power'}</span>`);
+            }
+            if (m.concurrent_incident === 'turbine_trip') {
+                flags.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 border border-orange-500/35 text-orange-200 text-[9px] font-semibold uppercase tracking-wider">Also: Turbine Trip</span>`);
+            } else if (m.concurrent_incident === 'scram') {
+                flags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[9px] font-semibold uppercase tracking-wider">Also: Reactor SCRAM</span>`);
+            }
+            if (m.rps_trip_a) {
+                flags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[9px] font-semibold uppercase tracking-wider">RPS Trip A</span>`);
+            }
+            if (m.rps_trip_b) {
+                flags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[9px] font-semibold uppercase tracking-wider">RPS Trip B</span>`);
+            }
+
+            const divider = idx > 0 ? '<div class="my-2.5 border-t border-white/10"></div>' : '';
+            const statsHeading = (m.before && m.after) ? 'State Transition (Before -&gt; Tripped)' : 'Unit State at Incident';
+
+            return `
+                ${divider}
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${st.dot};"></span>
+                            <span class="font-bold text-white text-[11px] truncate">${escapeIncidentHtml(titleText)}</span>
+                        </div>
+                        ${statusBadge}
+                    </div>
+                    <div class="px-2 py-1.5 rounded-lg border ${isScram ? 'bg-rose-500/10 border-rose-500/25' : 'bg-orange-500/10 border-orange-500/25'}">
+                        <div class="text-[9px] uppercase tracking-wider text-gray-400 mb-0.5">Reason</div>
+                        <div class="text-[11px] leading-snug break-words whitespace-normal ${reasonRaw ? 'text-white font-semibold' : 'text-gray-400'}">${reasonRaw ? escapeIncidentHtml(reasonRaw) : 'No reason reported'}</div>
+                    </div>
+                    <div class="flex flex-col gap-1 px-0.5">
+                        ${timingRows.join('')}
+                    </div>
+                    ${statItems.length > 0 ? `
+                        <div class="flex flex-col gap-1">
+                            <div class="text-[9px] uppercase tracking-wider text-gray-500 px-0.5">${statsHeading}</div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                ${statItems.join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${flags.length > 0 ? `
+                        <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                            ${flags.join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function showIncidentPopover(markers, anchor) {
+        const pop = document.getElementById('incidentHoverPopover');
+        if (!pop || !Array.isArray(markers) || markers.length === 0) {
+            hideIncidentPopover();
+            return;
+        }
+        const key = markers.map(m => `${m.unit}:${m.kind}:${m.x}:${m.detected_x}:${m.reason || ''}`).join('|');
+        if (activePopoverKey !== key) {
+            pop.innerHTML = buildIncidentPopoverHtml(markers);
+            const hasScram = markers.some(m => m.kind === 'scram');
+            pop.style.borderColor = hasScram ? 'rgba(244, 63, 94, 0.45)' : 'rgba(251, 146, 60, 0.45)';
+            activePopoverKey = key;
+        }
+        pop.classList.remove('hidden');
+        pop.setAttribute('aria-hidden', 'false');
+
+        const vw = window.innerWidth || document.documentElement.clientWidth;
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const popW = pop.offsetWidth || 320;
+        const popH = pop.offsetHeight || 180;
+        const margin = 10;
+
+        let left;
+        let top;
+
+        if (anchor && anchor.mode === 'pill') {
+            left = anchor.centerX - (popW / 2);
+            top = anchor.bottomY + 8;
+            if (top + popH > vh - margin && anchor.topY - popH - 8 >= margin) {
+                top = anchor.topY - popH - 8;
+            }
+        } else if (anchor && anchor.mode === 'line') {
+            const preferLeft = anchor.tooltipOnRight !== false;
+            if (preferLeft && anchor.lineX - popW - 14 >= margin) {
+                left = anchor.lineX - popW - 14;
+            } else if (!preferLeft && anchor.lineX + popW + 14 <= vw - margin) {
+                left = anchor.lineX + 14;
+            } else if (anchor.lineX + popW + 14 <= vw - margin) {
+                left = anchor.lineX + 14;
+            } else {
+                left = anchor.lineX - popW - 14;
+            }
+            top = Math.min(Math.max(anchor.clientY - 24, anchor.chartTop + 6), vh - popH - margin);
+        } else if (anchor && anchor.mode === 'chip') {
+            left = anchor.leftX;
+            top = anchor.bottomY + 8;
+            if (top + popH > vh - margin && anchor.topY - popH - 8 >= margin) {
+                top = anchor.topY - popH - 8;
+            }
+        } else {
+            left = margin;
+            top = margin;
+        }
+
+        left = Math.max(margin, Math.min(vw - popW - margin, Math.round(left)));
+        top = Math.max(margin, Math.min(vh - popH - margin, Math.round(top)));
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+    }
+
+    function hideIncidentPopover() {
+        const pop = document.getElementById('incidentHoverPopover');
+        if (pop) {
+            pop.classList.add('hidden');
+            pop.setAttribute('aria-hidden', 'true');
+        }
+        activePopoverKey = '';
+    }
+
+    function showIncidentChipPopover(event, idx) {
+        const m = incidentMarkersData[idx];
+        if (!m || !event || !event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        showIncidentPopover([m], {
+            mode: 'chip',
+            leftX: rect.left,
+            topY: rect.top,
+            bottomY: rect.bottom
+        });
+    }
+
+    function clearHoveredChartMarkers(redraw) {
+        const prevChart = activeHoveredChart;
+        const hadMarkers = activeHoveredMarkers.length > 0;
+        activeHoveredChart = null;
+        activeHoveredMarkers = [];
+        activeHoveredPill = null;
+        hideIncidentPopover();
+        if (redraw && hadMarkers && prevChart) {
+            prevChart.draw();
+        }
     }
 
     function getChartIncidentMarkers(chart) {
@@ -983,10 +1282,10 @@
             summaryParts.push(`<button type="button" onclick="toggleIncidentFilterKind('scram')" title="Filter to SCRAM incidents" class="px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${activeCls}">${scramCount} SCRAM${scramCount === 1 ? '' : 's'}</button>`);
         }
         if (tripCount > 0) {
-            const activeCls = filterKind === 'trip'
+            const activeCls = filterKind === 'turbine_trip'
                 ? 'bg-orange-500/30 text-orange-100 border-orange-400/70'
                 : 'bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border-orange-500/25';
-            summaryParts.push(`<button type="button" onclick="toggleIncidentFilterKind('trip')" title="Filter to Trip incidents" class="px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${activeCls}">${tripCount} Trip${tripCount === 1 ? '' : 's'}</button>`);
+            summaryParts.push(`<button type="button" onclick="toggleIncidentFilterKind('turbine_trip')" title="Filter to Trip incidents" class="px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${activeCls}">${tripCount} Trip${tripCount === 1 ? '' : 's'}</button>`);
         }
         summaryEl.innerHTML = summaryParts.join('');
 
@@ -1010,12 +1309,15 @@
             const dotCls = isScram ? 'bg-rose-400' : 'bg-orange-400';
             const timeLabel = formatTimeAgo(m.x);
             const reasonText = (m.reason && String(m.reason).trim()) ? String(m.reason).trim() : '';
-            const safeReason = reasonText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            const safeLabel = String(m.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const titleAttr = safeReason ? `${safeLabel} (${timeLabel}) - ${safeReason}` : `${safeLabel} (${timeLabel})`;
+            const safeReason = escapeIncidentHtml(reasonText);
+            const safeLabel = escapeIncidentHtml(m.label || '');
+            const ariaLabel = safeReason ? `${safeLabel} (${timeLabel}) - ${safeReason}` : `${safeLabel} (${timeLabel})`;
             const shortReason = safeReason ? `<span class="text-gray-400 truncate max-w-[115px] hidden lg:inline">· ${safeReason}</span>` : '';
             return `
-                <button type="button" onclick="focusIncidentMarker(${idx})" title="${titleAttr}"
+                <button type="button" onclick="focusIncidentMarker(${idx})"
+                    onmouseenter="showIncidentChipPopover(event, ${idx})" onmouseleave="hideIncidentPopover()"
+                    onfocus="showIncidentChipPopover(event, ${idx})" onblur="hideIncidentPopover()"
+                    aria-label="${ariaLabel}"
                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono transition-colors cursor-pointer ${chipCls}">
                     <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}"></span>
                     <span class="font-semibold">${safeLabel}</span>
@@ -1051,6 +1353,9 @@
         try {
             localStorage.setItem(MARKERS_VISIBILITY_KEY, showIncidentMarkers ? '1' : '0');
         } catch (e) { }
+        if (!showIncidentMarkers) {
+            clearHoveredChartMarkers(false);
+        }
         renderIncidentMarkersControls();
         for (let i = 0; i < chartInstances.length; i++) {
             chartInstances[i].draw();
@@ -1432,6 +1737,7 @@
 
             const { left, right, top, bottom, width, height } = chart.chartArea;
             const ctx = chart.ctx;
+            const isChartActive = activeHoveredChart === chart && activeHoveredMarkers.length > 0;
             ctx.save();
             ctx.beginPath();
             ctx.rect(left, top, width, height);
@@ -1442,27 +1748,31 @@
                 const xPixel = chart.scales.x.getPixelForValue(m.x);
                 if (isNaN(xPixel) || xPixel < left - 2 || xPixel > right + 2) continue;
                 const st = getIncidentStyle(m.kind);
+                const isHovered = isChartActive && activeHoveredMarkers.includes(m);
 
-                ctx.fillStyle = st.band;
-                ctx.fillRect(xPixel - 2, top, 4, height);
+                ctx.fillStyle = isHovered ? st.bandHover : st.band;
+                ctx.fillRect(xPixel - (isHovered ? 3 : 2), top, isHovered ? 6 : 4, height);
 
                 ctx.beginPath();
                 ctx.moveTo(xPixel, top);
                 ctx.lineTo(xPixel, bottom);
-                ctx.lineWidth = 1.4;
-                ctx.strokeStyle = st.line;
-                ctx.setLineDash(st.dash);
+                ctx.lineWidth = isHovered ? 2.2 : 1.4;
+                ctx.strokeStyle = isHovered ? st.lineHover : st.line;
+                ctx.setLineDash(isHovered ? [] : st.dash);
                 ctx.stroke();
             }
 
             ctx.restore();
         },
         afterDatasetsDraw: (chart) => {
+            chart._markerHitTargets = [];
+            chart._markerLines = [];
             const markers = getChartIncidentMarkers(chart);
             if (!markers.length || !chart.scales?.x || !chart.chartArea) return;
 
             const { left, right, top, bottom, width, height } = chart.chartArea;
             const ctx = chart.ctx;
+            const isChartActive = activeHoveredChart === chart && activeHoveredMarkers.length > 0;
 
             const visible = [];
             for (let i = 0; i < markers.length; i++) {
@@ -1470,6 +1780,7 @@
                 const xPixel = chart.scales.x.getPixelForValue(m.x);
                 if (isNaN(xPixel) || xPixel < left - 1 || xPixel > right + 1) continue;
                 visible.push({ m, xPixel });
+                chart._markerLines.push({ marker: m, xPixel });
             }
             if (!visible.length) return;
 
@@ -1489,6 +1800,7 @@
             for (let i = 0; i < visible.length; i++) {
                 const { m, xPixel } = visible[i];
                 const st = getIncidentStyle(m.kind);
+                const isHovered = isChartActive && activeHoveredMarkers.includes(m);
                 const label = m.label || `U${m.unit} ${st.shortName}`;
                 const textW = ctx.measureText(label).width;
                 const pillW = Math.ceil(textW + 14);
@@ -1509,6 +1821,8 @@
                 if (pillY + pillH > bottom - 10) continue;
                 rowRightEdges[chosenRow] = pillX + pillW;
 
+                chart._markerHitTargets.push({ marker: m, pillX, pillY, pillW, pillH, xPixel });
+
                 ctx.setLineDash([]);
                 ctx.beginPath();
                 if (ctx.roundRect) {
@@ -1516,27 +1830,22 @@
                 } else {
                     ctx.rect(pillX, pillY, pillW, pillH);
                 }
-                ctx.fillStyle = st.pillBg;
+                ctx.fillStyle = isHovered ? st.pillBgHover : st.pillBg;
                 ctx.fill();
-                ctx.lineWidth = 1;
-                ctx.strokeStyle = st.pillBorder;
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(pillX + 5.5, pillY + pillH / 2, 2.2, 0, Math.PI * 2);
-                ctx.fillStyle = st.dot;
+                ctx.arc(pillX + 5.5, pillY + pillH / 2, isHovered ? 2.5 : 2.2, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.fillStyle = st.pillText;
-                ctx.textBaseline = 'middle';
+                ctx.fillStyle = isHovered ? '#ffffff' : st.pillText;
                 ctx.fillText(label, pillX + 10, pillY + pillH / 2 + 0.5);
 
                 ctx.beginPath();
                 ctx.moveTo(xPixel, bottom - 6);
                 ctx.lineTo(xPixel - 4, bottom);
-                ctx.lineTo(xPixel + 4, bottom);
-                ctx.closePath();
-                ctx.fillStyle = st.dot;
                 ctx.fill();
             }
 
@@ -1609,12 +1918,15 @@
             });
 
             const chartMarkers = getChartIncidentMarkers(chart);
+            const suppressCanvasIncidents = activeHoveredChart === chart && activeHoveredMarkers.length > 0;
             const nearbyIncidents = [];
             for (let i = 0; i < chartMarkers.length; i++) {
                 const m = chartMarkers[i];
                 const mx = chart.scales.x.getPixelForValue(m.x);
                 if (!isNaN(mx) && Math.abs(mx - xPixel) <= 12) {
                     nearbyIncidents.push(m);
+                        nearbyIncidents.push(m);
+                    }
                 }
             }
 
@@ -1718,6 +2030,9 @@
     function syncZoomFromChart(sourceChart) {
         if (isSyncingZoom) return;
         if (!sourceChart || !sourceChart.scales || !sourceChart.scales.x) return;
+        if (activeHoveredMarkers.length > 0) {
+            clearHoveredChartMarkers(false);
+        }
 
         pendingZoomChart = sourceChart;
         if (zoomRafId !== null) return;
@@ -1757,6 +2072,11 @@
     }
 
     window.addEventListener('scroll', function () {
+        if (activeHoveredMarkers.length > 0) {
+            clearHoveredChartMarkers(true);
+        } else {
+            hideIncidentPopover();
+        }
         for (let i = 0; i < chartInstances.length; i++) {
             const c = chartInstances[i];
             if (c._needsScaleUpdate && isChartInViewport(c)) {
@@ -1999,6 +2319,63 @@
             }
         });
 
+        let pointerDownPos = null;
+        let pointerDownPill = null;
+
+        function findHoveredIncident(chart, mx, my) {
+            const pills = chart._markerHitTargets || [];
+            for (let i = pills.length - 1; i >= 0; i--) {
+                const p = pills[i];
+                if (mx >= p.pillX - 3 && mx <= p.pillX + p.pillW + 3 &&
+                    my >= p.pillY - 3 && my <= p.pillY + p.pillH + 3) {
+                    return { markers: [p.marker], pill: p, lineX: p.xPixel };
+                }
+            }
+            const lines = chart._markerLines || [];
+            let bestDist = Infinity;
+            let bestLineX = null;
+            for (let i = 0; i < lines.length; i++) {
+                const d = Math.abs(lines[i].xPixel - mx);
+                if (d <= 10 && d < bestDist) {
+                    bestDist = d;
+                    bestLineX = lines[i].xPixel;
+                }
+            }
+            if (bestLineX !== null) {
+                const grouped = [];
+                for (let i = 0; i < lines.length; i++) {
+                    if (Math.abs(lines[i].xPixel - bestLineX) <= 3) {
+                        grouped.push(lines[i].marker);
+                    }
+                }
+                return { markers: grouped, pill: null, lineX: bestLineX };
+            }
+            return null;
+        }
+
+        ctx.addEventListener('pointerdown', function (e) {
+            const rect = ctx.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+            const hit = findHoveredIncident(chartInstance, x, y);
+            pointerDownPill = hit && hit.pill ? hit.pill : null;
+        });
+
+        ctx.addEventListener('pointerup', function (e) {
+            if (pointerDownPos && pointerDownPill) {
+                const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+                if (dist < 5) {
+                    const idx = incidentMarkersData.indexOf(pointerDownPill.marker);
+                    if (idx >= 0) {
+                        focusIncidentMarker(idx);
+                    }
+                }
+            }
+            pointerDownPos = null;
+            pointerDownPill = null;
+        });
+
         ctx.addEventListener('pointermove', function (e) {
             const rect = ctx.getBoundingClientRect();
             const x = e.clientX - rect.left;
@@ -2010,8 +2387,47 @@
                 const xVal = chartInstance.scales.x.getValueForPixel(x);
                 if (xVal !== undefined && !isNaN(xVal)) {
                     scheduleSyncHover(xVal);
+                const hit = findHoveredIncident(chartInstance, x, y);
+                if (hit && hit.markers.length > 0) {
+                    activeHoveredPill = hit.pill;
+
+                    if (hit.pill) {
+                        showIncidentPopover(hit.markers, {
+                            mode: 'pill',
+                            centerX: rect.left + hit.pill.pillX + (hit.pill.pillW / 2),
+                            topY: rect.top + hit.pill.pillY,
+                            bottomY: rect.top + hit.pill.pillY + hit.pill.pillH
+                        });
+                        scheduleSyncHover(hit.pill.marker.x);
+                    } else {
+                        const tooltipOnRight = (hit.lineX + 10 + 160) <= chartInstance.chartArea.right;
+                        showIncidentPopover(hit.markers, {
+                            mode: 'line',
+                            lineX: rect.left + hit.lineX,
+                            clientY: e.clientY,
+                            chartTop: rect.top + chartInstance.chartArea.top,
+                            tooltipOnRight: tooltipOnRight
+                        });
+                        const xVal = chartInstance.scales.x.getValueForPixel(x);
+                        if (xVal !== undefined && !isNaN(xVal)) {
+                            scheduleSyncHover(xVal);
+                        }
+                    }
+                } else {
+                    ctx.style.cursor = '';
+                    if (activeHoveredChart === chartInstance && activeHoveredMarkers.length > 0) {
+                        clearHoveredChartMarkers(false);
+                    }
+                    const xVal = chartInstance.scales.x.getValueForPixel(x);
+                    if (xVal !== undefined && !isNaN(xVal)) {
+                        scheduleSyncHover(xVal);
+                    }
                 }
             } else {
+                ctx.style.cursor = '';
+                if (activeHoveredChart === chartInstance && activeHoveredMarkers.length > 0) {
+                    clearHoveredChartMarkers(true);
+                }
                 if (currentHoveredX !== null) {
                     scheduleSyncHover(null);
                 }
@@ -2019,6 +2435,12 @@
         });
 
         ctx.addEventListener('pointerleave', function () {
+            ctx.style.cursor = '';
+            pointerDownPos = null;
+            pointerDownPill = null;
+            if (activeHoveredChart === chartInstance && activeHoveredMarkers.length > 0) {
+                clearHoveredChartMarkers(true);
+            }
             if (currentHoveredX !== null) {
                 scheduleSyncHover(null);
             }

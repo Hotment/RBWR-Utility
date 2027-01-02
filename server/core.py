@@ -3223,6 +3223,168 @@ def compress_paired_points(
     res_u2 = [{"x": round(x, 1), "y": _safe_round_y(y, precision)} for x, y in u2_points if round(x, 1) in kept_x]
     return res_u1, res_u2
 
+def _clean_incident_reason(raw_val: Any) -> str:
+    if not isinstance(raw_val, str):
+        return ""
+    cleaned = raw_val.strip()
+    if cleaned.lower() in ("", "none", "no reason given", "n/a", "null"):
+        return ""
+    return cleaned
+
+
+def _extract_incident_metrics(unit_state: Optional[dict[str, Any]], unit_num: int) -> Optional[dict[str, Any]]:
+    if not isinstance(unit_state, dict) or not unit_state:
+        return None
+
+    def _pick_num(keys: tuple[str, ...], decimals: int = 2) -> Optional[float]:
+        for k in keys:
+            if k in unit_state and unit_state[k] is not None:
+                v = _extract_chart_numeric(unit_state[k])
+                if v is not None and math.isfinite(v):
+                    return round(v, decimals)
+        return None
+
+    demand_keys = ("DemandU1", "Demand") if unit_num == 1 else ("DemandU2", "Demand")
+    out: dict[str, Any] = {}
+    output_mw = _pick_num(("Output (MW)", "PradDoSieci", "Output", "Power"), 1)
+    if output_mw is not None:
+        out["output_mw"] = output_mw
+    aprm = _pick_num(("APRM",), 2)
+    if aprm is not None:
+        out["aprm"] = aprm
+    demand = _pick_num(demand_keys, 1)
+    if demand is not None:
+        out["demand"] = demand
+    pressure = _pick_num(("Pressure",), 1)
+    if pressure is not None:
+        out["pressure"] = pressure
+    temp = _pick_num(("Reactor Temp",), 1)
+    if temp is not None:
+        out["reactor_temp"] = temp
+    level = _pick_num(("ReactorLevel",), 2)
+    if level is not None:
+        out["reactor_level"] = level
+    turb_health = _pick_num(("TurbineHealth", "Turbine Health"), 1)
+    if turb_health is not None:
+        out["turbine_health"] = turb_health
+    offsite = unit_state.get("Offsite Power")
+    if isinstance(offsite, bool):
+        out["offsite_power"] = offsite
+    return out or None
+
+
+def _make_incident_marker(
+    unit_num: int,
+    kind: str,
+    label_suffix: str,
+    detected_sec_ago: float,
+    detected_ts: str,
+    unit_state: dict[str, Any],
+    reason: str,
+    prev_entry: Optional[dict[str, Any]],
+    other_incident_active: bool,
+) -> dict[str, Any]:
+    placed_before = prev_entry is not None
+    marker_x = prev_entry["seconds_ago"] if placed_before else detected_sec_ago
+    marker_ts = prev_entry["timestamp"] if placed_before else detected_ts
+    prev_unit_state = prev_entry["unit_state"] if placed_before else None
+
+    marker: dict[str, Any] = {
+        "x": marker_x,
+        "timestamp": marker_ts,
+        "detected_x": detected_sec_ago,
+        "detected_timestamp": detected_ts,
+        "placed_before_trip": placed_before,
+        "unit": unit_num,
+        "kind": kind,
+        "label": f"U{unit_num} {label_suffix}",
+        "reason": reason,
+        "active": True,
+        "cleared_x": None,
+        "cleared_timestamp": None,
+        "duration_seconds": None,
+        "before": _extract_incident_metrics(prev_unit_state, unit_num),
+        "after": _extract_incident_metrics(unit_state, unit_num),
+    }
+    if other_incident_active:
+        marker["concurrent_incident"] = "turbine_trip" if kind == "scram" else "scram"
+    if bool(unit_state.get("RPS Trip State A")):
+        marker["rps_trip_a"] = True
+    if bool(unit_state.get("RPS Trip State B")):
+        marker["rps_trip_b"] = True
+    return marker
+
+
+def merge_live_incident_markers(payload: dict, live_state: Any, live_ts: str) -> None:
+    if not isinstance(payload, dict) or not isinstance(live_state, dict):
+        return
+    live_sec_ago = convert_ISO_to_secs(live_ts)
+    markers_list = payload.setdefault("incident_markers", [])
+    ordered_snaps = payload.get("snapshots") or []
+
+    for unit_num in (1, 2):
+        live_u = live_state.get(f"Unit{unit_num}")
+        if not isinstance(live_u, dict) or not live_u:
+            continue
+
+        last_unit_entry: Optional[dict[str, Any]] = None
+        for entry in reversed(ordered_snaps):
+            st = entry.get("state") if isinstance(entry, dict) else None
+            u = st.get(f"Unit{unit_num}") if isinstance(st, dict) else None
+            if isinstance(u, dict) and u:
+                last_unit_entry = {
+                    "seconds_ago": entry["seconds_ago"],
+                    "timestamp": entry["timestamp"],
+                    "unit_state": u,
+                }
+                break
+
+        if last_unit_entry and str(live_ts) <= str(last_unit_entry["timestamp"]):
+            continue
+
+        prev_u = last_unit_entry["unit_state"] if last_unit_entry else {}
+        prev_scram = bool(prev_u.get("Reactor Scram State") or prev_u.get("SCRAM") or prev_u.get("Scram"))
+        prev_trip = bool(prev_u.get("TurbineTrip") or prev_u.get("Turbine Trip"))
+        scram_now = bool(live_u.get("Reactor Scram State") or live_u.get("SCRAM") or live_u.get("Scram"))
+        trip_now = bool(live_u.get("TurbineTrip") or live_u.get("Turbine Trip"))
+
+        for kind, is_active, was_active, other_active, reason_key, label_suffix in (
+            ("scram", scram_now, prev_scram, trip_now, "SCRAMreason", "SCRAM"),
+            ("turbine_trip", trip_now, prev_trip, scram_now, "TRIPreason", "TRIP"),
+        ):
+            raw_reason = _clean_incident_reason(live_u.get(reason_key))
+            if is_active and not was_active:
+                marker = _make_incident_marker(
+                    unit_num=unit_num,
+                    kind=kind,
+                    label_suffix=label_suffix,
+                    detected_sec_ago=live_sec_ago,
+                    detected_ts=live_ts,
+                    unit_state=live_u,
+                    reason=raw_reason,
+                    prev_entry=last_unit_entry,
+                    other_incident_active=other_active,
+                )
+                marker["duration_seconds"] = 0
+                markers_list.append(marker)
+            elif was_active:
+                active_m = None
+                for m in reversed(markers_list):
+                    if m.get("unit") == unit_num and m.get("kind") == kind and m.get("active"):
+                        active_m = m
+                        break
+                if active_m is not None:
+                    det_x = float(active_m.get("detected_x", active_m.get("x", live_sec_ago)))
+                    active_m["duration_seconds"] = max(0, int(round(det_x - live_sec_ago)))
+                    if is_active:
+                        if raw_reason and not active_m.get("reason"):
+                            active_m["reason"] = raw_reason
+                    else:
+                        active_m["active"] = False
+                        active_m["cleared_x"] = live_sec_ago
+                        active_m["cleared_timestamp"] = live_ts
+
+
 def build_chart_payload(job_id: str, snapshots: Any) -> dict:
     metrics: dict[str, tuple[Any, ...]] = {
         "Demand": ("3", "Electrical Demand (MW)", ["Demand", "DemandU1", "DemandU2"], 2),
@@ -3345,15 +3507,8 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
 
     incident_markers: list[dict[str, Any]] = []
     prev_incident_state: dict[int, tuple[bool, bool]] = {1: (False, False), 2: (False, False)}
-    last_marker_by_key: dict[tuple[int, str], dict[str, Any]] = {}
-
-    def _clean_incident_reason(raw_val: Any) -> str:
-        if not isinstance(raw_val, str):
-            return ""
-        cleaned = raw_val.strip()
-        if cleaned.lower() in ("", "none", "no reason given", "n/a", "null"):
-            return ""
-        return cleaned
+    prev_unit_entry: dict[int, Optional[dict[str, Any]]] = {1: None, 2: None}
+    active_marker_by_key: dict[tuple[int, str], dict[str, Any]] = {}
 
     for entry in ordered_snapshots:
         sec_ago = entry["seconds_ago"]
@@ -3368,42 +3523,76 @@ def build_chart_payload(job_id: str, snapshots: Any) -> dict:
             scram_reason = _clean_incident_reason(u.get("SCRAMreason"))
             trip_reason = _clean_incident_reason(u.get("TRIPreason"))
             prev_scram, prev_trip = prev_incident_state[unit_num]
+            prior_entry = prev_unit_entry[unit_num]
 
             if scram_now and not prev_scram:
-                marker = {
-                    "x": sec_ago,
-                    "timestamp": ts_iso,
-                    "unit": unit_num,
-                    "kind": "scram",
-                    "label": f"U{unit_num} SCRAM",
-                    "reason": scram_reason,
-                }
+                marker = _make_incident_marker(
+                    unit_num=unit_num,
+                    kind="scram",
+                    label_suffix="SCRAM",
+                    detected_sec_ago=sec_ago,
+                    detected_ts=ts_iso,
+                    unit_state=u,
+                    reason=scram_reason,
+                    prev_entry=prior_entry,
+                    other_incident_active=trip_now,
+                )
                 incident_markers.append(marker)
-                last_marker_by_key[(unit_num, "scram")] = marker
-            elif scram_now and prev_scram and scram_reason:
-                last_m = last_marker_by_key.get((unit_num, "scram"))
-                if last_m and not last_m.get("reason"):
-                    last_m["reason"] = scram_reason
+                active_marker_by_key[(unit_num, "scram")] = marker
+            elif scram_now and prev_scram:
+                last_m = active_marker_by_key.get((unit_num, "scram"))
+                if last_m:
+                    if scram_reason and not last_m.get("reason"):
+                        last_m["reason"] = scram_reason
+                    if trip_now and not last_m.get("concurrent_incident"):
+                        last_m["concurrent_incident"] = "turbine_trip"
+            elif not scram_now and prev_scram:
+                last_m = active_marker_by_key.pop((unit_num, "scram"), None)
+                if last_m:
+                    last_m["active"] = False
+                    last_m["cleared_x"] = sec_ago
+                    last_m["cleared_timestamp"] = ts_iso
+                    last_m["duration_seconds"] = max(0, int(round(float(last_m["detected_x"]) - sec_ago)))
 
             if trip_now and not prev_trip:
-                marker = {
-                    "x": sec_ago,
-                    "timestamp": ts_iso,
-                    "unit": unit_num,
-                    "kind": "turbine_trip",
-                    "label": f"U{unit_num} TRIP",
-                    "reason": trip_reason,
-                }
+                marker = _make_incident_marker(
+                    unit_num=unit_num,
+                    kind="turbine_trip",
+                    label_suffix="TRIP",
+                    detected_sec_ago=sec_ago,
+                    detected_ts=ts_iso,
+                    unit_state=u,
+                    reason=trip_reason,
+                    prev_entry=prior_entry,
+                    other_incident_active=scram_now,
+                )
                 incident_markers.append(marker)
-                last_marker_by_key[(unit_num, "turbine_trip")] = marker
-            elif trip_now and prev_trip and trip_reason:
-                last_m = last_marker_by_key.get((unit_num, "turbine_trip"))
-                if last_m and not last_m.get("reason"):
-                    last_m["reason"] = trip_reason
+                active_marker_by_key[(unit_num, "turbine_trip")] = marker
+            elif trip_now and prev_trip:
+                last_m = active_marker_by_key.get((unit_num, "turbine_trip"))
+                if last_m:
+                    if trip_reason and not last_m.get("reason"):
+                        last_m["reason"] = trip_reason
+                    if scram_now and not last_m.get("concurrent_incident"):
+                        last_m["concurrent_incident"] = "scram"
+            elif not trip_now and prev_trip:
+                last_m = active_marker_by_key.pop((unit_num, "turbine_trip"), None)
+                if last_m:
+                    last_m["active"] = False
+                    last_m["cleared_x"] = sec_ago
+                    last_m["cleared_timestamp"] = ts_iso
+                    last_m["duration_seconds"] = max(0, int(round(float(last_m["detected_x"]) - sec_ago)))
 
             prev_incident_state[unit_num] = (scram_now, trip_now)
+            prev_unit_entry[unit_num] = {
+                "seconds_ago": sec_ago,
+                "timestamp": ts_iso,
+                "unit_state": u,
+            }
 
     last_heartbeat_age = ordered_snapshots[-1]["seconds_ago"] if ordered_snapshots else 0
+    for active_m in active_marker_by_key.values():
+        active_m["duration_seconds"] = max(0, int(round(float(active_m["detected_x"]) - last_heartbeat_age)))
     return {
         "job_id": job_id,
         "last_heartbeat_age": last_heartbeat_age,
